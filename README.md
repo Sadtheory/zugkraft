@@ -86,6 +86,20 @@ Vor dem Übernehmen zeigt eine Vorschau jedes Kapitel mit der Zahl seiner Linien
 
 Die Oberfläche dazu steckt in `src/components/RepertoireImport.svelte`.
 
+## Repertoire klauen
+
+Im Reiter „Repertoire“ öffnet der Knopf „Klauen“ eine Ansicht, mit der man das Repertoire einer anderen Person übernimmt. Man gibt ihren Lichess-Namen ein, wählt die Farbe, die Zeitkontrollen und wie viele Partien (100, 300 oder 1000) geladen werden. Zugkraft lädt die öffentlichen Partien und legt sie zu einem Zugbaum mit Statistik zusammen.
+
+Danach wählt man den Einstieg, etwa „Schwarz gegen 1. e4“, und welcher Zug genommen wird, wenn die Person am Zug ist:
+
+- **Häufigste:** der Zug, den sie in dieser Stellung am öftesten spielt.
+- **Erfolgreichste:** der Zug, mit dem sie hier die meisten Punkte holt. Ein Zug mit wenigen Partien wird dabei vorsichtig bewertet, damit ein einzelner Sieg nicht als 100 % zählt.
+- **Neueste:** der Zug aus ihrer jüngsten Partie in dieser Stellung.
+
+Für die Gegnerzüge bleiben alle Antworten, die oft genug vorkamen. Zwei Regler legen fest, bis zu welchem Zug geklaut wird und wie viele Partien eine Linie mindestens braucht. Die Vorschau zeigt den Baum mit Statistik, ein Klick auf einen Zug zeigt die Stellung auf dem Brett. Übernommen werden nur neue Karten. Wo man selbst schon etwas anderes spielt, bleibt das eigene Repertoire unverändert. Jede Karte bekommt eine Erklärung, die im Training erscheint, etwa wie oft die Person den Zug gespielt hat und wie viele Punkte er brachte.
+
+Der Code liegt in `src/analyse/dieb.ts` und `src/components/RepertoireDieb.svelte`. Die Prüfung gegen die Kartei teilt sich die Ansicht mit dem PGN-Import (`src/repertoire/vorschau.ts`).
+
 ## Explorer und Stockfish
 
 Im Reiter „Explorer“ lässt sich jeder Zug der Liste anklicken, er wird dann auf dem Brett gespielt. So kann man sich durch die häufigsten Fortsetzungen klicken. Während des Trainings ist das gesperrt.
@@ -95,6 +109,7 @@ Unter dem Brett schaltet ein Regler **Stockfish 19** ein und aus. Die Engine lä
 - Die Engine rechnet immer die Stellung auf dem Brett, bis Tiefe 24, und hält dann an, um Akku und Lüfter zu schonen.
 - Angezeigt werden die Bewertung aus Sicht von Weiß mit einem Balken für die Gewinnchancen, die drei besten Linien und ein blauer Pfeil für den besten Zug. Ein Klick auf eine Linie spielt ihren ersten Zug.
 - Im Training pausiert die Engine und zeigt keinen Pfeil, damit sie die Antwort nicht verrät.
+- Ist die Engine an, wird das Brett etwas kleiner, damit die ganze Analyse ohne Scrollen sichtbar bleibt.
 - Ausgeschaltet wird der Worker ganz beendet und braucht weder Speicher noch Rechenzeit.
 
 Genutzt wird die Variante „lite single-threaded“ aus Stockfish.js (etwa 1,8 MB). Sie braucht keine besonderen Server-Header und läuft in jedem aktuellen Browser, auch auf dem Handy. Sie ist schwächer als die volle Engine mit ihrem 94-MB-Netz, aber immer noch weit stärker als jeder Mensch. Die Engine-Dateien liegen unverändert in `public/engine/`, Herkunft, Prüfsummen und Lizenz stehen dort in `HERKUNFT.md` und `COPYING.txt`. Der Code dazu liegt in `src/engine/stockfish.svelte.ts`, `src/components/EngineRegler.svelte` und `src/components/EngineAnzeige.svelte`.
@@ -164,7 +179,7 @@ Danach läuft die App unter http://localhost:5173.
 
 ## Stand
 
-Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor, der Import aus Lichess-Studien und PGN, der Abgleich eigener Partien mit dem Repertoire sowie die Analyse mit Stockfish 19 im Browser funktionieren.
+Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor, der Import aus Lichess-Studien und PGN, der Abgleich eigener Partien mit dem Repertoire, die Analyse mit Stockfish 19 im Browser sowie das Klauen fremder Repertoires funktionieren.
 
 ## Hinweis
 

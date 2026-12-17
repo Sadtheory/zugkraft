@@ -7,6 +7,7 @@
   import type Schachbrett from './Schachbrett.svelte'
   import BaumZweig from './BaumZweig.svelte'
   import RepertoireImport from './RepertoireImport.svelte'
+  import RepertoireDieb from './RepertoireDieb.svelte'
   import { kartei } from '../lernen/kartei.svelte'
   import { kartenAusLinie } from '../repertoire/karten'
   import {
@@ -37,6 +38,7 @@
 
   let meldung = $state<string | null>(null)
   let importOffen = $state(false)
+  let diebOffen = $state(false)
 
   const baum = $derived(baueBaum(kartei.karten, farbe))
   const anzahl = $derived({
@@ -108,13 +110,19 @@
         {baum.karten} Karten · {anzahlLinien(baum)} Linien · bis Zug {tiefe(baum)}
       {/if}
     </p>
-    {#if !importOffen}
-      <button type="button" class="importknopf" onclick={() => (importOffen = true)}>↥ Importieren</button>
+    {#if !importOffen && !diebOffen}
+      <span class="knopfreihe">
+        <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title="Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen">Klauen</button>
+        <button type="button" class="importknopf" onclick={() => (importOffen = true)}>↥ Importieren</button>
+      </span>
     {/if}
   </div>
 
   {#if importOffen}
     <RepertoireImport schliessen={() => (importOffen = false)} />
+  {/if}
+  {#if diebOffen}
+    <RepertoireDieb {brett} schliessen={() => (diebOffen = false)} fertig={(f) => (farbe = f)} />
   {/if}
 
   <!-- Abgleich der Brett-Linie mit dem Repertoire -->
@@ -232,6 +240,10 @@
     margin: 0;
     font-size: 0.82rem;
     color: var(--text-leise);
+  }
+  .knopfreihe {
+    display: flex;
+    gap: 0.35rem;
   }
   .importknopf {
     padding: 0.25rem 0.65rem;

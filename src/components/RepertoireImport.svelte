@@ -8,8 +8,9 @@
   import { kartei } from '../lernen/kartei.svelte'
   import { anmeldung } from '../lichess/anmeldung.svelte'
   import { kapitelAlsPgn, LichessFehler, studieAlsPgn, studienLink, studienVon, type StudienInfo } from '../lichess/api'
-  import { anzahlLinien, kartenAusPartie, lesePgn, partieName, vermuteteFarbe, zugTextKurz, type PgnPartie } from '../repertoire/pgn'
-  import type { Farbe, Lernkarte } from '../repertoire/typen'
+  import { anzahlLinien, kartenAusPartie, lesePgn, partieName, vermuteteFarbe, type PgnPartie } from '../repertoire/pgn'
+  import type { Farbe } from '../repertoire/typen'
+  import { vergleicheMitKartei } from '../repertoire/vorschau'
 
   interface Props {
     /** schließt den Import, etwa nach dem Übernehmen */
@@ -152,51 +153,7 @@
   const proKapitel = $derived(kapitel.map((k) => kartenAusPartie(k.partie, k.farbe, k.eroeffnung)))
 
   /** Vergleich aller gewählten Kapitel mit der Kartei */
-  const vorschau = $derived.by(() => {
-    const bestand = new Map(kartei.karten.map((k) => [`${k.farbe}|${k.stellung}`, k]))
-    const gesehen = new Map<string, Lernkarte>()
-    const neu: Lernkarte[] = []
-    let vorhanden = 0
-    const abweichend: { linie: string; alt: string; neu: string }[] = []
-    const mehrdeutig: { linie: string; genommen: string; verworfen: string }[] = []
-    // Linien hinter einem verworfenen eigenen Zug, als "farbe|zug zug zug "
-    const gesperrt: string[] = []
-    let folgekarten = 0
-
-    kapitel.forEach((k, i) => {
-      if (!k.aktiv) return
-      const { karten, mehrdeutig: md } = proKapitel[i]
-      md.forEach((m) => mehrdeutig.push({ linie: zugTextKurz(m.linie), genommen: m.genommen, verworfen: m.verworfen }))
-      // Die Karten kommen in Tiefensuche, ein Zug also immer vor seinen Folgezügen
-      for (const karte of karten) {
-        const weg = `${karte.farbe}|${karte.linie.join(' ')} `
-        if (gesperrt.some((g) => weg.startsWith(g))) {
-          folgekarten++
-          continue
-        }
-        const schluessel = `${karte.farbe}|${karte.stellung}`
-        const sperren = () => gesperrt.push(`${karte.farbe}|${[...karte.linie, karte.san].join(' ')} `)
-        const frueher = gesehen.get(schluessel)
-        if (frueher) {
-          // Zwei Kapitel sagen in derselben Stellung etwas anderes: das erste gilt
-          if (frueher.san !== karte.san) {
-            mehrdeutig.push({ linie: zugTextKurz(karte.linie), genommen: frueher.san, verworfen: karte.san })
-            sperren()
-          }
-          continue
-        }
-        gesehen.set(schluessel, karte)
-        const alt = bestand.get(schluessel)
-        if (!alt) neu.push(karte)
-        else if (alt.san === karte.san) vorhanden++
-        else {
-          abweichend.push({ linie: zugTextKurz(karte.linie), alt: alt.san, neu: karte.san })
-          sperren()
-        }
-      }
-    })
-    return { neu, vorhanden, abweichend, mehrdeutig, folgekarten }
-  })
+  const vorschau = $derived(vergleicheMitKartei(kartei.karten, proKapitel.filter((_, i) => kapitel[i].aktiv)))
 
   const fehlerListe = $derived(kapitel.flatMap((k) => (k.aktiv ? k.partie.fehler.map((f) => `${k.name}: ${f}`) : [])))
 

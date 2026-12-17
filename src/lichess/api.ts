@@ -127,6 +127,51 @@ export async function partien(benutzer: string, anzahl: number, token?: string |
     .map((zeile) => JSON.parse(zeile) as LichessPartie)
 }
 
+export interface StreamOptionen {
+  /** nur Partien mit dieser Farbe des Spielers */
+  farbe?: 'white' | 'black'
+  /** Zeitkontrollen, etwa ["blitz", "rapid"] */
+  tempo?: string[]
+  anzahl: number
+  token?: string | null
+  /** wird nach jeder empfangenen Partie aufgerufen, etwa für eine Fortschrittsanzeige */
+  beiPartie?: (anzahl: number) => void
+  /** bricht den Download ab */
+  abbruch?: AbortSignal
+}
+
+/**
+ * Lädt die Partien eines beliebigen Kontos Stück für Stück (NDJSON-Stream).
+ * Ohne Token liefert Lichess etwa 20 Partien pro Sekunde, angemeldet schneller.
+ */
+export async function partienStreamen(benutzer: string, o: StreamOptionen): Promise<LichessPartie[]> {
+  const parameter = new URLSearchParams({ max: String(o.anzahl), moves: 'true', opening: 'true', clocks: 'false', evals: 'false' })
+  if (o.farbe) parameter.set('color', o.farbe)
+  if (o.tempo?.length) parameter.set('perfType', o.tempo.join(','))
+  const antwort = await pruefe(
+    await fetch(`${LICHESS}/api/games/user/${encodeURIComponent(benutzer)}?${parameter}`, {
+      headers: kopfzeilen(o.token, 'application/x-ndjson'),
+      signal: o.abbruch,
+    }),
+  )
+  const liste: LichessPartie[] = []
+  const leser = antwort.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let rest = ''
+  for (;;) {
+    const { value, done } = await leser.read()
+    if (value) rest += value
+    const zeilen = rest.split('\n')
+    rest = done ? '' : (zeilen.pop() ?? '')
+    for (const zeile of zeilen) {
+      if (!zeile.trim()) continue
+      liste.push(JSON.parse(zeile) as LichessPartie)
+      o.beiPartie?.(liste.length)
+    }
+    if (done) break
+  }
+  return liste
+}
+
 /** Lädt die letzten Partien eines Kontos als PGN */
 export async function partienAlsPgn(benutzer: string, anzahl = 50, token?: string | null): Promise<string> {
   const parameter = new URLSearchParams({ max: String(anzahl), opening: 'true', moves: 'true' })
