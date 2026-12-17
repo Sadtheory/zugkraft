@@ -85,7 +85,7 @@
   void kartei.laden()
 </script>
 
-<div class="app">
+<div class="app" class:engine-an={engine.an}>
   <header class="kopf">
     <div class="marke">
       <span class="logo" aria-hidden="true">♞</span>
@@ -197,10 +197,16 @@
 </div>
 
 <style>
+  /* Mit Stockfish wird das Brett kleiner, damit die ganze Analyse ohne Scrollen sichtbar bleibt */
+  .app.engine-an {
+    --platz-unten: 275px;
+  }
   .app {
     --kopfhoehe: 64px;
+    /* Platz unter dem Brett für Werkzeuge, mit Stockfish zusätzlich für die Analyse */
+    --platz-unten: 120px;
     /* Brettgröße: so groß wie die Höhe erlaubt, aber nicht breiter als nötig */
-    --brett: min(calc(100vh - var(--kopfhoehe) - 120px), 760px, 50vw);
+    --brett: min(calc(100vh - var(--kopfhoehe) - var(--platz-unten)), 760px, 50vw);
     min-height: 100vh;
   }
 
@@ -451,7 +457,7 @@
   /* Mittlere Breite: linke Spalte schmal, rechte Spalte mindestens 340px, Brett füllt den Rest */
   @media (max-width: 1440px) {
     .app {
-      --brett: min(calc(100vh - var(--kopfhoehe) - 120px), calc(100vw - 220px - 340px - 4rem - 3rem));
+      --brett: min(calc(100vh - var(--kopfhoehe) - var(--platz-unten)), calc(100vw - 220px - 340px - 4rem - 3rem));
     }
     .buehne {
       grid-template-columns: 220px var(--brett) minmax(340px, 1fr);
@@ -464,7 +470,7 @@
   /* Schmal: Brett links, Infospalte rechts, Züge unter dem Brett */
   @media (max-width: 1100px) {
     .app {
-      --brett: min(calc(100vh - var(--kopfhoehe) - 120px), 58vw);
+      --brett: min(calc(100vh - var(--kopfhoehe) - var(--platz-unten)), 58vw);
     }
     .buehne {
       grid-template-columns: var(--brett) minmax(0, 1fr);
