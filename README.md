@@ -1,0 +1,62 @@
+# Zugkraft
+
+Zugkraft ist eine Web-App, mit der man ein eigenes Schach-Eröffnungsrepertoire per Spaced Repetition trainiert. Die Idee ist von [chessbook.com](https://www.chessbook.com) inspiriert. Zugkraft bindet Lichess ein, damit sich Studien und eigene Partien direkt importieren lassen und der Opening Explorer beim Aufbau des Repertoires hilft.
+
+Der Name verbindet die Zugkraft der Züge auf dem Brett mit dem Nachnamen Kraft.
+
+## Projektidee
+
+1. **Repertoire aufbauen.** Man legt für Weiß und Schwarz fest, welchen Zug man in einer Stellung spielen möchte. Für die Züge des Gegners nimmt man die wichtigsten Antworten auf. Der Lichess Opening Explorer zeigt dabei, welche Antworten in der Praxis häufig vorkommen.
+2. **Importieren.** Bestehende Lichess-Studien oder PGN-Dateien werden eingelesen und in einen Repertoirebaum übersetzt. Später sollen auch eigene Lichess-Partien eingelesen werden, um Abweichungen vom Repertoire zu finden.
+3. **Trainieren.** Jede eigene Repertoireentscheidung wird zu einer Lernkarte. Die App spielt die Linie bis zur Stellung vor und fragt den eigenen Zug ab. Ein Scheduler auf Basis von FSRS legt fest, wann eine Karte wieder fällig ist.
+4. **Auswerten.** Nach Partien auf Lichess zeigt die App, an welcher Stelle man vom Repertoire abgewichen ist, und setzt diese Karten wieder auf fällig.
+
+## Tech-Stack
+
+| Bereich | Wahl | Zweck |
+|---|---|---|
+| Build | [Vite](https://vitejs.dev) mit TypeScript | schneller Dev-Server und statischer Build |
+| Regeln | [chess.js](https://github.com/jhlywa/chess.js) | legale Züge, SAN, FEN und PGN |
+| Brett | [chessground](https://github.com/lichess-org/chessground) | das Brett von Lichess |
+| Wiederholung | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | FSRS-Scheduler für die Lernkarten |
+| Speicher | IndexedDB | Repertoire und Lernstand lokal im Browser |
+| Lichess | OAuth mit PKCE und die [Lichess-API](https://lichess.org/api) | Login, Studien, Partien und Opening Explorer |
+
+Die App braucht kein eigenes Backend. Lichess erlaubt OAuth mit PKCE ohne registrierte Client-ID, daher läuft der Login vollständig im Browser.
+
+## Projektstruktur
+
+```
+src/
+  main.ts                 Einstieg, verbindet Brett, Training und Lichess-Login
+  board/brett.ts          chessground mit chess.js verbinden
+  repertoire/typen.ts     Datenmodell für Repertoire und Lernkarten
+  repertoire/pgnImport.ts PGN in Repertoirezüge übersetzen
+  srs/scheduler.ts        FSRS-Scheduler für die Lernkarten
+  training/sitzung.ts     Ablauf einer Trainingsrunde
+  lichess/auth.ts         OAuth mit PKCE
+  lichess/api.ts          Studien, Partien und Opening Explorer
+  speicher/db.ts          IndexedDB-Zugriff
+```
+
+## Loslegen
+
+Voraussetzung ist [Node.js](https://nodejs.org) ab Version 20.
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+Danach läuft die App unter http://localhost:5173.
+
+## Stand
+
+Dies ist das Grundgerüst. Brett, Datenmodell, Scheduler, PGN-Import und der Lichess-Login sind angelegt, aber noch nicht zu einer vollständigen App verbunden. Die nächsten Schritte sind ein Repertoire-Editor, die Trainingsansicht und der Import von Studien mit Varianten.
+
+## Hinweis
+
+Das Grundgerüst wurde mit Unterstützung von Claude Opus 5.5 (Anthropic) erstellt.
