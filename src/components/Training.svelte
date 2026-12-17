@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import type Schachbrett from './Schachbrett.svelte'
+  import KartenAustausch from './KartenAustausch.svelte'
   import { kartei } from '../lernen/kartei.svelte'
   import { Sitzung } from '../training/sitzung'
   import { frageText } from '../repertoire/karten'
@@ -216,6 +217,8 @@
         {/each}
       </ul>
     {/if}
+
+    <KartenAustausch />
   {:else if karte}
     <div class="fortschritt">
       <span>{Math.min(stand.erledigt + (phase === 'frage' || phase === 'vorspielen' ? 1 : 0), stand.gesamt)} / {stand.gesamt}</span>

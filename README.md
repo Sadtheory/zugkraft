@@ -35,6 +35,16 @@ Im Training spielt das Brett die Linie bis zur Stellung vor, dann zieht man selb
 
 Der Code dazu liegt in `src/components/Training.svelte`, `src/training/sitzung.ts`, `src/lernen/kartei.svelte.ts` und `src/repertoire/karten.ts`.
 
+### Export und Import
+
+Unter „Sichern und übertragen“ im Trainingsreiter lassen sich alle Karten samt Lernstand als JSON-Datei (`zugkraft-lernkarten-JJJJ-MM-TT.json`) speichern und auf einem anderen Gerät oder in einem anderen Browser wieder einlesen. Beim Einlesen prüft die App jede Karte, indem sie die Linie nachspielt. Karten mit illegalen Zügen werden mit Grund gemeldet und nicht übernommen. Beim Zusammenführen gilt:
+
+- Eine Stellung, die es in der Kartei noch nicht gibt, kommt neu dazu.
+- Bei derselben Karte gewinnt der Lernstand mit der jüngeren letzten Wiederholung.
+- Lernt man in derselben Stellung schon einen anderen Zug, bleibt die vorhandene Karte und die importierte wird übersprungen.
+
+Der Code dazu liegt in `src/lernen/austausch.ts` und `src/components/KartenAustausch.svelte`.
+
 ## Tech-Stack
 
 | Bereich | Wahl | Zweck |
@@ -57,6 +67,7 @@ src/
   App.svelte              Hauptansicht mit Kopfzeile, Brett und Explorer
   components/             Svelte-Komponenten (Schachbrett, Training, TheorieAnalyse, Explorer)
   lernen/kartei.svelte.ts gemeinsame Kartei aller Lernkarten
+  lernen/austausch.ts     Export und Import der Lernkarten als JSON
   repertoire/karten.ts    Lernkarten aus Linien und Abweichungen bauen
   analyse/theorie.ts      Meistertheorie abfragen und zwischenspeichern
   analyse/partieAnalyse.ts  Partien Zug für Zug gegen die Theorie prüfen

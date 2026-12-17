@@ -10,6 +10,19 @@ export interface Hinzugefuegt {
   vorhanden: number
 }
 
+export interface Importergebnis {
+  neu: number
+  aktualisiert: number
+  unveraendert: number
+  /** gleiche Stellung, aber ein anderer Zug als in der Kartei */
+  abweichend: number
+}
+
+/** Zeitpunkt der letzten Wiederholung, 0 für nie geübte Karten */
+function zuletztGeuebt(karte: Lernkarte): number {
+  return karte.fsrs.last_review ? new Date(karte.fsrs.last_review).getTime() : 0
+}
+
 class Kartei {
   // raw: die Liste wird immer als Ganzes ersetzt. So bleiben die Karten einfache
   // Objekte und lassen sich ohne Umweg in IndexedDB speichern.
@@ -62,6 +75,43 @@ class Kartei {
   async entfernen(id: string): Promise<void> {
     await karteLoeschen(id)
     this.karten = this.karten.filter((k) => k.id !== id)
+  }
+
+  /**
+   * Führt importierte Karten mit der Kartei zusammen:
+   * - neue Stellung: Karte wird aufgenommen
+   * - gleiche Karte: der Lernstand mit der jüngeren letzten Wiederholung gewinnt
+   * - gleiche Stellung, anderer Zug: die vorhandene Karte bleibt, die importierte wird übersprungen
+   */
+  async importieren(importiert: Lernkarte[]): Promise<Importergebnis> {
+    const nachStellung = new Map(this.karten.map((k) => [`${k.farbe}|${k.stellung}`, k]))
+    const ergebnis: Importergebnis = { neu: 0, aktualisiert: 0, unveraendert: 0, abweichend: 0 }
+    const speichern: Lernkarte[] = []
+
+    for (const karte of importiert) {
+      const schluessel = `${karte.farbe}|${karte.stellung}`
+      const vorhanden = nachStellung.get(schluessel)
+      if (!vorhanden) {
+        ergebnis.neu++
+      } else if (vorhanden.san !== karte.san) {
+        ergebnis.abweichend++
+        continue
+      } else if (zuletztGeuebt(karte) > zuletztGeuebt(vorhanden)) {
+        ergebnis.aktualisiert++
+      } else {
+        ergebnis.unveraendert++
+        continue
+      }
+      nachStellung.set(schluessel, karte)
+      speichern.push(karte)
+    }
+
+    if (speichern.length) {
+      await kartenSpeichern(speichern)
+      this.karten = [...nachStellung.values()]
+      this.jetzt = new Date()
+    }
+    return ergebnis
   }
 
   /** Gibt es für diese Farbe in dieser Stellung schon eine Karte? */
