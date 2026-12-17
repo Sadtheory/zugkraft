@@ -95,6 +95,11 @@ export function gespeicherterToken(): string | null {
   return localStorage.getItem(SCHLUESSEL_TOKEN)
 }
 
+/** Entfernt den gespeicherten Token, ohne Lichess zu benachrichtigen */
+export function tokenVergessen(): void {
+  localStorage.removeItem(SCHLUESSEL_TOKEN)
+}
+
 /** Meldet ab und widerruft den Token bei Lichess */
 export async function abmelden(): Promise<void> {
   const token = gespeicherterToken()

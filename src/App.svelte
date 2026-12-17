@@ -5,11 +5,20 @@
 <script lang="ts">
   import Schachbrett from './components/Schachbrett.svelte'
   import Explorer from './components/Explorer.svelte'
+  import TheorieAnalyse from './components/TheorieAnalyse.svelte'
+  import type { Vorgabe } from './components/Schachbrett.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
 
   const STARTSTELLUNG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
   let fen = $state(STARTSTELLUNG)
+  let vorgabe = $state<Vorgabe | null>(null)
+
+  // Eine Stellung aus der Analyse auf das Brett legen, der Explorer folgt mit
+  function zeigeStellung(neu: Vorgabe) {
+    vorgabe = neu
+    fen = neu.fen
+  }
 
   void anmeldung.starten()
 </script>
@@ -29,8 +38,11 @@
 {/if}
 
 <main class="inhalt">
-  <Schachbrett nachZug={(_zug, neueFen) => (fen = neueFen)} />
+  <div class="brettspalte">
+    <Schachbrett {vorgabe} nachZug={(_zug, neueFen) => (fen = neueFen)} />
+  </div>
   <aside class="seitenleiste">
+    <TheorieAnalyse {zeigeStellung} />
     <Explorer {fen} />
   </aside>
 </main>
@@ -54,10 +66,18 @@
     gap: 1.5rem;
     padding: 1.5rem;
   }
+  .brettspalte {
+    align-self: flex-start;
+    position: sticky;
+    top: 1rem;
+  }
   .seitenleiste {
     flex: 1;
     min-width: 240px;
     overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
   }
   .fehler {
     color: #a33;

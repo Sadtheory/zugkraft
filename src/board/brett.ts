@@ -5,6 +5,7 @@ import { Chess, type Move, type Square } from 'chess.js'
 import { Chessground } from 'chessground'
 import type { Api } from 'chessground/api'
 import type { Key } from 'chessground/types'
+import type { DrawShape } from 'chessground/draw'
 
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.brown.css'
@@ -45,6 +46,7 @@ export class Brett {
   private zugVomNutzer(von: Key, nach: Key): void {
     // Umwandlung vorerst immer in eine Dame
     const zug = this.partie.move({ from: von as Square, to: nach as Square, promotion: 'q' })
+    this.cg.setAutoShapes([])
     this.aktualisieren()
     this.optionen.nachZug?.(zug, this)
   }
@@ -66,6 +68,24 @@ export class Brett {
   setzeFen(fen: string): void {
     this.partie.load(fen)
     this.aktualisieren()
+  }
+
+  /** Dreht das Brett, sodass die gegebene Farbe unten steht */
+  setzeOrientierung(farbe: 'white' | 'black'): void {
+    this.cg.set({ orientation: farbe })
+  }
+
+  /**
+   * Zeichnet Pfeile für Züge in SAN in der aktuellen Stellung.
+   * Grün für den empfohlenen Zug, rot für den gespielten Fehler.
+   */
+  zeigePfeile(pfeile: { san: string; farbe: 'green' | 'red' }[]): void {
+    const formen: DrawShape[] = []
+    for (const pfeil of pfeile) {
+      const zug = this.partie.moves({ verbose: true }).find((z) => z.san === pfeil.san)
+      if (zug) formen.push({ orig: zug.from, dest: zug.to, brush: pfeil.farbe })
+    }
+    this.cg.setAutoShapes(formen)
   }
 
   private aktualisieren(): void {

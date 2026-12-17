@@ -11,6 +11,17 @@ Der Name verbindet die Zugkraft der Züge auf dem Brett mit dem Nachnamen Kraft.
 3. **Trainieren.** Jede eigene Repertoireentscheidung wird zu einer Lernkarte. Die App spielt die Linie bis zur Stellung vor und fragt den eigenen Zug ab. Ein Scheduler auf Basis von FSRS legt fest, wann eine Karte wieder fällig ist.
 4. **Auswerten.** Nach Partien auf Lichess zeigt die App, an welcher Stelle man vom Repertoire abgewichen ist, und setzt diese Karten wieder auf fällig.
 
+## Theorie-Auswertung
+
+Sobald man mit Lichess verbunden ist, lädt Zugkraft die letzten Partien (einstellbar zwischen 20 und 100) und prüft sie Zug für Zug gegen die Lichess-Meisterdatenbank.
+
+- **Theorie** ist, was in Meisterpartien gespielt wurde. Eine Stellung gilt als Theorie ab 10 Meisterpartien. Ein Zug gilt als Theorie, wenn er dort mindestens 3-mal und in mindestens 1 % der Partien vorkam.
+- **Theorietiefe** ist die Zahl der Züge, bis entweder die Theorie endet oder ein Spieler sie mit einem Zug verlässt. Die App merkt sich, ob man selbst oder der Gegner abgewichen ist.
+- **Rückmeldung:** Die App fasst zusammen, wie weit man im Schnitt in der Theorie war und wie viele Punkte man holt, wenn man in der Theorie bleibt oder sie selbst verlässt. Sie nennt Eröffnungen, in denen man gut ist, und Eröffnungen, in denen man sich verbessern muss. Wiederkehrende eigene Abweichungen zeigt sie auf dem Brett mit einem grünen Pfeil für den Theoriezug und einem roten für den eigenen Zug.
+- Abgefragte Stellungen werden in IndexedDB zwischengespeichert. Lichess erlaubt nur eine Anfrage nach der anderen, deshalb dauert die erste Auswertung ein paar Minuten und jede weitere geht schnell.
+
+Der Code dazu liegt in `src/analyse/` und `src/components/TheorieAnalyse.svelte`.
+
 ## Tech-Stack
 
 | Bereich | Wahl | Zweck |
@@ -31,7 +42,10 @@ Die App braucht kein eigenes Backend. Lichess erlaubt OAuth mit PKCE ohne regist
 src/
   main.ts                 Einstieg, hängt die Svelte-App ein
   App.svelte              Hauptansicht mit Kopfzeile, Brett und Explorer
-  components/             Svelte-Komponenten (Schachbrett, Explorer)
+  components/             Svelte-Komponenten (Schachbrett, Explorer, TheorieAnalyse)
+  analyse/theorie.ts      Meistertheorie abfragen und zwischenspeichern
+  analyse/partieAnalyse.ts  Partien Zug für Zug gegen die Theorie prüfen
+  analyse/rueckmeldung.ts Stärken, Schwächen und Tipps formulieren
   board/brett.ts          chessground mit chess.js verbinden
   repertoire/typen.ts     Datenmodell für Repertoire und Lernkarten
   repertoire/pgnImport.ts PGN in Repertoirezüge übersetzen

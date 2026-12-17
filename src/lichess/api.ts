@@ -13,8 +13,18 @@ function kopfzeilen(token?: string | null, accept?: string): HeadersInit {
   return kopf
 }
 
+/** Fehler mit HTTP-Status, damit Aufrufer etwa auf 429 (zu viele Anfragen) reagieren können */
+export class LichessFehler extends Error {
+  readonly status: number
+
+  constructor(status: number, url: string) {
+    super(`Lichess antwortet mit ${status} für ${url}`)
+    this.status = status
+  }
+}
+
 async function pruefe(antwort: Response): Promise<Response> {
-  if (!antwort.ok) throw new Error(`Lichess antwortet mit ${antwort.status} für ${antwort.url}`)
+  if (!antwort.ok) throw new LichessFehler(antwort.status, antwort.url)
   return antwort
 }
 
@@ -32,6 +42,38 @@ export async function studieAlsPgn(studienId: string, token?: string | null): Pr
     }),
   )
   return antwort.text()
+}
+
+/** Eine Partie aus dem NDJSON-Export von Lichess (nur die Felder, die Zugkraft nutzt) */
+export interface LichessPartie {
+  id: string
+  variant: string
+  speed: string
+  status: string
+  initialFen?: string
+  winner?: 'white' | 'black'
+  /** Züge in SAN, durch Leerzeichen getrennt */
+  moves: string
+  players: {
+    white: { user?: { id: string; name: string } }
+    black: { user?: { id: string; name: string } }
+  }
+  opening?: { eco: string; name: string; ply: number }
+}
+
+/** Lädt die letzten Partien eines Kontos als Objekte (NDJSON, eine Partie pro Zeile) */
+export async function partien(benutzer: string, anzahl: number, token?: string | null): Promise<LichessPartie[]> {
+  const parameter = new URLSearchParams({ max: String(anzahl), opening: 'true', moves: 'true' })
+  const antwort = await pruefe(
+    await fetch(`${LICHESS}/api/games/user/${encodeURIComponent(benutzer)}?${parameter}`, {
+      headers: kopfzeilen(token, 'application/x-ndjson'),
+    }),
+  )
+  const text = await antwort.text()
+  return text
+    .split('\n')
+    .filter((zeile) => zeile.trim().length > 0)
+    .map((zeile) => JSON.parse(zeile) as LichessPartie)
 }
 
 /** Lädt die letzten Partien eines Kontos als PGN */

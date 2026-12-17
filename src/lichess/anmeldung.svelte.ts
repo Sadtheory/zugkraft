@@ -1,20 +1,33 @@
 // Reaktiver Anmeldezustand für Lichess, den alle Komponenten teilen
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
-import { abmelden, anmelden, gespeicherterToken, rueckleitungVerarbeiten } from './auth'
-import { konto } from './api'
+import { abmelden, anmelden, gespeicherterToken, rueckleitungVerarbeiten, tokenVergessen } from './auth'
+import { konto, LichessFehler } from './api'
 
 class Anmeldung {
   token = $state<string | null>(null)
+  /** Anzeigename, etwa "Sadtheory" */
   benutzer = $state<string | null>(null)
+  /** Lichess-ID in Kleinbuchstaben, so steht sie in den Partiedaten */
+  benutzerId = $state<string | null>(null)
   fehler = $state<string | null>(null)
 
   /** Beim Start: Rückleitung von Lichess auswerten oder gespeicherten Token laden */
   async starten(): Promise<void> {
     try {
       this.token = (await rueckleitungVerarbeiten()) ?? gespeicherterToken()
-      if (this.token) this.benutzer = (await konto(this.token)).username
+      if (this.token) {
+        const { id, username } = await konto(this.token)
+        this.benutzer = username
+        this.benutzerId = id
+      }
     } catch (fehler) {
+      // Abgelaufener oder widerrufener Token: still abmelden, damit man sich neu anmelden kann
+      if (fehler instanceof LichessFehler && fehler.status === 401) {
+        tokenVergessen()
+        this.token = null
+        return
+      }
       this.fehler = (fehler as Error).message
     }
   }
@@ -27,6 +40,7 @@ class Anmeldung {
     await abmelden()
     this.token = null
     this.benutzer = null
+    this.benutzerId = null
   }
 }
 

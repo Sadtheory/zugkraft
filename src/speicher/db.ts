@@ -1,15 +1,19 @@
-// Lokaler Speicher in IndexedDB für Repertoires und Lernkarten
+// Lokaler Speicher in IndexedDB für Repertoires, Lernkarten und abgefragte Theorie
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
 import type { Lernkarte, Repertoire } from '../repertoire/typen'
+import type { TheorieStellung } from '../analyse/theorie'
 
 const DB_NAME = 'zugkraft'
-const DB_VERSION = 1
+// Version 2: Ablage "theorie" als Zwischenspeicher für den Opening Explorer
+const DB_VERSION = 2
 
-type Ablage = 'repertoires' | 'karten'
+type Ablage = 'repertoires' | 'karten' | 'theorie'
+
+let verbindung: Promise<IDBDatabase> | null = null
 
 function oeffnen(): Promise<IDBDatabase> {
-  return new Promise((aufloesen, ablehnen) => {
+  verbindung ??= new Promise((aufloesen, ablehnen) => {
     const anfrage = indexedDB.open(DB_NAME, DB_VERSION)
     anfrage.onupgradeneeded = () => {
       const db = anfrage.result
@@ -20,10 +24,14 @@ function oeffnen(): Promise<IDBDatabase> {
         const karten = db.createObjectStore('karten', { keyPath: 'id' })
         karten.createIndex('repertoireId', 'repertoireId')
       }
+      if (!db.objectStoreNames.contains('theorie')) {
+        db.createObjectStore('theorie', { keyPath: 'stellung' })
+      }
     }
     anfrage.onsuccess = () => aufloesen(anfrage.result)
     anfrage.onerror = () => ablehnen(anfrage.error)
   })
+  return verbindung
 }
 
 async function transaktion<T>(
@@ -61,4 +69,13 @@ export async function alleKarten(): Promise<Lernkarte[]> {
     ...k,
     fsrs: { ...k.fsrs, due: new Date(k.fsrs.due), last_review: k.fsrs.last_review && new Date(k.fsrs.last_review) },
   }))
+}
+
+/** Liest eine zwischengespeicherte Explorer-Antwort für eine gekürzte FEN */
+export async function theorieLesen(stellung: string): Promise<TheorieStellung | undefined> {
+  return transaktion<TheorieStellung>('theorie', 'readonly', (s) => s.get(stellung))
+}
+
+export async function theorieSchreiben(eintrag: TheorieStellung): Promise<void> {
+  await transaktion('theorie', 'readwrite', (s) => s.put(eintrag))
 }
