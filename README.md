@@ -57,7 +57,13 @@ src/
   speicher/db.ts          IndexedDB-Zugriff
 ```
 
-## Loslegen
+## Hosting
+
+Die App läuft auf [Railway](https://railway.com). Railway baut bei jedem Push auf `main` mit `npm run build` und liefert den Ordner `dist` mit `serve` als Single-Page-App aus (siehe `railway.json`). Die Node-Version steht in `.node-version`.
+
+Der Lichess-Login braucht dafür keine Einstellung, weil die Rückleitungsadresse aus der aktuellen Adresse der Seite gebildet wird.
+
+## Lokal entwickeln
 
 Voraussetzung ist [Node.js](https://nodejs.org) ab Version 22.
 
