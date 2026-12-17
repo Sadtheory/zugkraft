@@ -35,6 +35,7 @@
   let stand = $state({ gesamt: 0, erledigt: 0, richtig: 0, falsch: 0, offen: 0 })
   let hinweisGenutzt = $state(false)
   let korrektur = $state(false)
+  let wartetAufWeiter = $state(false)
   let sitzung: Sitzung | null = null
   let startzeit = 0
 
@@ -64,6 +65,7 @@
     karte = sitzung?.aktuelle ?? null
     hinweisGenutzt = false
     korrektur = false
+    wartetAufWeiter = false
     if (!karte || !brett) {
       phase = 'fertig'
       brett?.sperren(false)
@@ -80,6 +82,17 @@
     if (karte) brett?.zeigePfeile([{ san: karte.san, farbe: 'green' }])
   }
 
+  /** Karten mit Kommentar warten auf "Weiter", damit man die Erklärung lesen kann */
+  function weiterNachRichtig(ms: number) {
+    if (karte?.kommentar) wartetAufWeiter = true
+    else setTimeout(naechste, ms)
+  }
+
+  function weiter() {
+    wartetAufWeiter = false
+    void naechste()
+  }
+
   /** Wird von der App nach jedem Zug des Nutzers aufgerufen */
   export function zugGespielt(san: string) {
     if (phase !== 'frage' || !karte || !sitzung || !brett) return
@@ -90,7 +103,7 @@
       brett.sperren(true)
       if (richtig) {
         phase = 'richtig'
-        setTimeout(naechste, 700)
+        weiterNachRichtig(700)
       } else {
         setTimeout(() => {
           brett?.zurueck()
@@ -109,7 +122,7 @@
 
     if (richtig) {
       phase = 'richtig'
-      setTimeout(naechste, 900)
+      weiterNachRichtig(900)
     } else {
       phase = 'falsch'
       korrektur = true
@@ -246,6 +259,16 @@
       {/if}
     </div>
 
+    {#if karte.kommentar && (phase === 'richtig' || phase === 'falsch' || korrektur)}
+      <blockquote class="kommentar">
+        <span class="kommentar-titel">Erklärung zu {karte.san}</span>
+        {karte.kommentar}
+      </blockquote>
+    {/if}
+    {#if wartetAufWeiter}
+      <button type="button" class="primaer weiter" onclick={weiter}>Weiter</button>
+    {/if}
+
     <div class="aktionen">
       <button type="button" onclick={hinweis} disabled={phase !== 'frage' || hinweisGenutzt || korrektur}>Hinweis</button>
       <button type="button" onclick={abbrechen}>Beenden</button>
@@ -255,6 +278,25 @@
 </section>
 
 <style>
+  .kommentar {
+    margin: 0.8rem 0 0;
+    padding: 0.7rem 0.9rem;
+    border-left: 3px solid var(--akzent);
+    background: var(--flaeche-hoch);
+    border-radius: 0 var(--radius-klein) var(--radius-klein) 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  .kommentar-titel {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-leise);
+    margin-bottom: 0.25rem;
+  }
+  .weiter {
+    width: 100%;
+    margin-top: 0.8rem;
+  }
   h2 {
     margin: 0.3rem 0;
     font-size: 1.15rem;

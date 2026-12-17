@@ -48,6 +48,8 @@ class Kartei {
    * eine Karte, bleibt die alte samt Lernstand erhalten.
    */
   async hinzufuegen(neue: Lernkarte[]): Promise<Hinzugefuegt> {
+    // Einfache Kopie, falls Karten aus einem reaktiven Zustand kommen (Proxys sind nicht speicherbar)
+    neue = $state.snapshot(neue) as Lernkarte[]
     const belegt = new Set(this.karten.map((k) => `${k.farbe}|${k.stellung}`))
     const aufnehmen: Lernkarte[] = []
     for (const karte of neue) {

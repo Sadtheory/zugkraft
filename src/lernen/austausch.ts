@@ -52,7 +52,7 @@ function datum(wert: unknown): Date | null {
  */
 function pruefeKarte(roh: unknown): Lernkarte | string {
   if (!istObjekt(roh)) return 'kein Objekt'
-  const { farbe, san, linie, quelle, eroeffnung, fsrs } = roh
+  const { farbe, san, linie, quelle, eroeffnung, kommentar, fsrs } = roh
   if (!FARBEN.includes(farbe as Farbe)) return 'unbekannte Farbe'
   if (typeof san !== 'string') return 'Zug fehlt'
   if (!Array.isArray(linie) || !linie.every((z) => typeof z === 'string')) return 'Linie fehlt'
@@ -87,6 +87,7 @@ function pruefeKarte(roh: unknown): Lernkarte | string {
     linie: linie as string[],
     quelle: QUELLEN.includes(quelle as Kartenquelle) ? (quelle as Kartenquelle) : 'brett',
     eroeffnung: typeof eroeffnung === 'string' ? eroeffnung : undefined,
+    kommentar: typeof kommentar === 'string' ? kommentar : undefined,
     fsrs: { ...(fsrs as unknown as Card), due, last_review: lastReview },
   }
 }

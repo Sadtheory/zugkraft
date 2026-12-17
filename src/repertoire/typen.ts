@@ -54,6 +54,8 @@ export interface Lernkarte {
   quelle: Kartenquelle
   /** Eröffnungsname, falls bekannt */
   eroeffnung?: string
+  /** Erklärung zum Zug, etwa ein Kommentar aus einer Lichess-Studie */
+  kommentar?: string
   fsrs: Card
 }
 

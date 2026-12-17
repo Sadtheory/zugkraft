@@ -6,6 +6,7 @@
 <script lang="ts">
   import type Schachbrett from './Schachbrett.svelte'
   import BaumZweig from './BaumZweig.svelte'
+  import RepertoireImport from './RepertoireImport.svelte'
   import { kartei } from '../lernen/kartei.svelte'
   import { kartenAusLinie } from '../repertoire/karten'
   import {
@@ -34,6 +35,7 @@
 
   let farbe = $state<Farbe>('white')
   let meldung = $state<string | null>(null)
+  let importOffen = $state(false)
 
   const baum = $derived(baueBaum(kartei.karten, farbe))
   const anzahl = $derived({
@@ -99,10 +101,19 @@
     {/each}
   </div>
 
-  {#if baum.kinder.length}
+  <div class="leiste">
     <p class="kennzahlen">
-      {baum.karten} Karten · {anzahlLinien(baum)} Linien · bis Zug {tiefe(baum)}
+      {#if baum.kinder.length}
+        {baum.karten} Karten · {anzahlLinien(baum)} Linien · bis Zug {tiefe(baum)}
+      {/if}
     </p>
+    {#if !importOffen}
+      <button type="button" class="importknopf" onclick={() => (importOffen = true)}>↥ Importieren</button>
+    {/if}
+  </div>
+
+  {#if importOffen}
+    <RepertoireImport schliessen={() => (importOffen = false)} />
   {/if}
 
   <!-- Abgleich der Brett-Linie mit dem Repertoire -->
@@ -165,6 +176,7 @@
     <div class="leer">
       <p>Dein Repertoire für {FARBNAME[farbe]} ist noch leer.</p>
       <p>Spiele auf dem Brett eine Linie ab der Grundstellung und übernimm sie hier. Jeder deiner Züge wird eine Lernkarte, die Züge des Gegners bilden die Verzweigungen.</p>
+      <p>Oder importiere eine Lichess-Studie oder eine PGN-Datei mit allen Varianten über „Importieren“.</p>
     </div>
   {/if}
 </section>
@@ -208,11 +220,22 @@
     font-size: 0.75rem;
     color: var(--text-sehr-leise);
   }
+  .leiste {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.7rem;
+  }
   .kennzahlen {
-    margin: 0.8rem 0 0;
+    margin: 0;
     font-size: 0.82rem;
     color: var(--text-leise);
-    text-align: center;
+  }
+  .importknopf {
+    padding: 0.25rem 0.65rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
   }
   .status {
     margin: 0.9rem 0;

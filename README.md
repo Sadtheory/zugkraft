@@ -56,6 +56,23 @@ Der Reiter „Repertoire“ zeigt das Repertoire einer Farbe als Zugbaum. Der Ba
 
 Der Code dazu liegt in `src/repertoire/baum.ts`, `src/components/RepertoireEditor.svelte` und `src/components/BaumZweig.svelte`.
 
+### Import aus Lichess-Studien und PGN
+
+Über „Importieren“ im Repertoire-Reiter kommen ganze Repertoires mit allen Varianten in die Kartei:
+
+- **Lichess-Studie:** Link zur Studie oder zu einem einzelnen Kapitel einfügen. Öffentliche Studien gehen ohne Anmeldung. Angemeldet listet Zugkraft auch die eigenen, privaten Studien.
+- **PGN:** eine oder mehrere `.pgn`-Dateien wählen oder PGN-Text einfügen.
+
+Ein eigener PGN-Parser (`src/repertoire/pgn.ts`) liest den ganzen Variantenbaum, Kommentare in geschweiften Klammern, Bewertungszeichen und Zugnummern. Lichess-Befehle wie Pfeile (`[%cal …]`) fallen weg. Illegale Züge werden mit ihrer Stelle gemeldet, nur die betroffene Variante fehlt dann. Kapitel mit eigener Startstellung (Aufgaben, Endspiele) werden übersprungen, weil eine Lernkarte die Linie ab der Grundstellung braucht.
+
+Vor dem Übernehmen zeigt eine Vorschau jedes Kapitel mit der Zahl seiner Linien und Karten. Die Farbe kommt aus dem `Orientation`-Kopf von Lichess und lässt sich je Kapitel ändern. Dabei gilt:
+
+- Jeder eigene Zug wird eine Karte, ein Kommentar dazu erscheint im Training als Erklärung.
+- Stehen in einer Stellung mehrere eigene Züge, gilt der erste, also meist der Zug der Hauptvariante.
+- Lernt man in einer Stellung schon einen anderen Zug, bleibt die vorhandene Karte. Die Karten hinter dem abweichenden Zug übernimmt Zugkraft dann auch nicht, damit keine Karten für eine nicht gespielte Linie entstehen.
+
+Die Oberfläche dazu steckt in `src/components/RepertoireImport.svelte`.
+
 ## Tech-Stack
 
 | Bereich | Wahl | Zweck |
@@ -78,6 +95,7 @@ src/
   App.svelte              Hauptansicht mit Kopfzeile, Brett und Explorer
   components/             Svelte-Komponenten (Schachbrett, Training, RepertoireEditor, TheorieAnalyse, Explorer)
   repertoire/baum.ts      Zugbaum aus Lernkarten bauen und Linien abgleichen
+  repertoire/pgn.ts       PGN mit Varianten und Kommentaren lesen, Karten daraus bauen
   lernen/kartei.svelte.ts gemeinsame Kartei aller Lernkarten
   lernen/austausch.ts     Export und Import der Lernkarten als JSON
   repertoire/karten.ts    Lernkarten aus Linien und Abweichungen bauen
@@ -117,7 +135,7 @@ Danach läuft die App unter http://localhost:5173.
 
 ## Stand
 
-Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten und der Repertoire-Editor funktionieren. Der PGN-Import ist angelegt, aber noch nicht in der Oberfläche angebunden. Die nächsten Schritte sind der Import von Lichess-Studien mit Varianten und ein Abgleich neuer Partien mit dem eigenen Repertoire.
+Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor und der Import aus Lichess-Studien und PGN funktionieren. Ein nächster Schritt ist der Abgleich neuer Partien mit dem eigenen Repertoire.
 
 ## Hinweis
 

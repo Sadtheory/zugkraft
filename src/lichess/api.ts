@@ -44,6 +44,55 @@ export async function studieAlsPgn(studienId: string, token?: string | null): Pr
   return antwort.text()
 }
 
+/** Exportiert ein einzelnes Kapitel einer Studie als PGN */
+export async function kapitelAlsPgn(studienId: string, kapitelId: string, token?: string | null): Promise<string> {
+  const antwort = await pruefe(
+    await fetch(`${LICHESS}/api/study/${studienId}/${kapitelId}.pgn?comments=true&variations=true`, {
+      headers: kopfzeilen(token),
+    }),
+  )
+  return antwort.text()
+}
+
+/** Eine Studie aus der Liste eines Kontos */
+export interface StudienInfo {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+}
+
+/**
+ * Listet die Studien eines Kontos, die neuesten zuerst.
+ * Mit Token des Kontos (Scope study:read) sind auch private Studien dabei.
+ */
+export async function studienVon(benutzer: string, token?: string | null): Promise<StudienInfo[]> {
+  const antwort = await pruefe(
+    await fetch(`${LICHESS}/api/study/by/${encodeURIComponent(benutzer)}`, {
+      headers: kopfzeilen(token, 'application/x-ndjson'),
+    }),
+  )
+  const text = await antwort.text()
+  return text
+    .split('\n')
+    .filter((zeile) => zeile.trim().length > 0)
+    .map((zeile) => JSON.parse(zeile) as StudienInfo)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+/**
+ * Liest Studien- und Kapitel-ID aus einem Lichess-Link,
+ * etwa https://lichess.org/study/AbCd1234 oder .../study/AbCd1234/EfGh5678.
+ * Eine bloße Studien-ID mit 8 Zeichen geht auch.
+ */
+export function studienLink(eingabe: string): { studie: string; kapitel?: string } | null {
+  const text = eingabe.trim()
+  const treffer = text.match(/lichess\.org\/study\/([A-Za-z0-9]{8})(?:\/([A-Za-z0-9]{8}))?/)
+  if (treffer) return { studie: treffer[1], kapitel: treffer[2] }
+  if (/^[A-Za-z0-9]{8}$/.test(text)) return { studie: text }
+  return null
+}
+
 /** Eine Partie aus dem NDJSON-Export von Lichess (nur die Felder, die Zugkraft nutzt) */
 export interface LichessPartie {
   id: string

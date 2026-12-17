@@ -8,8 +8,7 @@ import { kurzeFen, type Farbe, type RepertoireZug } from './typen'
  * Liest die Hauptvariante einer PGN-Partie ein und macht daraus Repertoirezüge.
  * Züge der gewählten Farbe werden als eigene Züge markiert und später abgefragt.
  *
- * Offen: Varianten (RAV) und Kommentare aus Lichess-Studien werden noch nicht
- * übernommen. Dafür braucht es einen eigenen PGN-Parser, der den ganzen Zugbaum liefert.
+ * Für den Import mit allen Varianten und Kommentaren dient `lesePgn` in pgn.ts.
  */
 export function hauptvarianteAlsRepertoire(pgn: string, farbe: Farbe): RepertoireZug[] {
   const partie = new Chess()

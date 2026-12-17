@@ -1,0 +1,268 @@
+// PGN-Parser mit Varianten und Kommentaren, für Lichess-Studien und eigene PGN-Dateien
+// KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
+//
+// chess.js liest nur die Hauptvariante. Für ein Repertoire braucht es aber den
+// ganzen Baum: jede Variante in Klammern ist eine weitere Linie.
+
+import { Chess, DEFAULT_POSITION } from 'chess.js'
+import { neueKarte } from '../srs/scheduler'
+import { kurzeFen, type Farbe, type Lernkarte } from './typen'
+
+/** Ein Knoten im Zugbaum einer PGN-Partie */
+export interface PgnKnoten {
+  /** Zug in SAN, leer bei der Wurzel */
+  san: string
+  /** FEN nach dem Zug, bei der Wurzel die Startstellung */
+  fen: string
+  /** Züge von der Grundstellung bis einschließlich dieses Zugs */
+  pfad: string[]
+  kinder: PgnKnoten[]
+  kommentar?: string
+  eltern?: PgnKnoten
+}
+
+/** Eine Partie oder ein Studienkapitel */
+export interface PgnPartie {
+  kopf: Record<string, string>
+  wurzel: PgnKnoten
+  /** Probleme beim Lesen, etwa illegale Züge. Betroffene Varianten fehlen im Baum. */
+  fehler: string[]
+  /** true, wenn die Partie nicht in der Grundstellung beginnt und deshalb nicht nutzbar ist */
+  eigeneStartstellung: boolean
+}
+
+type Token =
+  | { art: 'kopf'; name: string; wert: string }
+  | { art: 'kommentar'; text: string }
+  | { art: 'auf' }
+  | { art: 'zu' }
+  | { art: 'ergebnis' }
+  | { art: 'zug'; san: string }
+
+const KOPF = /\[\s*([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\s*\]/y
+const ERGEBNIS = /^(1-0|0-1|1\/2-1\/2|\*)$/
+const ZUGNUMMER = /^\d+\.*$/
+
+/** Zerlegt PGN-Text in Token */
+function zerlege(text: string): Token[] {
+  const token: Token[] = []
+  let i = 0
+  while (i < text.length) {
+    const z = text[i]
+    if (/\s/.test(z)) {
+      i++
+    } else if (z === '[') {
+      KOPF.lastIndex = i
+      const treffer = KOPF.exec(text)
+      if (treffer) {
+        token.push({ art: 'kopf', name: treffer[1], wert: treffer[2].replace(/\\(.)/g, '$1') })
+        i = KOPF.lastIndex
+      } else {
+        // Kaputter Kopf: bis zum Zeilenende überspringen
+        const ende = text.indexOf('\n', i)
+        i = ende < 0 ? text.length : ende
+      }
+    } else if (z === '{') {
+      const ende = text.indexOf('}', i)
+      const roh = text.slice(i + 1, ende < 0 ? text.length : ende)
+      // Lichess-Befehle wie [%cal ...] oder [%clk ...] gehören nicht zum Text
+      const sauber = roh.replace(/\[%[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()
+      if (sauber) token.push({ art: 'kommentar', text: sauber })
+      i = ende < 0 ? text.length : ende + 1
+    } else if (z === ';' || (z === '%' && (i === 0 || text[i - 1] === '\n'))) {
+      const ende = text.indexOf('\n', i)
+      i = ende < 0 ? text.length : ende
+    } else if (z === '(') {
+      token.push({ art: 'auf' })
+      i++
+    } else if (z === ')') {
+      token.push({ art: 'zu' })
+      i++
+    } else {
+      let ende = i
+      while (ende < text.length && !/[\s(){}[\];]/.test(text[ende])) ende++
+      if (ende === i) ende++
+      let wort = text.slice(i, ende)
+      i = ende
+      if (ERGEBNIS.test(wort)) {
+        token.push({ art: 'ergebnis' })
+        continue
+      }
+      if (wort.startsWith('$')) continue
+      // Zugnummer direkt am Zug, etwa "1.e4" oder "12...Nf6"
+      wort = wort.replace(/^\d+\.+/, '')
+      if (!wort || ZUGNUMMER.test(wort)) continue
+      wort = wort.replace(/[!?]+$/, '').replace(/^0-0-0/, 'O-O-O').replace(/^0-0/, 'O-O')
+      if (wort) token.push({ art: 'zug', san: wort })
+    }
+  }
+  return token
+}
+
+/** Teilt die Token an den Partiegrenzen auf */
+function teileInPartien(token: Token[]): Token[][] {
+  const partien: Token[][] = []
+  let aktuell: Token[] = []
+  let zuegeGesehen = false
+  for (const t of token) {
+    if (t.art === 'kopf' && zuegeGesehen) {
+      partien.push(aktuell)
+      aktuell = []
+      zuegeGesehen = false
+    }
+    aktuell.push(t)
+    if (t.art === 'ergebnis') {
+      partien.push(aktuell)
+      aktuell = []
+      zuegeGesehen = false
+    } else if (t.art !== 'kopf') {
+      zuegeGesehen = true
+    }
+  }
+  if (aktuell.some((t) => t.art !== 'kopf')) partien.push(aktuell)
+  return partien
+}
+
+/** Baut aus den Token einer Partie den Zugbaum */
+function bauePartie(token: Token[]): PgnPartie {
+  const kopf: Record<string, string> = {}
+  for (const t of token) if (t.art === 'kopf') kopf[t.name] = t.wert
+
+  const startFen = kopf.FEN?.trim() || DEFAULT_POSITION
+  const eigeneStartstellung = kurzeFen(startFen) !== kurzeFen(DEFAULT_POSITION)
+  const wurzel: PgnKnoten = { san: '', fen: DEFAULT_POSITION, pfad: [], kinder: [] }
+  const partie: PgnPartie = { kopf, wurzel, fehler: [], eigeneStartstellung }
+  if (eigeneStartstellung) return partie
+
+  // aktuell === null heißt: Diese Variante ist kaputt, ihre Züge werden übergangen
+  let aktuell: PgnKnoten | null = wurzel
+  const stapel: (PgnKnoten | null)[] = []
+
+  for (const t of token) {
+    if (t.art === 'zug') {
+      if (!aktuell) continue
+      const brett: Chess = new Chess(aktuell.fen)
+      let san: string
+      try {
+        san = brett.move(t.san).san
+      } catch {
+        const wo = aktuell.pfad.length ? `nach ${zugText(aktuell.pfad)}` : 'am Anfang'
+        partie.fehler.push(`${t.san} ${wo} ist nicht legal. Diese Variante wurde ab hier übersprungen.`)
+        aktuell = null
+        continue
+      }
+      let kind: PgnKnoten | undefined = aktuell.kinder.find((k) => k.san === san)
+      if (!kind) {
+        kind = { san, fen: brett.fen(), pfad: [...aktuell.pfad, san], kinder: [], eltern: aktuell }
+        aktuell.kinder.push(kind)
+      }
+      aktuell = kind
+    } else if (t.art === 'auf') {
+      stapel.push(aktuell)
+      // Eine Variante ersetzt den letzten Zug, beginnt also bei dessen Vorgänger
+      aktuell = aktuell?.eltern ?? null
+    } else if (t.art === 'zu') {
+      aktuell = stapel.length ? (stapel.pop() ?? null) : aktuell
+    } else if (t.art === 'kommentar' && aktuell && aktuell !== wurzel) {
+      aktuell.kommentar = aktuell.kommentar ? `${aktuell.kommentar} ${t.text}` : t.text
+    }
+  }
+  return partie
+}
+
+/** Liest einen PGN-Text mit einer oder mehreren Partien */
+export function lesePgn(text: string): PgnPartie[] {
+  return teileInPartien(zerlege(text.replace(/^﻿/, '')))
+    .map(bauePartie)
+    .filter((p) => p.wurzel.kinder.length > 0 || p.eigeneStartstellung || p.fehler.length > 0)
+}
+
+/** Schreibt eine Linie mit Zugnummern, etwa "1. e4 c5 2. Nf3" */
+export function zugText(pfad: string[]): string {
+  return pfad.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(' ')
+}
+
+/** Wie zugText, zeigt bei langen Linien aber nur die letzten Halbzüge, etwa "… 26. Rxc3 Qxc3" */
+export function zugTextKurz(pfad: string[], max = 8): string {
+  if (pfad.length <= max) return zugText(pfad)
+  const start = pfad.length - max
+  const teile = pfad.slice(start).map((san, j) => {
+    const i = start + j
+    if (i % 2 === 0) return `${i / 2 + 1}. ${san}`
+    return j === 0 ? `${Math.floor(i / 2) + 1}... ${san}` : san
+  })
+  return `… ${teile.join(' ')}`
+}
+
+/** Name einer Partie oder eines Studienkapitels für die Anzeige */
+export function partieName(partie: PgnPartie, nummer: number): string {
+  const { ChapterName, Event, Opening, White, Black } = partie.kopf
+  if (ChapterName) return ChapterName
+  // Lichess schreibt "Studienname: Kapitelname" ins Event
+  if (Event && Event !== '?') return Event.includes(': ') ? Event.slice(Event.indexOf(': ') + 2) : Event
+  if (Opening) return Opening
+  if (White && Black && White !== '?' && Black !== '?') return `${White} gegen ${Black}`
+  return `Partie ${nummer}`
+}
+
+/** Farbe aus dem Orientation-Kopf von Lichess-Studien, sonst Weiß */
+export function vermuteteFarbe(partie: PgnPartie): Farbe {
+  return partie.kopf.Orientation?.toLowerCase() === 'black' ? 'black' : 'white'
+}
+
+/** Alle Knoten in Tiefensuche, Hauptvariante zuerst */
+function alleKnoten(wurzel: PgnKnoten): PgnKnoten[] {
+  const liste: PgnKnoten[] = []
+  const besuche = (k: PgnKnoten) => {
+    liste.push(k)
+    k.kinder.forEach(besuche)
+  }
+  wurzel.kinder.forEach(besuche)
+  return liste
+}
+
+export function anzahlLinien(wurzel: PgnKnoten): number {
+  return alleKnoten(wurzel).filter((k) => k.kinder.length === 0).length
+}
+
+export interface KartenAusPartie {
+  karten: Lernkarte[]
+  /** Stellungen, in denen die PGN mehrere eigene Züge enthält. Übernommen wurde der erste. */
+  mehrdeutig: { linie: string[]; genommen: string; verworfen: string }[]
+}
+
+/**
+ * Macht aus dem Zugbaum Lernkarten: eine Karte pro eigenem Zug.
+ * Steht in derselben Stellung mehr als ein eigener Zug (etwa als Nebenvariante),
+ * gilt der erste, also meist der Zug der Hauptvariante.
+ */
+export function kartenAusPartie(partie: PgnPartie, farbe: Farbe, eroeffnung?: string): KartenAusPartie {
+  const eigene = farbe === 'white' ? 'w' : 'b'
+  const nachStellung = new Map<string, Lernkarte>()
+  const mehrdeutig: KartenAusPartie['mehrdeutig'] = []
+
+  // Tiefensuche, Hauptvariante zuerst. Hinter einem verworfenen eigenen Zug geht es
+  // nicht weiter, sonst entstünden Karten für eine Linie, die man gar nicht spielt.
+  const besuche = (knoten: PgnKnoten) => {
+    const vorher = knoten.eltern!
+    // Das zweite FEN-Feld sagt, wer am Zug ist
+    if (vorher.fen.split(' ')[1] === eigene) {
+      const stellung = kurzeFen(vorher.fen)
+      const vorhanden = nachStellung.get(stellung)
+      if (vorhanden && vorhanden.san !== knoten.san) {
+        mehrdeutig.push({ linie: vorher.pfad, genommen: vorhanden.san, verworfen: knoten.san })
+        return
+      }
+      if (!vorhanden) {
+        // Linie kopieren: Der Baum kann in einem Svelte-Zustand stecken, und dessen
+        // Proxys lassen sich nicht in IndexedDB speichern
+        const karte = neueKarte({ farbe, stellung, san: knoten.san, linie: [...vorher.pfad], quelle: 'pgn', eroeffnung })
+        if (knoten.kommentar) karte.kommentar = knoten.kommentar
+        nachStellung.set(stellung, karte)
+      }
+    }
+    knoten.kinder.forEach(besuche)
+  }
+  partie.wurzel.kinder.forEach(besuche)
+  return { karten: [...nachStellung.values()], mehrdeutig }
+}
