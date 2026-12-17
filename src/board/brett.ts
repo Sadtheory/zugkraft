@@ -128,6 +128,17 @@ export class Brett {
     return true
   }
 
+  /** Stellt eine Linie ohne Animation auf, etwa beim Klick in den Repertoirebaum */
+  setzeLinie(linie: string[], orientierung?: 'white' | 'black'): void {
+    this.lauf++
+    this.gesperrt = false
+    this.partie.reset()
+    for (const san of linie) this.partie.move(san)
+    this.cg.setAutoShapes([])
+    if (orientierung) this.setzeOrientierung(orientierung)
+    this.aktualisieren()
+  }
+
   /** Bricht ein laufendes Vorspielen ab */
   abbrechen(): void {
     this.lauf++

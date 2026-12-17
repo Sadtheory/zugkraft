@@ -7,6 +7,7 @@
   import Explorer from './components/Explorer.svelte'
   import TheorieAnalyse from './components/TheorieAnalyse.svelte'
   import Training from './components/Training.svelte'
+  import RepertoireEditor from './components/RepertoireEditor.svelte'
   import type { Vorgabe } from './components/Schachbrett.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
   import { kartei } from './lernen/kartei.svelte'
@@ -18,7 +19,7 @@
   let fen = $state(STARTSTELLUNG)
   let verlauf = $state<string[]>([])
   let vorgabe = $state<Vorgabe | null>(null)
-  let reiter = $state<'training' | 'analyse' | 'explorer'>('training')
+  let reiter = $state<'training' | 'repertoire' | 'analyse' | 'explorer'>('training')
   let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
   let training = $state<ReturnType<typeof Training> | null>(null)
   let trainingLaeuft = $state(false)
@@ -112,7 +113,7 @@
         {/if}
       </section>
 
-      {#if !trainingLaeuft && verlauf.length && startHalbzug === 0}
+      {#if !trainingLaeuft && reiter !== 'repertoire' && verlauf.length && startHalbzug === 0}
         <section class="karte speichern">
           <h2>Linie lernen</h2>
           <p class="leise">Jeder deiner Züge in dieser Linie wird eine Lernkarte.</p>
@@ -145,6 +146,7 @@
           Training
           {#if kartei.faellig.length}<span class="zahl">{kartei.faellig.length}</span>{/if}
         </button>
+        <button type="button" class:aktiv={reiter === 'repertoire'} onclick={() => (reiter = 'repertoire')}>Repertoire</button>
         <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')}>Theorie</button>
         <button type="button" class:aktiv={reiter === 'explorer'} onclick={() => (reiter = 'explorer')}>Explorer</button>
       </nav>
@@ -152,6 +154,9 @@
         <!-- Alle bleiben eingehängt, damit eine laufende Auswertung beim Wechseln nicht abbricht -->
         <div hidden={reiter !== 'training'}>
           <Training bind:this={training} bind:laeuft={trainingLaeuft} {brett} aktiv={reiter === 'training'} zurAnalyse={() => (reiter = 'analyse')} />
+        </div>
+        <div hidden={reiter !== 'repertoire'}>
+          <RepertoireEditor {brett} {verlauf} vomStart={startHalbzug === 0} />
         </div>
         <div hidden={reiter !== 'analyse'}><TheorieAnalyse {zeigeStellung} /></div>
         <div hidden={reiter !== 'explorer'}><Explorer {fen} /></div>
@@ -332,7 +337,13 @@
     background: rgba(0, 0, 0, 0.15);
   }
   .reiter button {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 0.5rem;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: transparent;
     border-color: transparent;
     color: var(--text-leise);
@@ -341,7 +352,7 @@
   .zahl {
     display: inline-block;
     min-width: 1.3rem;
-    margin-left: 0.3rem;
+    margin-left: 0.35rem;
     padding: 0 0.35rem;
     border-radius: 999px;
     background: var(--akzent);

@@ -45,6 +45,17 @@ Unter „Sichern und übertragen“ im Trainingsreiter lassen sich alle Karten s
 
 Der Code dazu liegt in `src/lernen/austausch.ts` und `src/components/KartenAustausch.svelte`.
 
+## Repertoire-Editor
+
+Der Reiter „Repertoire“ zeigt das Repertoire einer Farbe als Zugbaum. Der Baum entsteht aus den Lernkarten. Eigene Züge stehen fett, Gegnerzüge grau, und ein Punkt markiert fällige Karten. Linien ohne Abzweigung stehen in einer Zeile, Abzweigungen folgen eingerückt darunter.
+
+- Ein Klick auf einen Zug stellt die Stellung aufs Brett.
+- Spielt man von dort weiter, gleicht der Editor die Linie mit dem Repertoire ab. Neue eigene Züge lassen sich mit „Ins Repertoire übernehmen“ als Karten anlegen.
+- Weicht ein eigener Zug vom Repertoire ab, bietet der Editor an, ihn zu ersetzen. Dabei wird der alte Zweig samt Lernstand gelöscht, nach einer Rückfrage.
+- „Zweig löschen“ entfernt alle Karten ab dem gewählten Zug, ebenfalls nach einer Rückfrage.
+
+Der Code dazu liegt in `src/repertoire/baum.ts`, `src/components/RepertoireEditor.svelte` und `src/components/BaumZweig.svelte`.
+
 ## Tech-Stack
 
 | Bereich | Wahl | Zweck |
@@ -65,7 +76,8 @@ Die App braucht kein eigenes Backend. Lichess erlaubt OAuth mit PKCE ohne regist
 src/
   main.ts                 Einstieg, hängt die Svelte-App ein
   App.svelte              Hauptansicht mit Kopfzeile, Brett und Explorer
-  components/             Svelte-Komponenten (Schachbrett, Training, TheorieAnalyse, Explorer)
+  components/             Svelte-Komponenten (Schachbrett, Training, RepertoireEditor, TheorieAnalyse, Explorer)
+  repertoire/baum.ts      Zugbaum aus Lernkarten bauen und Linien abgleichen
   lernen/kartei.svelte.ts gemeinsame Kartei aller Lernkarten
   lernen/austausch.ts     Export und Import der Lernkarten als JSON
   repertoire/karten.ts    Lernkarten aus Linien und Abweichungen bauen
@@ -105,7 +117,7 @@ Danach läuft die App unter http://localhost:5173.
 
 ## Stand
 
-Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung und das Training mit Lernkarten funktionieren. Der PGN-Import ist angelegt, aber noch nicht in der Oberfläche angebunden. Die nächsten Schritte sind ein Repertoire-Editor mit Baumansicht, der Import von Lichess-Studien mit Varianten und ein Abgleich neuer Partien mit dem eigenen Repertoire.
+Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten und der Repertoire-Editor funktionieren. Der PGN-Import ist angelegt, aber noch nicht in der Oberfläche angebunden. Die nächsten Schritte sind der Import von Lichess-Studien mit Varianten und ein Abgleich neuer Partien mit dem eigenen Repertoire.
 
 ## Hinweis
 

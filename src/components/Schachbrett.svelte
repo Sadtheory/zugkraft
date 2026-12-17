@@ -67,6 +67,9 @@
   export function spieleLinie(linie: string[], orientierung: 'white' | 'black'): Promise<boolean> {
     return brett?.spieleLinie(linie, orientierung) ?? Promise.resolve(false)
   }
+  export function setzeLinie(linie: string[], orientierung?: 'white' | 'black') {
+    brett?.setzeLinie(linie, orientierung)
+  }
   export function abbrechen() {
     brett?.abbrechen()
   }

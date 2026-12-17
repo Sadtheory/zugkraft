@@ -75,6 +75,13 @@ export async function karteLoeschen(id: string): Promise<void> {
   await transaktion('karten', 'readwrite', (s) => s.delete(id))
 }
 
+/** Löscht mehrere Karten in einer Transaktion */
+export async function kartenLoeschen(ids: string[]): Promise<void> {
+  await transaktion('karten', 'readwrite', (s) => {
+    ids.forEach((id) => s.delete(id))
+  })
+}
+
 /** Liest eine zwischengespeicherte Explorer-Antwort für eine gekürzte FEN */
 export async function theorieLesen(stellung: string): Promise<TheorieStellung | undefined> {
   return transaktion<TheorieStellung>('theorie', 'readonly', (s) => s.get(stellung))

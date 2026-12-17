@@ -3,7 +3,7 @@
 
 import type { Lernkarte } from '../repertoire/typen'
 import { faelligeKarten, istNeu } from '../srs/scheduler'
-import { alleKarten, karteLoeschen, kartenSpeichern } from '../speicher/db'
+import { alleKarten, karteLoeschen, kartenLoeschen, kartenSpeichern } from '../speicher/db'
 
 export interface Hinzugefuegt {
   neu: number
@@ -75,6 +75,14 @@ class Kartei {
   async entfernen(id: string): Promise<void> {
     await karteLoeschen(id)
     this.karten = this.karten.filter((k) => k.id !== id)
+  }
+
+  /** Entfernt mehrere Karten auf einmal, etwa einen ganzen Zweig im Repertoire */
+  async entfernenMehrere(ids: string[]): Promise<void> {
+    if (!ids.length) return
+    await kartenLoeschen(ids)
+    const weg = new Set(ids)
+    this.karten = this.karten.filter((k) => !weg.has(k.id))
   }
 
   /**
