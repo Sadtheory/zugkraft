@@ -1,26 +1,28 @@
 // FSRS-Scheduler für die Lernkarten
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
-import { createEmptyCard, fsrs, generatorParameters, Rating, type Grade } from 'ts-fsrs'
-import { kartenId, type Lernkarte, type RepertoireZug } from '../repertoire/typen'
+import { createEmptyCard, fsrs, generatorParameters, Rating, State, type Grade } from 'ts-fsrs'
+import { kartenId, type Lernkarte } from '../repertoire/typen'
 
 // Leichte Streuung der Intervalle, damit nicht alle Karten am selben Tag fällig werden
 const planer = fsrs(generatorParameters({ enable_fuzz: true }))
 
-/** Legt für einen eigenen Repertoirezug eine neue, sofort fällige Lernkarte an */
-export function neueKarte(repertoireId: string, zug: RepertoireZug, jetzt = new Date()): Lernkarte {
+/** Angaben für eine neue Karte, ID und FSRS-Zustand ergänzt `neueKarte` */
+export type KartenDaten = Omit<Lernkarte, 'id' | 'repertoireId' | 'fsrs'>
+
+/** Legt eine neue, sofort fällige Lernkarte an. Pro Farbe gibt es ein Repertoire. */
+export function neueKarte(daten: KartenDaten, jetzt = new Date()): Lernkarte {
   return {
-    id: kartenId(repertoireId, zug.stellung, zug.san),
-    repertoireId,
-    stellung: zug.stellung,
-    san: zug.san,
+    ...daten,
+    id: kartenId(daten.farbe, daten.stellung, daten.san),
+    repertoireId: daten.farbe,
     fsrs: createEmptyCard(jetzt),
   }
 }
 
 /**
  * Bewertet eine Antwort und berechnet den nächsten Fälligkeitstermin.
- * Ein falscher Zug zählt als "Again", ein richtiger nach Zögern als "Hard",
+ * Ein falscher Zug zählt als "Again", ein richtiger nach Zögern oder Hinweis als "Hard",
  * ein richtiger Zug sonst als "Good".
  */
 export function bewerte(karte: Lernkarte, richtig: boolean, gezoegert = false, jetzt = new Date()): Lernkarte {
@@ -34,4 +36,9 @@ export function faelligeKarten(karten: Lernkarte[], jetzt = new Date()): Lernkar
   return karten
     .filter((k) => new Date(k.fsrs.due) <= jetzt)
     .sort((a, b) => new Date(a.fsrs.due).getTime() - new Date(b.fsrs.due).getTime())
+}
+
+/** Wurde die Karte noch nie geübt? */
+export function istNeu(karte: Lernkarte): boolean {
+  return karte.fsrs.state === State.New
 }

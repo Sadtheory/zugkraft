@@ -21,6 +21,8 @@ export interface EroeffnungsStatistik {
 /** Ein Fehler, also ein eigener Zug außerhalb der Theorie, der mehrfach vorkam */
 export interface WiederkehrenderFehler {
   fen: string
+  /** Züge von der Grundstellung bis zur Stellung, aus der ersten Partie mit diesem Fehler */
+  linie: string[]
   farbe: Farbe
   eroeffnung: string
   halbzug: number
@@ -111,6 +113,7 @@ function wiederkehrendeFehler(ergebnisse: PartieErgebnis[]): WiederkehrenderFehl
     }
     fehler.set(schluessel, {
       fen: a.fen,
+      linie: a.linie,
       farbe: e.farbe,
       eroeffnung: e.eroeffnung,
       halbzug: a.halbzug,

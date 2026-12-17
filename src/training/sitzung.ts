@@ -13,10 +13,7 @@ export interface Antwort {
 
 /**
  * Eine Trainingssitzung hält die fälligen Karten und bewertet Antworten.
- *
- * Offen: Die Karte kennt bisher nur ihre Zielstellung. Für das Training soll die
- * App die Linie vom Start bis dorthin vorspielen. Dafür muss der Repertoirebaum
- * den Weg zur Stellung liefern.
+ * Falsch beantwortete Karten kommen am Ende der Runde noch einmal dran.
  */
 export class Sitzung {
   private warteschlange: Lernkarte[]
@@ -32,6 +29,14 @@ export class Sitzung {
 
   get offen(): number {
     return this.warteschlange.length
+  }
+
+  get richtig(): number {
+    return this.verlauf.filter((a) => a.richtig).length
+  }
+
+  get falsch(): number {
+    return this.verlauf.filter((a) => !a.richtig).length
   }
 
   /** Prüft den gespielten Zug, bewertet die Karte und geht zur nächsten */

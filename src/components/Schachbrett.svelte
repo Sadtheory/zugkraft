@@ -7,7 +7,12 @@
   export interface Vorgabe {
     fen: string
     orientierung: 'white' | 'black'
-    pfeile: { san: string; farbe: 'green' | 'red' }[]
+    pfeile: Pfeil[]
+  }
+
+  export interface Pfeil {
+    san: string
+    farbe: 'green' | 'red'
   }
 </script>
 
@@ -17,11 +22,13 @@
   interface Props {
     /** wird nach jeder Änderung mit der neuen FEN und den Zügen in SAN aufgerufen */
     beiAenderung?: (fen: string, verlauf: string[]) => void
+    /** wird nur nach Zügen des Nutzers aufgerufen, mit dem Zug in SAN */
+    nachZug?: (san: string) => void
     /** neue Vorgabe setzt Stellung, Blickrichtung und Pfeile */
     vorgabe?: Vorgabe | null
   }
 
-  let { beiAenderung, vorgabe = null }: Props = $props()
+  let { beiAenderung, nachZug, vorgabe = null }: Props = $props()
 
   let brett = $state.raw<Brett | null>(null)
 
@@ -29,6 +36,7 @@
   function brettAnlegen(element: HTMLElement) {
     brett = new Brett(element, {
       beiAenderung: (b) => beiAenderung?.(b.partie.fen(), b.partie.history()),
+      nachZug: (zug) => nachZug?.(zug.san),
     })
   }
 
@@ -40,7 +48,7 @@
     brett.zeigePfeile(vorgabe.pfeile)
   })
 
-  /** Steuerung von außen, etwa über die Knöpfe unter dem Brett */
+  /** Steuerung von außen, etwa über die Knöpfe unter dem Brett oder das Training */
   export function zurueck() {
     brett?.zurueck()
   }
@@ -49,6 +57,18 @@
   }
   export function drehen() {
     brett?.drehen()
+  }
+  export function sperren(gesperrt: boolean) {
+    brett?.sperren(gesperrt)
+  }
+  export function zeigePfeile(pfeile: Pfeil[]) {
+    brett?.zeigePfeile(pfeile)
+  }
+  export function spieleLinie(linie: string[], orientierung: 'white' | 'black'): Promise<boolean> {
+    return brett?.spieleLinie(linie, orientierung) ?? Promise.resolve(false)
+  }
+  export function abbrechen() {
+    brett?.abbrechen()
   }
 </script>
 

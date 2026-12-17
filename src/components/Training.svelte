@@ -1,0 +1,457 @@
+<!--
+  Trainingsansicht: fällige Lernkarten abfragen. Das Brett spielt die Linie vor,
+  dann sucht man den eigenen Zug. FSRS plant die nächste Wiederholung.
+  KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
+-->
+<script lang="ts">
+  import type Schachbrett from './Schachbrett.svelte'
+  import { kartei } from '../lernen/kartei.svelte'
+  import { Sitzung } from '../training/sitzung'
+  import { frageText } from '../repertoire/karten'
+  import { istNeu } from '../srs/scheduler'
+  import type { Lernkarte } from '../repertoire/typen'
+
+  interface Props {
+    brett: ReturnType<typeof Schachbrett> | null
+    /** ist der Trainingsreiter gerade sichtbar? */
+    aktiv: boolean
+    /** true, solange eine Sitzung läuft, damit die App die freien Brettknöpfe sperrt */
+    laeuft?: boolean
+    /** wechselt zum Reiter mit der Theorie-Auswertung */
+    zurAnalyse: () => void
+  }
+
+  let { brett, aktiv, laeuft = $bindable(false), zurAnalyse }: Props = $props()
+
+  type Phase = 'uebersicht' | 'vorspielen' | 'frage' | 'falsch' | 'richtig' | 'fertig'
+
+  /** Ab so vielen Sekunden Bedenkzeit zählt eine richtige Antwort nur als "schwer" */
+  const ZOEGERN_SEKUNDEN = 20
+
+  let phase = $state<Phase>('uebersicht')
+  let karte = $state.raw<Lernkarte | null>(null)
+  // gesamt zählt Wiederholungen falsch beantworteter Karten mit, erledigt sind beantwortete Abfragen
+  let stand = $state({ gesamt: 0, erledigt: 0, richtig: 0, falsch: 0, offen: 0 })
+  let hinweisGenutzt = $state(false)
+  let korrektur = $state(false)
+  let sitzung: Sitzung | null = null
+  let startzeit = 0
+
+  $effect(() => {
+    laeuft = phase !== 'uebersicht' && phase !== 'fertig'
+  })
+
+  // Verlässt man den Reiter, endet die Sitzung. Bewertete Karten sind schon gespeichert.
+  $effect(() => {
+    if (!aktiv && laeuft) abbrechen()
+  })
+
+  function standAktualisieren() {
+    if (!sitzung) return
+    const erledigt = sitzung.verlauf.length
+    stand = { gesamt: erledigt + sitzung.offen, erledigt, richtig: sitzung.richtig, falsch: sitzung.falsch, offen: sitzung.offen }
+  }
+
+  async function starten() {
+    if (!kartei.geladen) await kartei.laden()
+    sitzung = new Sitzung(kartei.karten)
+    stand = { gesamt: sitzung.offen, erledigt: 0, richtig: 0, falsch: 0, offen: sitzung.offen }
+    await naechste()
+  }
+
+  async function naechste() {
+    karte = sitzung?.aktuelle ?? null
+    hinweisGenutzt = false
+    korrektur = false
+    if (!karte || !brett) {
+      phase = 'fertig'
+      brett?.sperren(false)
+      return
+    }
+    phase = 'vorspielen'
+    const fertig = await brett.spieleLinie(karte.linie, karte.farbe)
+    if (!fertig) return
+    phase = 'frage'
+    startzeit = Date.now()
+  }
+
+  function richtigenZugZeigen() {
+    if (karte) brett?.zeigePfeile([{ san: karte.san, farbe: 'green' }])
+  }
+
+  /** Wird von der App nach jedem Zug des Nutzers aufgerufen */
+  export function zugGespielt(san: string) {
+    if (phase !== 'frage' || !karte || !sitzung || !brett) return
+    const richtig = san === karte.san
+
+    // Nach einem Fehler muss man den richtigen Zug noch einmal selbst spielen, ohne neue Bewertung
+    if (korrektur) {
+      brett.sperren(true)
+      if (richtig) {
+        phase = 'richtig'
+        setTimeout(naechste, 700)
+      } else {
+        setTimeout(() => {
+          brett?.zurueck()
+          richtigenZugZeigen()
+          brett?.sperren(false)
+        }, 600)
+      }
+      return
+    }
+
+    const gezoegert = hinweisGenutzt || Date.now() - startzeit > ZOEGERN_SEKUNDEN * 1000
+    const bewertet = sitzung.antworte(san, gezoegert)
+    if (bewertet) void kartei.aktualisieren(bewertet)
+    standAktualisieren()
+    brett.sperren(true)
+
+    if (richtig) {
+      phase = 'richtig'
+      setTimeout(naechste, 900)
+    } else {
+      phase = 'falsch'
+      korrektur = true
+      setTimeout(() => {
+        brett?.zurueck()
+        richtigenZugZeigen()
+        brett?.sperren(false)
+        phase = 'frage'
+      }, 900)
+    }
+  }
+
+  function hinweis() {
+    hinweisGenutzt = true
+    richtigenZugZeigen()
+  }
+
+  function abbrechen() {
+    brett?.abbrechen()
+    phase = 'uebersicht'
+    karte = null
+    sitzung = null
+  }
+
+  function faelligText(k: Lernkarte): string {
+    const ms = new Date(k.fsrs.due).getTime() - kartei.jetzt.getTime()
+    if (ms <= 0) return istNeu(k) ? 'neu' : 'fällig'
+    const minuten = Math.round(ms / 60_000)
+    if (minuten < 60) return `in ${minuten} Min.`
+    const stunden = Math.round(minuten / 60)
+    if (stunden < 24) return `in ${stunden} Std.`
+    const tage = Math.round(stunden / 24)
+    return tage === 1 ? 'morgen' : `in ${tage} Tagen`
+  }
+
+  const sortiert = $derived(
+    [...kartei.karten].sort((a, b) => new Date(a.fsrs.due).getTime() - new Date(b.fsrs.due).getTime()),
+  )
+  const naechsteFaelligkeit = $derived(
+    sortiert.find((k) => new Date(k.fsrs.due) > kartei.jetzt),
+  )
+
+  function entfernen(k: Lernkarte) {
+    if (confirm(`Lernkarte "${frageText(k)} → ${k.san}" entfernen? Ihr Lernstand geht dabei verloren.`)) {
+      void kartei.entfernen(k.id)
+    }
+  }
+</script>
+
+<section>
+  {#if phase === 'uebersicht' || phase === 'fertig'}
+    {#if phase === 'fertig'}
+      <div class="ergebnis">
+        <div class="symbol">✓</div>
+        <h2>Runde geschafft</h2>
+        <p>
+          {stand.richtig} von {stand.richtig + stand.falsch}
+          {stand.richtig + stand.falsch === 1 ? 'Antwort war' : 'Antworten waren'} richtig.
+          {#if naechsteFaelligkeit}Die nächste Karte ist {faelligText(naechsteFaelligkeit)} fällig.{/if}
+        </p>
+        <button type="button" onclick={() => (phase = 'uebersicht')}>Zur Übersicht</button>
+      </div>
+    {/if}
+
+    <div class="kacheln">
+      <div class="kachel">
+        <div class="wert akzent">{kartei.faellig.length}</div>
+        <div class="label">fällig</div>
+      </div>
+      <div class="kachel">
+        <div class="wert">{kartei.neu}</div>
+        <div class="label">neu</div>
+      </div>
+      <div class="kachel">
+        <div class="wert">{kartei.karten.length}</div>
+        <div class="label">Karten</div>
+      </div>
+    </div>
+
+    <button type="button" class="primaer gross" disabled={!kartei.faellig.length || !brett} onclick={starten}>
+      {kartei.faellig.length ? `Training starten (${kartei.faellig.length})` : 'Gerade nichts fällig'}
+    </button>
+
+    {#if !kartei.karten.length}
+      <div class="leer">
+        <p>Du hast noch keine Lernkarten. So bekommst du welche:</p>
+        <ol>
+          <li>Spiele auf dem Brett eine Linie aus deinem Repertoire und speichere sie links als Weiß oder Schwarz.</li>
+          <li>Oder übernimm in <button type="button" class="link" onclick={zurAnalyse}>Theorie</button> die Stellungen, in denen du die Theorie verlassen hast.</li>
+        </ol>
+      </div>
+    {:else}
+      <h3>Deine Karten</h3>
+      <ul class="kartenliste">
+        {#each sortiert as k (k.id)}
+          <li>
+            <span class="farbpunkt" class:schwarz={k.farbe === 'black'} title={k.farbe === 'white' ? 'Weiß' : 'Schwarz'}></span>
+            <span class="linie">
+              {frageText(k)}
+              {#if k.eroeffnung}<span class="eroeffnung">{k.eroeffnung}</span>{/if}
+            </span>
+            <span class="faellig" class:jetzt={new Date(k.fsrs.due) <= kartei.jetzt}>{faelligText(k)}</span>
+            <button type="button" class="entfernen" title="Karte entfernen" onclick={() => entfernen(k)}>×</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else if karte}
+    <div class="fortschritt">
+      <span>{Math.min(stand.erledigt + (phase === 'frage' || phase === 'vorspielen' ? 1 : 0), stand.gesamt)} / {stand.gesamt}</span>
+      <div class="leiste"><div style:width="{(100 * stand.erledigt) / Math.max(stand.gesamt, 1)}%"></div></div>
+      <span class="zaehler"><span class="gut">{stand.richtig}</span> · <span class="schlecht">{stand.falsch}</span></span>
+    </div>
+
+    <div class="frage">
+      <div class="farbe">Du spielst <strong>{karte.farbe === 'white' ? 'Weiß' : 'Schwarz'}</strong></div>
+      {#if karte.eroeffnung}<div class="eroeffnung">{karte.eroeffnung}</div>{/if}
+      <div class="linie gross">{frageText(karte)}</div>
+    </div>
+
+    <div class="status {phase}">
+      {#if phase === 'vorspielen'}
+        Die Linie wird vorgespielt …
+      {:else if phase === 'frage' && korrektur}
+        Spiele jetzt den richtigen Zug <strong>{karte.san}</strong>.
+      {:else if phase === 'frage'}
+        Was spielst du hier? Zieh auf dem Brett.
+      {:else if phase === 'richtig'}
+        Richtig! <strong>{karte.san}</strong>
+      {:else if phase === 'falsch'}
+        Nicht ganz. Richtig ist <strong>{karte.san}</strong>.
+      {/if}
+    </div>
+
+    <div class="aktionen">
+      <button type="button" onclick={hinweis} disabled={phase !== 'frage' || hinweisGenutzt || korrektur}>Hinweis</button>
+      <button type="button" onclick={abbrechen}>Beenden</button>
+    </div>
+    <p class="hinweistext">Mit Hinweis oder nach mehr als {ZOEGERN_SEKUNDEN} Sekunden zählt eine richtige Antwort als schwer. Die Karte kommt dann früher wieder.</p>
+  {/if}
+</section>
+
+<style>
+  h2 {
+    margin: 0.3rem 0;
+    font-size: 1.15rem;
+  }
+  h3 {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-leise);
+    margin: 1.5rem 0 0.6rem;
+  }
+  .kacheln {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+    margin-bottom: 0.8rem;
+  }
+  .kachel {
+    background: var(--flaeche-hoch);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius-klein);
+    padding: 0.7rem 0.8rem;
+  }
+  .wert {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .wert.akzent {
+    color: var(--akzent);
+  }
+  .label {
+    font-size: 0.78rem;
+    color: var(--text-leise);
+  }
+  .gross {
+    width: 100%;
+    padding: 0.7rem;
+    font-size: 1rem;
+  }
+  .leer {
+    margin-top: 1.2rem;
+    color: var(--text-leise);
+    font-size: 0.9rem;
+  }
+  .leer ol {
+    padding-left: 1.2rem;
+  }
+  .leer li {
+    margin-bottom: 0.4rem;
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--akzent);
+    text-decoration: underline;
+  }
+
+  .ergebnis {
+    text-align: center;
+    background: var(--gut-flaeche);
+    border: 1px solid rgba(74, 222, 128, 0.3);
+    border-radius: var(--radius);
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  .ergebnis .symbol {
+    font-size: 1.8rem;
+    color: var(--gut);
+  }
+  .ergebnis p {
+    color: var(--text-leise);
+  }
+
+  .kartenliste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .kartenliste li {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.4rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+  }
+  .kartenliste li:hover {
+    background: var(--flaeche-hoch);
+  }
+  .farbpunkt {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #e7e9ef;
+    border: 1px solid #59617a;
+  }
+  .farbpunkt.schwarz {
+    background: #0a0c10;
+  }
+  .linie {
+    font-variant-numeric: tabular-nums;
+  }
+  .eroeffnung {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-sehr-leise);
+  }
+  .faellig {
+    font-size: 0.78rem;
+    color: var(--text-leise);
+    white-space: nowrap;
+  }
+  .faellig.jetzt {
+    color: var(--akzent);
+    font-weight: 600;
+  }
+  .entfernen {
+    background: none;
+    border: none;
+    padding: 0 0.3rem;
+    color: var(--text-sehr-leise);
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+  .entfernen:hover:not(:disabled) {
+    background: none;
+    color: var(--schlecht);
+  }
+
+  /* Laufende Sitzung */
+  .fortschritt {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: 0.85rem;
+    color: var(--text-leise);
+    font-variant-numeric: tabular-nums;
+  }
+  .leiste {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--grund);
+    overflow: hidden;
+  }
+  .leiste div {
+    height: 100%;
+    background: linear-gradient(90deg, var(--akzent), #a5b8ff);
+    transition: width 0.3s;
+  }
+  .gut {
+    color: var(--gut);
+  }
+  .schlecht {
+    color: var(--schlecht);
+  }
+  .frage {
+    margin: 1.2rem 0;
+    padding: 1rem 1.1rem;
+    background: var(--flaeche-hoch);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius);
+  }
+  .farbe {
+    color: var(--text-leise);
+    font-size: 0.9rem;
+  }
+  .linie.gross {
+    margin-top: 0.5rem;
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  .status {
+    padding: 0.8rem 1rem;
+    border-radius: var(--radius-klein);
+    border: 1px solid var(--rand);
+    background: var(--grund);
+    color: var(--text-leise);
+  }
+  .status.richtig {
+    background: var(--gut-flaeche);
+    border-color: rgba(74, 222, 128, 0.35);
+    color: var(--gut);
+  }
+  .status.falsch {
+    background: var(--schlecht-flaeche);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: var(--schlecht);
+  }
+  .aktionen {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .hinweistext {
+    color: var(--text-sehr-leise);
+    font-size: 0.8rem;
+  }
+</style>

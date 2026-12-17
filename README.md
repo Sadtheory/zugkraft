@@ -22,6 +22,19 @@ Sobald man mit Lichess verbunden ist, lädt Zugkraft die letzten Partien (einste
 
 Der Code dazu liegt in `src/analyse/` und `src/components/TheorieAnalyse.svelte`.
 
+## Training mit Lernkarten
+
+Jede Lernkarte fragt einen eigenen Zug in einer Stellung ab. Karten entstehen auf zwei Wegen:
+
+- **Linie lernen:** Man spielt auf dem Brett eine Linie ab der Grundstellung und speichert sie links als Weiß oder Schwarz. Jeder eigene Zug der Linie wird eine Karte.
+- **Aus der Theorie-Auswertung:** Eigene Abweichungen lassen sich einzeln oder alle auf einmal übernehmen. Die Karte fragt dann den Theoriezug ab.
+
+Pro Farbe gibt es in jeder Stellung höchstens eine Karte. Kommt dieselbe Stellung noch einmal, bleibt die vorhandene Karte mit ihrem Lernstand erhalten.
+
+Im Training spielt das Brett die Linie bis zur Stellung vor, dann zieht man selbst. Ein richtiger Zug zählt als „Good“. Nach einem Hinweis oder mehr als 20 Sekunden Bedenkzeit zählt er als „Hard“. Ein falscher Zug zählt als „Again“: Das Brett nimmt ihn zurück, zeigt den richtigen Zug mit einem Pfeil, und die Karte kommt am Ende der Runde noch einmal. [FSRS](https://github.com/open-spaced-repetition/ts-fsrs) plant daraus die nächste Wiederholung. Karten und Lernstand liegen lokal in IndexedDB.
+
+Der Code dazu liegt in `src/components/Training.svelte`, `src/training/sitzung.ts`, `src/lernen/kartei.svelte.ts` und `src/repertoire/karten.ts`.
+
 ## Tech-Stack
 
 | Bereich | Wahl | Zweck |
@@ -42,7 +55,9 @@ Die App braucht kein eigenes Backend. Lichess erlaubt OAuth mit PKCE ohne regist
 src/
   main.ts                 Einstieg, hängt die Svelte-App ein
   App.svelte              Hauptansicht mit Kopfzeile, Brett und Explorer
-  components/             Svelte-Komponenten (Schachbrett, Explorer, TheorieAnalyse)
+  components/             Svelte-Komponenten (Schachbrett, Training, TheorieAnalyse, Explorer)
+  lernen/kartei.svelte.ts gemeinsame Kartei aller Lernkarten
+  repertoire/karten.ts    Lernkarten aus Linien und Abweichungen bauen
   analyse/theorie.ts      Meistertheorie abfragen und zwischenspeichern
   analyse/partieAnalyse.ts  Partien Zug für Zug gegen die Theorie prüfen
   analyse/rueckmeldung.ts Stärken, Schwächen und Tipps formulieren
@@ -79,7 +94,7 @@ Danach läuft die App unter http://localhost:5173.
 
 ## Stand
 
-Dies ist das Grundgerüst. Das Brett, der Lichess-Login und der Opening Explorer (nur mit Login) sind in der Oberfläche zu sehen. Datenmodell, Scheduler und PGN-Import sind angelegt, aber noch nicht angebunden. Die nächsten Schritte sind ein Repertoire-Editor, die Trainingsansicht und der Import von Studien mit Varianten.
+Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung und das Training mit Lernkarten funktionieren. Der PGN-Import ist angelegt, aber noch nicht in der Oberfläche angebunden. Die nächsten Schritte sind ein Repertoire-Editor mit Baumansicht, der Import von Lichess-Studien mit Varianten und ein Abgleich neuer Partien mit dem eigenen Repertoire.
 
 ## Hinweis
 

@@ -17,6 +17,8 @@ export interface Abweichung {
   wer: 'ich' | 'gegner'
   /** volle FEN der Stellung vor dem Zug */
   fen: string
+  /** Züge in SAN von der Grundstellung bis zu dieser Stellung, für Lernkarten */
+  linie: string[]
   gespielt: string
   /** die häufigsten Theoriezüge in dieser Stellung */
   theorie: string[]
@@ -93,6 +95,7 @@ export async function analysierePartie(
         halbzug: i,
         wer: amZug === farbe ? 'ich' : 'gegner',
         fen,
+        linie: zuege.slice(0, i),
         gespielt: san,
         theorie: theorie.zuege.slice(0, 3).map((z) => z.san),
       }

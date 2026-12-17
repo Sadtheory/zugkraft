@@ -6,23 +6,34 @@
   import Schachbrett from './components/Schachbrett.svelte'
   import Explorer from './components/Explorer.svelte'
   import TheorieAnalyse from './components/TheorieAnalyse.svelte'
+  import Training from './components/Training.svelte'
   import type { Vorgabe } from './components/Schachbrett.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
+  import { kartei } from './lernen/kartei.svelte'
+  import { kartenAusLinie } from './repertoire/karten'
+  import type { Farbe } from './repertoire/typen'
 
   const STARTSTELLUNG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
   let fen = $state(STARTSTELLUNG)
   let verlauf = $state<string[]>([])
   let vorgabe = $state<Vorgabe | null>(null)
-  let reiter = $state<'analyse' | 'explorer'>('analyse')
+  let reiter = $state<'training' | 'analyse' | 'explorer'>('training')
   let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
+  let training = $state<ReturnType<typeof Training> | null>(null)
+  let trainingLaeuft = $state(false)
+  let speicherMeldung = $state<string | null>(null)
 
-  // Züge paarweise für die Zugliste. Nach einer Vorgabe aus der Analyse beginnt die
-  // Partie nicht bei Zug 1, darum wird der erste Halbzug aus der FEN zurückgerechnet.
-  const zugpaare = $derived.by(() => {
+  // Erster Halbzug der Zugliste. Nach einer Vorgabe aus der Analyse beginnt die
+  // Partie nicht bei Zug 1, darum wird er aus der FEN zurückgerechnet.
+  const startHalbzug = $derived.by(() => {
     const [, amZug, , , , zugzahl] = fen.split(' ')
-    const jetzt = (Number(zugzahl) - 1) * 2 + (amZug === 'b' ? 1 : 0)
-    const start = jetzt - verlauf.length
+    return (Number(zugzahl) - 1) * 2 + (amZug === 'b' ? 1 : 0) - verlauf.length
+  })
+
+  // Züge paarweise für die Zugliste
+  const zugpaare = $derived.by(() => {
+    const start = startHalbzug
     // Beginnt Schwarz, bleibt der erste weiße Platz leer
     const zuege: (string | undefined)[] = [...(start % 2 === 1 ? [undefined] : []), ...verlauf]
     const ersteNummer = Math.floor(start / 2) + 1
@@ -39,7 +50,24 @@
     fen = neu.fen
   }
 
+  // Die gespielte Linie als Lernkarten für die gewählte Farbe speichern
+  async function linieSpeichern(farbe: Farbe) {
+    const { neu, vorhanden } = await kartei.hinzufuegen(kartenAusLinie(verlauf, farbe))
+    speicherMeldung =
+      neu === 0 && vorhanden === 0
+        ? `In dieser Linie hat ${farbe === 'white' ? 'Weiß' : 'Schwarz'} noch keinen Zug gespielt.`
+        : `${neu} neue Karte${neu === 1 ? '' : 'n'} gespeichert` +
+          (vorhanden ? `, ${vorhanden} Stellung${vorhanden === 1 ? ' war' : 'en waren'} schon in deiner Kartei.` : '.')
+  }
+
+  // Meldung verschwindet, sobald sich die Linie ändert
+  $effect(() => {
+    void verlauf
+    speicherMeldung = null
+  })
+
   void anmeldung.starten()
+  void kartei.laden()
 </script>
 
 <div class="app">
@@ -83,24 +111,48 @@
           <p class="leise">Ziehe eine Figur, um eine Stellung zu erkunden. Der Explorer rechts zeigt, was dort gespielt wird.</p>
         {/if}
       </section>
+
+      {#if !trainingLaeuft && verlauf.length && startHalbzug === 0}
+        <section class="karte speichern">
+          <h2>Linie lernen</h2>
+          <p class="leise">Jeder deiner Züge in dieser Linie wird eine Lernkarte.</p>
+          <div class="knoepfe">
+            <button type="button" onclick={() => linieSpeichern('white')}>als Weiß</button>
+            <button type="button" onclick={() => linieSpeichern('black')}>als Schwarz</button>
+          </div>
+          {#if speicherMeldung}<p class="meldung">{speicherMeldung}</p>{/if}
+        </section>
+      {/if}
     </aside>
 
     <section class="mitte">
-      <Schachbrett bind:this={brett} {vorgabe} beiAenderung={(neueFen, neuerVerlauf) => ((fen = neueFen), (verlauf = neuerVerlauf))} />
+      <Schachbrett
+        bind:this={brett}
+        {vorgabe}
+        beiAenderung={(neueFen, neuerVerlauf) => ((fen = neueFen), (verlauf = neuerVerlauf))}
+        nachZug={(san) => trainingLaeuft && training?.zugGespielt(san)}
+      />
       <div class="werkzeuge">
-        <button type="button" onclick={() => brett?.zurueck()} title="Letzten Zug zurücknehmen">↶ Zurück</button>
-        <button type="button" onclick={() => brett?.neu()} title="Zur Grundstellung">⟲ Grundstellung</button>
+        <button type="button" disabled={trainingLaeuft} onclick={() => brett?.zurueck()} title="Letzten Zug zurücknehmen">↶ Zurück</button>
+        <button type="button" disabled={trainingLaeuft} onclick={() => brett?.neu()} title="Zur Grundstellung">⟲ Grundstellung</button>
         <button type="button" onclick={() => brett?.drehen()} title="Brett drehen">⇅ Drehen</button>
       </div>
     </section>
 
     <aside class="rechts">
       <nav class="reiter" aria-label="Ansicht wählen">
-        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')}>Deine Theorie</button>
+        <button type="button" class:aktiv={reiter === 'training'} onclick={() => (reiter = 'training')}>
+          Training
+          {#if kartei.faellig.length}<span class="zahl">{kartei.faellig.length}</span>{/if}
+        </button>
+        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')}>Theorie</button>
         <button type="button" class:aktiv={reiter === 'explorer'} onclick={() => (reiter = 'explorer')}>Explorer</button>
       </nav>
       <div class="inhalt">
-        <!-- Beide bleiben eingehängt, damit eine laufende Auswertung beim Wechseln nicht abbricht -->
+        <!-- Alle bleiben eingehängt, damit eine laufende Auswertung beim Wechseln nicht abbricht -->
+        <div hidden={reiter !== 'training'}>
+          <Training bind:this={training} bind:laeuft={trainingLaeuft} {brett} aktiv={reiter === 'training'} zurAnalyse={() => (reiter = 'analyse')} />
+        </div>
         <div hidden={reiter !== 'analyse'}><TheorieAnalyse {zeigeStellung} /></div>
         <div hidden={reiter !== 'explorer'}><Explorer {fen} /></div>
       </div>
@@ -285,6 +337,34 @@
     border-color: transparent;
     color: var(--text-leise);
     font-weight: 500;
+  }
+  .zahl {
+    display: inline-block;
+    min-width: 1.3rem;
+    margin-left: 0.3rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: var(--akzent);
+    color: #0d0f14;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .speichern {
+    margin-top: 1rem;
+  }
+  .knoepfe {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.7rem;
+  }
+  .knoepfe button {
+    flex: 1;
+    padding: 0.4rem 0.5rem;
+  }
+  .meldung {
+    margin: 0.7rem 0 0;
+    font-size: 0.85rem;
+    color: var(--gut);
   }
   .reiter button.aktiv {
     background: var(--flaeche-hoch);

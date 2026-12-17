@@ -19,10 +19,18 @@ export interface BrettOptionen {
   beiAenderung?: (brett: Brett) => void
 }
 
+function warte(ms: number): Promise<void> {
+  return new Promise((fertig) => setTimeout(fertig, ms))
+}
+
 export class Brett {
   readonly partie = new Chess()
   private readonly cg: Api
   private readonly optionen: BrettOptionen
+  /** gesperrt: keine Züge vom Nutzer, etwa während eine Linie vorgespielt wird */
+  private gesperrt = false
+  /** zählt Vorspiel-Läufe hoch, damit ein neuer Lauf einen alten abbricht */
+  private lauf = 0
 
   constructor(element: HTMLElement, optionen: BrettOptionen = {}) {
     this.optionen = optionen
@@ -89,6 +97,44 @@ export class Brett {
     this.cg.toggleOrientation()
   }
 
+  /** Erlaubt oder verbietet Züge vom Nutzer */
+  sperren(gesperrt: boolean): void {
+    this.gesperrt = gesperrt
+    this.aktualisieren()
+  }
+
+  /**
+   * Stellt die Grundstellung auf und spielt eine Linie Zug für Zug vor.
+   * Während des Vorspielens ist das Brett gesperrt.
+   * Gibt false zurück, wenn ein neuerer Lauf diesen abgebrochen hat.
+   */
+  async spieleLinie(linie: string[], orientierung: 'white' | 'black', pause = 300): Promise<boolean> {
+    const meinLauf = ++this.lauf
+    this.gesperrt = true
+    this.partie.reset()
+    this.cg.setAutoShapes([])
+    this.setzeOrientierung(orientierung)
+    this.aktualisieren()
+    for (const san of linie) {
+      await warte(pause)
+      if (meinLauf !== this.lauf) return false
+      this.partie.move(san)
+      this.aktualisieren()
+    }
+    await warte(pause)
+    if (meinLauf !== this.lauf) return false
+    this.gesperrt = false
+    this.aktualisieren()
+    return true
+  }
+
+  /** Bricht ein laufendes Vorspielen ab */
+  abbrechen(): void {
+    this.lauf++
+    this.gesperrt = false
+    this.aktualisieren()
+  }
+
   /**
    * Zeichnet Pfeile für Züge in SAN in der aktuellen Stellung.
    * Grün für den empfohlenen Zug, rot für den gespielten Fehler.
@@ -110,7 +156,7 @@ export class Brett {
       turnColor: amZug,
       check: this.partie.inCheck(),
       lastMove: letzter ? [letzter.from, letzter.to] : undefined,
-      movable: { color: amZug, dests: this.ziele() },
+      movable: { color: this.gesperrt ? undefined : amZug, dests: this.gesperrt ? new Map() : this.ziele() },
     })
     this.optionen.beiAenderung?.(this)
   }

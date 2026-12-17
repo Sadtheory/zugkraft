@@ -30,16 +30,30 @@ export interface Repertoire {
   zuege: RepertoireZug[]
 }
 
+/** Woher eine Lernkarte stammt */
+export type Kartenquelle = 'brett' | 'analyse' | 'pgn'
+
 /**
- * Eine Lernkarte gehört zu genau einem eigenen Repertoirezug.
+ * Eine Lernkarte fragt genau einen eigenen Zug in einer Stellung ab.
+ * Die Linie vom Start bis zur Stellung wird im Training vorgespielt.
  * Der FSRS-Zustand steckt in `fsrs`.
  */
 export interface Lernkarte {
-  /** Schlüssel aus Repertoire-ID, Stellung und Zug */
+  /** Schlüssel aus Farbe, Stellung und Zug */
   id: string
+  /** vorerst ein Repertoire pro Farbe, die ID ist die Farbe selbst */
   repertoireId: string
+  /** mit dieser Farbe spielt man die Karte */
+  farbe: Farbe
+  /** gekürzte FEN der abgefragten Stellung */
   stellung: string
+  /** richtiger Zug in SAN */
   san: string
+  /** Züge in SAN von der Grundstellung bis zur abgefragten Stellung */
+  linie: string[]
+  quelle: Kartenquelle
+  /** Eröffnungsname, falls bekannt */
+  eroeffnung?: string
   fsrs: Card
 }
 

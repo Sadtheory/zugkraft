@@ -10,6 +10,9 @@
   import { anzahlAnfragen } from '../analyse/theorie'
   import { erstelleRueckmeldung, type Rueckmeldung, type WiederkehrenderFehler } from '../analyse/rueckmeldung'
   import type { Vorgabe } from './Schachbrett.svelte'
+  import { kartei } from '../lernen/kartei.svelte'
+  import { karteAusAbweichung } from '../repertoire/karten'
+  import { kurzeFen } from '../repertoire/typen'
 
   interface Props {
     /** zeigt eine Stellung mit Pfeilen auf dem großen Brett */
@@ -66,6 +69,23 @@
         { san: f.gespielt, farbe: 'red' as const },
       ],
     })
+  }
+
+  let kartenMeldung = $state<string | null>(null)
+
+  /** Nur Abweichungen, für die es einen Theoriezug gibt, taugen als Lernkarte */
+  function alsKarte(f: WiederkehrenderFehler) {
+    return f.theorie[0] ? karteAusAbweichung(f.linie, f.theorie[0], f.farbe, f.eroeffnung) : null
+  }
+
+  function inKartei(f: WiederkehrenderFehler): boolean {
+    return kartei.hatStellung(f.farbe, kurzeFen(f.fen))
+  }
+
+  async function lernen(liste: WiederkehrenderFehler[]) {
+    const karten = liste.map(alsKarte).filter((k) => k !== null)
+    const { neu } = await kartei.hinzufuegen(karten)
+    kartenMeldung = `${neu} neue Lernkarte${neu === 1 ? '' : 'n'} im Training.`
   }
 
   function zahl(wert: number): string {
@@ -169,11 +189,12 @@
       {/if}
 
       {#if rueckmeldung.fehler.length}
+        {@const offen = rueckmeldung.fehler.filter((f) => f.theorie[0] && !inKartei(f))}
         <h3><span class="marker"></span>Deine häufigsten Abweichungen</h3>
         <ul class="fehlerliste">
           {#each rueckmeldung.fehler as f (f.fen + f.gespielt)}
             <li>
-              <button type="button" class:aktiv={gewaehlt === f.fen + f.gespielt} onclick={() => zeigeFehler(f)}>
+              <button type="button" class="eintrag" class:aktiv={gewaehlt === f.fen + f.gespielt} onclick={() => zeigeFehler(f)}>
                 <span class="zugpaar">
                   <span class="falsch">{f.gespielt}</span>
                   <span class="pfeil">→</span>
@@ -182,10 +203,21 @@
                 <span class="text">{f.text}</span>
                 {#if f.anzahl > 1}<span class="mal">{f.anzahl}×</span>{/if}
               </button>
+              {#if f.theorie[0]}
+                {#if inKartei(f)}
+                  <span class="gelernt">✓ im Training</span>
+                {:else}
+                  <button type="button" class="lernen" onclick={() => lernen([f])}>+ Lernkarte</button>
+                {/if}
+              {/if}
             </li>
           {/each}
         </ul>
-        <p class="hinweis">Klick auf eine Abweichung. Auf dem Brett zeigt ein grüner Pfeil den Theoriezug und ein roter deinen Zug.</p>
+        {#if offen.length > 1}
+          <button type="button" class="primaer alle" onclick={() => lernen(offen)}>Alle {offen.length} als Lernkarten übernehmen</button>
+        {/if}
+        {#if kartenMeldung}<p class="meldung">{kartenMeldung}</p>{/if}
+        <p class="hinweis">Klick auf eine Abweichung. Auf dem Brett zeigt ein grüner Pfeil den Theoriezug und ein roter deinen Zug. Als Lernkarte übt das Training den Theoriezug.</p>
       {/if}
     {/if}
   {/if}
@@ -388,7 +420,30 @@
     padding: 0;
     margin: 0;
   }
-  .fehlerliste button {
+  .fehlerliste li {
+    margin-bottom: 0.6rem;
+  }
+  .lernen,
+  .gelernt {
+    display: inline-block;
+    margin-top: 0.3rem;
+    font-size: 0.8rem;
+  }
+  .lernen {
+    padding: 0.2rem 0.6rem;
+  }
+  .gelernt {
+    color: var(--gut);
+  }
+  .alle {
+    width: 100%;
+    margin-top: 0.4rem;
+  }
+  .meldung {
+    color: var(--gut);
+    font-size: 0.88rem;
+  }
+  .fehlerliste .eintrag {
     width: 100%;
     text-align: left;
     display: grid;
@@ -398,7 +453,7 @@
     margin-bottom: 0.4rem;
     background: var(--flaeche-hoch);
   }
-  .fehlerliste button.aktiv {
+  .fehlerliste .eintrag.aktiv {
     border-color: var(--akzent);
   }
   .zugpaar {
