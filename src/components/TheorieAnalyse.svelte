@@ -24,6 +24,7 @@
   let anfragen = $state(0)
   let fehler = $state<string | null>(null)
   let rueckmeldung = $state<Rueckmeldung | null>(null)
+  let gewaehlt = $state<string | null>(null)
   let automatischGestartet = false
 
   async function starten() {
@@ -56,6 +57,7 @@
   })
 
   function zeigeFehler(f: WiederkehrenderFehler) {
+    gewaehlt = f.fen + f.gespielt
     zeigeStellung({
       fen: f.fen,
       orientierung: f.farbe,
@@ -65,40 +67,49 @@
       ],
     })
   }
+
+  function zahl(wert: number): string {
+    return wert.toLocaleString('de-DE', { maximumFractionDigits: 1 })
+  }
 </script>
 
-<section class="analyse">
-  <h2>Deine Theorie</h2>
+<section>
+  <div class="kopf">
+    <h2>Gegen die Meistertheorie</h2>
+    {#if anmeldung.benutzerId}
+      <div class="steuerung">
+        <select bind:value={anzahl} disabled={laeuft} aria-label="Anzahl Partien">
+          <option value={20}>20 Partien</option>
+          <option value={30}>30 Partien</option>
+          <option value={50}>50 Partien</option>
+          <option value={100}>100 Partien</option>
+        </select>
+        <button type="button" onclick={starten} disabled={laeuft}>{rueckmeldung ? 'Neu' : 'Auswerten'}</button>
+      </div>
+    {/if}
+  </div>
 
   {#if !anmeldung.benutzerId}
-    <p>Melde dich mit Lichess an. Dann prüft Zugkraft deine letzten Partien gegen die Meistertheorie.</p>
-  {:else}
-    <div class="steuerung">
-      <label>
-        Partien
-        <select bind:value={anzahl} disabled={laeuft}>
-          <option value={20}>20</option>
-          <option value={30}>30</option>
-          <option value={50}>50</option>
-          <option value={100}>100</option>
-        </select>
-      </label>
-      <button type="button" onclick={starten} disabled={laeuft}>
-        {rueckmeldung ? 'Neu auswerten' : 'Auswerten'}
-      </button>
+    <div class="leer" style="padding-top: 0">
+      <div class="symbol">♜</div>
+      <p>Melde dich mit Lichess an. Zugkraft prüft dann deine letzten Partien gegen die Meistertheorie und sagt dir, wo du sicher bist und woran du arbeiten solltest.</p>
+      <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>Mit Lichess anmelden</button>
     </div>
-
+  {:else}
     {#if laeuft}
-      <p>
+      <div class="lade">
         {#if fortschritt}
-          Prüfe Partie {fortschritt.partie} von {fortschritt.partienGesamt}.
-          {anfragen} Stellungen bei Lichess abgefragt.
-          <progress max={fortschritt.partienGesamt} value={fortschritt.partie}></progress>
+          <div class="ladetext">
+            <span>Partie {fortschritt.partie} von {fortschritt.partienGesamt}</span>
+            <span class="leise">{anfragen} Stellungen abgefragt</span>
+          </div>
+          <div class="leiste"><div style:width="{(100 * fortschritt.partie) / fortschritt.partienGesamt}%"></div></div>
         {:else}
-          Lade deine Partien von Lichess …
+          <div class="ladetext"><span>Lade deine Partien von Lichess …</span></div>
+          <div class="leiste unbestimmt"><div></div></div>
         {/if}
-      </p>
-      <p class="leise">Lichess erlaubt nur eine Anfrage nach der anderen. Beim ersten Mal dauert das ein paar Minuten, danach kommen die Stellungen aus dem Zwischenspeicher.</p>
+        <p class="hinweis">Lichess erlaubt nur eine Anfrage nach der anderen. Beim ersten Mal dauert das ein paar Minuten, danach geht es schnell.</p>
+      </div>
     {/if}
 
     {#if fehler}
@@ -106,98 +117,315 @@
     {/if}
 
     {#if rueckmeldung}
+      <div class="kacheln">
+        <div class="kachel">
+          <div class="wert">{rueckmeldung.partien}</div>
+          <div class="label">Partien</div>
+        </div>
+        <div class="kachel">
+          <div class="wert">{zahl(rueckmeldung.mittlereTiefe)}</div>
+          <div class="label">Ø Züge in Theorie</div>
+        </div>
+        <div class="kachel">
+          <div class="wert gut">{rueckmeldung.punkteInTheorie ?? '–'}<small>%</small></div>
+          <div class="label">Punkte in Theorie</div>
+        </div>
+        <div class="kachel">
+          <div class="wert schlecht">{rueckmeldung.punkteNachEigenerAbweichung ?? '–'}<small>%</small></div>
+          <div class="label">nach eigener Abweichung</div>
+        </div>
+      </div>
+
       <p class="zusammenfassung">{rueckmeldung.zusammenfassung}</p>
       {#if rueckmeldung.tiefste}
-        <p>Am weitesten in der Theorie warst du mit {rueckmeldung.tiefste.zuege} Zügen in der {rueckmeldung.tiefste.variante}.</p>
+        <p class="leise">Am weitesten warst du mit {zahl(rueckmeldung.tiefste.zuege)} Zügen in der {rueckmeldung.tiefste.variante}.</p>
       {/if}
 
-      <h3>Hier bist du gut</h3>
+      <h3><span class="marker gut"></span>Hier bist du gut</h3>
       {#if rueckmeldung.staerken.length}
-        <ul class="staerken">
-          {#each rueckmeldung.staerken as h (h.text)}
-            <li>{h.text}</li>
-          {/each}
-        </ul>
+        {#each rueckmeldung.staerken as h (h.text)}
+          <article class="hinweiskarte gut">
+            <div class="titel">{h.statistik.eroeffnung} <span class="farbe">{h.statistik.farbe === 'white' ? 'Weiß' : 'Schwarz'}</span></div>
+            <p>{h.text}</p>
+          </article>
+        {/each}
       {:else}
         <p class="leise">Noch keine Eröffnung, die du mehrfach sicher bis tief in die Theorie spielst.</p>
       {/if}
 
-      <h3>Darin musst du dich verbessern</h3>
+      <h3><span class="marker schlecht"></span>Darin musst du dich verbessern</h3>
       {#if rueckmeldung.schwaechen.length}
-        <ul class="schwaechen">
-          {#each rueckmeldung.schwaechen as h (h.text)}
-            <li>
-              {h.text}
-              {#if h.fehler}
-                <button type="button" class="klein" onclick={() => zeigeFehler(h.fehler!)}>Stellung zeigen</button>
-              {/if}
-            </li>
-          {/each}
-        </ul>
+        {#each rueckmeldung.schwaechen as h (h.text)}
+          <article class="hinweiskarte schlecht">
+            <div class="titel">{h.statistik.eroeffnung} <span class="farbe">{h.statistik.farbe === 'white' ? 'Weiß' : 'Schwarz'}</span></div>
+            <p>{h.text}</p>
+            {#if h.fehler}
+              <button type="button" class="klein" onclick={() => zeigeFehler(h.fehler!)}>Auf dem Brett zeigen</button>
+            {/if}
+          </article>
+        {/each}
       {:else}
         <p class="leise">Du hast in diesen Partien nie als Erste die Theorie verlassen. Sehr gut!</p>
       {/if}
 
       {#if rueckmeldung.fehler.length}
-        <h3>Deine häufigsten Abweichungen</h3>
+        <h3><span class="marker"></span>Deine häufigsten Abweichungen</h3>
         <ul class="fehlerliste">
           {#each rueckmeldung.fehler as f (f.fen + f.gespielt)}
             <li>
-              {f.text}
-              <button type="button" class="klein" onclick={() => zeigeFehler(f)}>Stellung zeigen</button>
+              <button type="button" class:aktiv={gewaehlt === f.fen + f.gespielt} onclick={() => zeigeFehler(f)}>
+                <span class="zugpaar">
+                  <span class="falsch">{f.gespielt}</span>
+                  <span class="pfeil">→</span>
+                  <span class="richtig">{f.theorie[0] ?? '?'}</span>
+                </span>
+                <span class="text">{f.text}</span>
+                {#if f.anzahl > 1}<span class="mal">{f.anzahl}×</span>{/if}
+              </button>
             </li>
           {/each}
         </ul>
-        <p class="leise">Auf dem Brett zeigt ein grüner Pfeil den Theoriezug und ein roter Pfeil deinen Zug.</p>
+        <p class="hinweis">Klick auf eine Abweichung. Auf dem Brett zeigt ein grüner Pfeil den Theoriezug und ein roter deinen Zug.</p>
       {/if}
     {/if}
   {/if}
 </section>
 
 <style>
+  .kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
   h2 {
-    margin-top: 0;
-    font-size: 1.1rem;
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-leise);
   }
   h3 {
-    font-size: 1rem;
-    margin-bottom: 0.3rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-leise);
+    margin: 1.5rem 0 0.6rem;
+  }
+  .marker {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--akzent);
+  }
+  .marker.gut {
+    background: var(--gut);
+  }
+  .marker.schlecht {
+    background: var(--schlecht);
   }
   .steuerung {
     display: flex;
-    gap: 0.75rem;
-    align-items: center;
+    gap: 0.4rem;
   }
-  progress {
-    display: block;
-    width: 100%;
-    margin-top: 0.3rem;
-  }
-  .zusammenfassung {
-    font-weight: 600;
-  }
-  ul {
-    padding-left: 1.2rem;
-  }
-  li {
-    margin-bottom: 0.5rem;
-  }
-  .staerken li::marker {
-    color: #2e7d32;
-  }
-  .schwaechen li::marker,
-  .fehlerliste li::marker {
-    color: #c62828;
-  }
-  .klein {
-    font-size: 0.8rem;
-    margin-left: 0.3rem;
+  .steuerung select,
+  .steuerung button {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.85rem;
   }
   .leise {
-    color: #6b6359;
+    color: var(--text-leise);
     font-size: 0.9rem;
   }
+  .hinweis {
+    color: var(--text-sehr-leise);
+    font-size: 0.82rem;
+  }
   .fehler {
-    color: #a33;
+    color: var(--schlecht);
+  }
+
+  /* Leerzustand vor dem Login */
+  .leer {
+    text-align: center;
+    padding: 1.5rem 0.5rem;
+  }
+  .leer .symbol {
+    font-size: 2.6rem;
+    color: var(--akzent);
+    opacity: 0.8;
+  }
+  .leer p {
+    color: var(--text-leise);
+    margin: 0.5rem 0 1.2rem;
+  }
+
+  /* Fortschritt */
+  .lade {
+    background: var(--flaeche-hoch);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius-klein);
+    padding: 0.9rem 1rem 0.2rem;
+    margin-bottom: 1rem;
+  }
+  .ladetext {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+  }
+  .leiste {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--grund);
+    overflow: hidden;
+  }
+  .leiste div {
+    height: 100%;
+    background: linear-gradient(90deg, var(--akzent), #a5b8ff);
+    border-radius: 3px;
+    transition: width 0.3s;
+  }
+  .leiste.unbestimmt div {
+    width: 30%;
+    animation: wandern 1.2s ease-in-out infinite;
+  }
+  @keyframes wandern {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(340%);
+    }
+  }
+
+  /* Kennzahlen */
+  .kacheln {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+  }
+  .kachel {
+    background: var(--flaeche-hoch);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius-klein);
+    padding: 0.7rem 0.8rem;
+  }
+  .wert {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .wert small {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-leise);
+    margin-left: 1px;
+  }
+  .wert.gut {
+    color: var(--gut);
+  }
+  .wert.schlecht {
+    color: var(--schlecht);
+  }
+  .label {
+    font-size: 0.78rem;
+    color: var(--text-leise);
+  }
+  .zusammenfassung {
+    margin: 1rem 0 0.3rem;
+  }
+
+  /* Stärken und Schwächen */
+  .hinweiskarte {
+    border: 1px solid var(--rand);
+    border-left-width: 3px;
+    border-radius: var(--radius-klein);
+    padding: 0.7rem 0.9rem;
+    margin-bottom: 0.5rem;
+  }
+  .hinweiskarte.gut {
+    border-left-color: var(--gut);
+    background: var(--gut-flaeche);
+  }
+  .hinweiskarte.schlecht {
+    border-left-color: var(--schlecht);
+    background: var(--schlecht-flaeche);
+  }
+  .hinweiskarte p {
+    margin: 0.3rem 0 0;
+    font-size: 0.9rem;
+    color: #cdd1dc;
+  }
+  .titel {
+    font-weight: 600;
+  }
+  .farbe {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-leise);
+    border: 1px solid var(--rand);
+    border-radius: 999px;
+    padding: 0 0.45rem;
+    margin-left: 0.3rem;
+  }
+  .klein {
+    margin-top: 0.6rem;
+    font-size: 0.82rem;
+    padding: 0.3rem 0.7rem;
+  }
+
+  /* Wiederkehrende Abweichungen */
+  .fehlerliste {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .fehlerliste button {
+    width: 100%;
+    text-align: left;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.25rem 0.75rem;
+    align-items: start;
+    margin-bottom: 0.4rem;
+    background: var(--flaeche-hoch);
+  }
+  .fehlerliste button.aktiv {
+    border-color: var(--akzent);
+  }
+  .zugpaar {
+    display: flex;
+    gap: 0.3rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .falsch {
+    color: var(--schlecht);
+  }
+  .richtig {
+    color: var(--gut);
+  }
+  .pfeil {
+    color: var(--text-sehr-leise);
+  }
+  .text {
+    font-size: 0.85rem;
+    color: var(--text-leise);
+  }
+  .mal {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--schlecht);
+    background: var(--schlecht-flaeche);
+    border-radius: 999px;
+    padding: 0 0.45rem;
   }
 </style>

@@ -1,5 +1,5 @@
 <!--
-  Hauptkomponente: Kopfzeile mit Lichess-Login, Brett und Explorer
+  Hauptkomponente: Brett in der Mitte, links Züge, rechts Analyse und Explorer
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
@@ -12,7 +12,26 @@
   const STARTSTELLUNG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
   let fen = $state(STARTSTELLUNG)
+  let verlauf = $state<string[]>([])
   let vorgabe = $state<Vorgabe | null>(null)
+  let reiter = $state<'analyse' | 'explorer'>('analyse')
+  let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
+
+  // Züge paarweise für die Zugliste. Nach einer Vorgabe aus der Analyse beginnt die
+  // Partie nicht bei Zug 1, darum wird der erste Halbzug aus der FEN zurückgerechnet.
+  const zugpaare = $derived.by(() => {
+    const [, amZug, , , , zugzahl] = fen.split(' ')
+    const jetzt = (Number(zugzahl) - 1) * 2 + (amZug === 'b' ? 1 : 0)
+    const start = jetzt - verlauf.length
+    // Beginnt Schwarz, bleibt der erste weiße Platz leer
+    const zuege: (string | undefined)[] = [...(start % 2 === 1 ? [undefined] : []), ...verlauf]
+    const ersteNummer = Math.floor(start / 2) + 1
+    return Array.from({ length: Math.ceil(zuege.length / 2) }, (_, i) => ({
+      nummer: ersteNummer + i,
+      weiss: zuege[2 * i] ?? '…',
+      schwarz: zuege[2 * i + 1],
+    }))
+  })
 
   // Eine Stellung aus der Analyse auf das Brett legen, der Explorer folgt mit
   function zeigeStellung(neu: Vorgabe) {
@@ -23,64 +42,321 @@
   void anmeldung.starten()
 </script>
 
-<header class="kopf">
-  <h1>Zugkraft</h1>
-  {#if anmeldung.benutzer}
-    <span>Angemeldet als {anmeldung.benutzer}</span>
-    <button type="button" onclick={() => anmeldung.abmelden()}>Abmelden</button>
-  {:else}
-    <button type="button" onclick={() => anmeldung.anmelden()}>Mit Lichess anmelden</button>
+<div class="app">
+  <header class="kopf">
+    <div class="marke">
+      <span class="logo" aria-hidden="true">♞</span>
+      <div>
+        <div class="name">Zugkraft</div>
+        <div class="unterzeile">Eröffnungstraining mit Lichess</div>
+      </div>
+    </div>
+    <div class="konto">
+      {#if anmeldung.benutzer}
+        <span class="chip"><span class="punkt"></span>{anmeldung.benutzer}</span>
+        <button type="button" onclick={() => anmeldung.abmelden()}>Abmelden</button>
+      {:else}
+        <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>Mit Lichess anmelden</button>
+      {/if}
+    </div>
+  </header>
+
+  {#if anmeldung.fehler}
+    <p class="banner">{anmeldung.fehler}</p>
   {/if}
-</header>
 
-{#if anmeldung.fehler}
-  <p class="fehler">{anmeldung.fehler}</p>
-{/if}
+  <main class="buehne">
+    <aside class="links">
+      <section class="karte">
+        <h2>Züge</h2>
+        {#if zugpaare.length}
+          <ol class="zugliste">
+            {#each zugpaare as paar (paar.nummer)}
+              <li>
+                <span class="nr">{paar.nummer}.</span>
+                <span class="zug">{paar.weiss}</span>
+                <span class="zug">{paar.schwarz ?? ''}</span>
+              </li>
+            {/each}
+          </ol>
+        {:else}
+          <p class="leise">Ziehe eine Figur, um eine Stellung zu erkunden. Der Explorer rechts zeigt, was dort gespielt wird.</p>
+        {/if}
+      </section>
+    </aside>
 
-<main class="inhalt">
-  <div class="brettspalte">
-    <Schachbrett {vorgabe} nachZug={(_zug, neueFen) => (fen = neueFen)} />
-  </div>
-  <aside class="seitenleiste">
-    <TheorieAnalyse {zeigeStellung} />
-    <Explorer {fen} />
-  </aside>
-</main>
+    <section class="mitte">
+      <Schachbrett bind:this={brett} {vorgabe} beiAenderung={(neueFen, neuerVerlauf) => ((fen = neueFen), (verlauf = neuerVerlauf))} />
+      <div class="werkzeuge">
+        <button type="button" onclick={() => brett?.zurueck()} title="Letzten Zug zurücknehmen">↶ Zurück</button>
+        <button type="button" onclick={() => brett?.neu()} title="Zur Grundstellung">⟲ Grundstellung</button>
+        <button type="button" onclick={() => brett?.drehen()} title="Brett drehen">⇅ Drehen</button>
+      </div>
+    </section>
+
+    <aside class="rechts">
+      <nav class="reiter" aria-label="Ansicht wählen">
+        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')}>Deine Theorie</button>
+        <button type="button" class:aktiv={reiter === 'explorer'} onclick={() => (reiter = 'explorer')}>Explorer</button>
+      </nav>
+      <div class="inhalt">
+        <!-- Beide bleiben eingehängt, damit eine laufende Auswertung beim Wechseln nicht abbricht -->
+        <div hidden={reiter !== 'analyse'}><TheorieAnalyse {zeigeStellung} /></div>
+        <div hidden={reiter !== 'explorer'}><Explorer {fen} /></div>
+      </div>
+    </aside>
+  </main>
+</div>
 
 <style>
+  .app {
+    --kopfhoehe: 64px;
+    /* Brettgröße: so groß wie die Höhe erlaubt, aber nicht breiter als nötig */
+    --brett: min(calc(100vh - var(--kopfhoehe) - 120px), 760px, 50vw);
+    min-height: 100vh;
+  }
+
+  /* ---------- Kopfzeile ---------- */
   .kopf {
+    height: var(--kopfhoehe);
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.75rem 1.5rem;
-    background: #2f2a24;
-    color: #f4f1ec;
-  }
-  .kopf h1 {
-    margin: 0 auto 0 0;
-    font-size: 1.4rem;
-  }
-  .inhalt {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    padding: 1.5rem;
-  }
-  .brettspalte {
-    align-self: flex-start;
+    justify-content: space-between;
+    padding: 0 1.5rem;
+    border-bottom: 1px solid var(--rand);
+    background: rgba(13, 15, 20, 0.75);
+    backdrop-filter: blur(10px);
     position: sticky;
-    top: 1rem;
+    top: 0;
+    z-index: 10;
   }
-  .seitenleiste {
-    flex: 1;
-    min-width: 240px;
-    overflow-wrap: anywhere;
+  .marke {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 1.5rem;
+    background: linear-gradient(145deg, var(--akzent), #4f6bd8);
+    color: #0d0f14;
+  }
+  .name {
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+  }
+  .unterzeile {
+    font-size: 0.78rem;
+    color: var(--text-leise);
+  }
+  .konto {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    background: var(--flaeche-hoch);
+    border: 1px solid var(--rand);
+    font-weight: 500;
+  }
+  .punkt {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--gut);
+    box-shadow: 0 0 8px var(--gut);
+  }
+  .banner {
+    margin: 0;
+    padding: 0.6rem 1.5rem;
+    background: var(--schlecht-flaeche);
+    color: var(--schlecht);
+    border-bottom: 1px solid rgba(248, 113, 113, 0.3);
+  }
+
+  /* ---------- Bühne: Brett genau in der Mitte ---------- */
+  .buehne {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--brett) minmax(0, 1fr);
+    gap: 2rem;
+    padding: 2rem 1.5rem;
+    align-items: start;
+  }
+  .mitte {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1rem;
   }
-  .fehler {
-    color: #a33;
-    padding: 0 1.5rem;
+  .werkzeuge {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .werkzeuge button {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-leise);
+  }
+  .werkzeuge button:hover {
+    color: var(--text);
+  }
+
+  .links {
+    justify-self: end;
+    width: min(100%, 260px);
+  }
+  .rechts {
+    justify-self: start;
+    width: min(100%, 460px);
+    position: sticky;
+    top: calc(var(--kopfhoehe) + 2rem);
+    max-height: calc(100vh - var(--kopfhoehe) - 4rem);
+    display: flex;
+    flex-direction: column;
+    background: var(--flaeche);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  /* ---------- Karten und Reiter ---------- */
+  .karte {
+    background: var(--flaeche);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+  }
+  h2 {
+    margin: 0 0 0.6rem;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-leise);
+  }
+  .leise {
+    color: var(--text-leise);
+    font-size: 0.9rem;
+    margin: 0;
+  }
+  .zugliste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 60vh;
+    overflow-y: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .zugliste li {
+    display: grid;
+    grid-template-columns: 2.2rem 1fr 1fr;
+    padding: 0.15rem 0.3rem;
+    border-radius: 6px;
+  }
+  .zugliste li:nth-child(odd) {
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .nr {
+    color: var(--text-sehr-leise);
+  }
+  .zug {
+    font-weight: 500;
+  }
+
+  .reiter {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--rand);
+    background: rgba(0, 0, 0, 0.15);
+  }
+  .reiter button {
+    flex: 1;
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-leise);
+    font-weight: 500;
+  }
+  .reiter button.aktiv {
+    background: var(--flaeche-hoch);
+    border-color: var(--rand);
+    color: var(--text);
+  }
+  .inhalt {
+    overflow-y: auto;
+    padding: 1.1rem 1.2rem 1.4rem;
+  }
+
+  /* ---------- Kleinere Bildschirme ---------- */
+  /* Mittlere Breite: linke Spalte schmal, rechte Spalte mindestens 340px, Brett füllt den Rest */
+  @media (max-width: 1440px) {
+    .app {
+      --brett: min(calc(100vh - var(--kopfhoehe) - 120px), calc(100vw - 220px - 340px - 4rem - 3rem));
+    }
+    .buehne {
+      grid-template-columns: 220px var(--brett) minmax(340px, 1fr);
+    }
+    .links {
+      width: 100%;
+    }
+  }
+
+  /* Schmal: Brett links, Infospalte rechts, Züge unter dem Brett */
+  @media (max-width: 1100px) {
+    .app {
+      --brett: min(calc(100vh - var(--kopfhoehe) - 120px), 58vw);
+    }
+    .buehne {
+      grid-template-columns: var(--brett) minmax(0, 1fr);
+    }
+    .links {
+      grid-column: 1;
+      grid-row: 2;
+      justify-self: stretch;
+      width: auto;
+    }
+    .mitte {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .rechts {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
+
+  @media (max-width: 800px) {
+    .app {
+      --brett: 100%;
+    }
+    .buehne {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 1rem;
+    }
+    .links,
+    .mitte,
+    .rechts {
+      grid-column: 1;
+      grid-row: auto;
+      width: 100%;
+      position: static;
+      max-height: none;
+    }
+    /* Auf dem Handy kommt das Brett zuerst */
+    .mitte {
+      order: -1;
+    }
+    .unterzeile {
+      display: none;
+    }
   }
 </style>

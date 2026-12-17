@@ -8,13 +8,15 @@ import type { Key } from 'chessground/types'
 import type { DrawShape } from 'chessground/draw'
 
 import 'chessground/assets/chessground.base.css'
-import 'chessground/assets/chessground.brown.css'
+// Kein Brett-Thema von chessground, die Farben kommen aus style.css (dunkles Design)
 import 'chessground/assets/chessground.cburnett.css'
 
 export interface BrettOptionen {
   orientierung?: 'white' | 'black'
   /** wird nach jedem legalen Zug des Nutzers aufgerufen */
   nachZug?: (zug: Move, brett: Brett) => void
+  /** wird nach jeder Änderung der Stellung aufgerufen, auch nach Zurücknehmen */
+  beiAenderung?: (brett: Brett) => void
 }
 
 export class Brett {
@@ -70,9 +72,21 @@ export class Brett {
     this.aktualisieren()
   }
 
+  /** Zurück zur Grundstellung */
+  neu(): void {
+    this.partie.reset()
+    this.cg.setAutoShapes([])
+    this.aktualisieren()
+  }
+
   /** Dreht das Brett, sodass die gegebene Farbe unten steht */
   setzeOrientierung(farbe: 'white' | 'black'): void {
     this.cg.set({ orientation: farbe })
+  }
+
+  /** Dreht das Brett um */
+  drehen(): void {
+    this.cg.toggleOrientation()
   }
 
   /**
@@ -98,5 +112,6 @@ export class Brett {
       lastMove: letzter ? [letzter.from, letzter.to] : undefined,
       movable: { color: amZug, dests: this.ziele() },
     })
+    this.optionen.beiAenderung?.(this)
   }
 }

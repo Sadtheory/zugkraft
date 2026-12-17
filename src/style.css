@@ -1,12 +1,142 @@
-/* Globale Grundwerte, das Layout steckt in den Svelte-Komponenten */
+/* Dunkles Farbschema und globale Grundwerte, das Layout steckt in den Svelte-Komponenten */
 /* KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic) */
 
 :root {
-  font-family: system-ui, sans-serif;
-  color: #222;
-  background: #f4f1ec;
+  color-scheme: dark;
+
+  /* Flächen von ganz hinten nach vorne */
+  --grund: #0d0f14;
+  --flaeche: #151922;
+  --flaeche-hoch: #1c212d;
+  --flaeche-hover: #242a38;
+  --rand: #2a3040;
+
+  /* Text */
+  --text: #e7e9ef;
+  --text-leise: #9198aa;
+  --text-sehr-leise: #636a7d;
+
+  /* Akzente */
+  --akzent: #7c9cff;
+  --akzent-dunkel: #3d4f86;
+  --gut: #4ade80;
+  --gut-flaeche: rgba(74, 222, 128, 0.1);
+  --schlecht: #f87171;
+  --schlecht-flaeche: rgba(248, 113, 113, 0.1);
+
+  /* Brettfarben, kühles Blaugrau passend zum dunklen Hintergrund */
+  --feld-hell: #c3cbdc;
+  --feld-dunkel: #6f7c9a;
+
+  --radius: 12px;
+  --radius-klein: 8px;
+  --schatten: 0 20px 60px rgba(0, 0, 0, 0.55);
+
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--grund);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(124, 156, 255, 0.08), transparent 70%),
+    var(--grund);
+}
+
+button,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--flaeche-hoch);
+  border: 1px solid var(--rand);
+  border-radius: var(--radius-klein);
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+button:hover:not(:disabled),
+select:hover:not(:disabled) {
+  background: var(--flaeche-hover);
+  border-color: #3a4256;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primaer {
+  background: var(--akzent);
+  border-color: var(--akzent);
+  color: #0d0f14;
+  font-weight: 600;
+}
+
+button.primaer:hover:not(:disabled) {
+  background: #94afff;
+  border-color: #94afff;
+}
+
+/* Schmale, dunkle Scrollbalken */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2f3647 transparent;
+}
+
+/* ---------- chessground im dunklen Stil ---------- */
+
+/* Schachbrettmuster ohne Bilddatei: oben links (a8) ist ein helles Feld */
+.cg-wrap cg-board {
+  background-color: var(--feld-dunkel);
+  background-image: repeating-conic-gradient(var(--feld-dunkel) 0 25%, var(--feld-hell) 0 50%);
+  /* chessground setzt sonst "cover", ein Kachelmuster braucht genau 2 x 2 Felder */
+  background-size: 25% 25% !important;
+  border-radius: 4px;
+}
+
+cg-board square.last-move {
+  background-color: rgba(124, 156, 255, 0.35);
+}
+
+cg-board square.selected {
+  background-color: rgba(124, 156, 255, 0.5);
+}
+
+cg-board square.move-dest {
+  background: radial-gradient(rgba(13, 15, 20, 0.35) 19%, transparent 20%);
+}
+
+cg-board square.move-dest:hover {
+  background: rgba(124, 156, 255, 0.3);
+}
+
+cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 79%, rgba(13, 15, 20, 0.35) 80%);
+}
+
+cg-board square.check {
+  background: radial-gradient(ellipse at center, rgba(248, 113, 113, 1) 0%, rgba(248, 113, 113, 0.6) 30%, transparent 75%);
+}
+
+/* Koordinaten in einem dunklen Ton, der auf beiden Feldfarben lesbar bleibt */
+.cg-wrap coords {
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.cg-wrap coords coord {
+  color: rgba(13, 15, 20, 0.75) !important;
+  text-shadow: none !important;
 }

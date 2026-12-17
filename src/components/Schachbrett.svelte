@@ -12,24 +12,23 @@
 </script>
 
 <script lang="ts">
-  import type { Move } from 'chess.js'
   import { Brett } from '../board/brett'
 
   interface Props {
-    /** wird nach jedem Zug mit dem Zug und der neuen FEN aufgerufen */
-    nachZug?: (zug: Move, fen: string) => void
+    /** wird nach jeder Änderung mit der neuen FEN und den Zügen in SAN aufgerufen */
+    beiAenderung?: (fen: string, verlauf: string[]) => void
     /** neue Vorgabe setzt Stellung, Blickrichtung und Pfeile */
     vorgabe?: Vorgabe | null
   }
 
-  let { nachZug, vorgabe = null }: Props = $props()
+  let { beiAenderung, vorgabe = null }: Props = $props()
 
   let brett = $state.raw<Brett | null>(null)
 
   // Das Brett wird einmal beim Einhängen erzeugt
   function brettAnlegen(element: HTMLElement) {
     brett = new Brett(element, {
-      nachZug: (zug, b) => nachZug?.(zug, b.partie.fen()),
+      beiAenderung: (b) => beiAenderung?.(b.partie.fen(), b.partie.history()),
     })
   }
 
@@ -40,13 +39,34 @@
     brett.setzeOrientierung(vorgabe.orientierung)
     brett.zeigePfeile(vorgabe.pfeile)
   })
+
+  /** Steuerung von außen, etwa über die Knöpfe unter dem Brett */
+  export function zurueck() {
+    brett?.zurueck()
+  }
+  export function neu() {
+    brett?.neu()
+  }
+  export function drehen() {
+    brett?.drehen()
+  }
 </script>
 
-<div class="brett" {@attach brettAnlegen}></div>
+<div class="rahmen">
+  <div class="brett" {@attach brettAnlegen}></div>
+</div>
 
 <style>
-  .brett {
-    width: min(90vw, 560px);
+  .rahmen {
+    width: 100%;
     aspect-ratio: 1;
+    padding: 6px;
+    border-radius: 10px;
+    background: linear-gradient(145deg, #2a3142, #161a23);
+    box-shadow: var(--schatten);
+  }
+  .brett {
+    width: 100%;
+    height: 100%;
   }
 </style>
