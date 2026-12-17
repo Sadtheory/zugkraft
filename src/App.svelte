@@ -9,6 +9,9 @@
   import Training from './components/Training.svelte'
   import RepertoireEditor from './components/RepertoireEditor.svelte'
   import RepertoireAbgleich from './components/RepertoireAbgleich.svelte'
+  import EngineRegler from './components/EngineRegler.svelte'
+  import EngineAnzeige from './components/EngineAnzeige.svelte'
+  import { engine } from './engine/stockfish.svelte'
   import type { Vorgabe } from './components/Schachbrett.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
   import { kartei } from './lernen/kartei.svelte'
@@ -28,6 +31,12 @@
   let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
   let training = $state<ReturnType<typeof Training> | null>(null)
   let trainingLaeuft = $state(false)
+
+  // Stockfish rechnet immer die Stellung auf dem Brett, im Training macht sie Pause
+  $effect(() => {
+    if (trainingLaeuft) engine.pausieren()
+    else void engine.analysiere(fen)
+  })
   let speicherMeldung = $state<string | null>(null)
 
   // Erster Halbzug der Zugliste. Nach einer Vorgabe aus der Analyse beginnt die
@@ -142,7 +151,9 @@
         <button type="button" disabled={trainingLaeuft} onclick={() => brett?.zurueck()} title="Letzten Zug zurücknehmen">↶ Zurück</button>
         <button type="button" disabled={trainingLaeuft} onclick={() => brett?.neu()} title="Zur Grundstellung">⟲ Grundstellung</button>
         <button type="button" onclick={() => brett?.drehen()} title="Brett drehen">⇅ Drehen</button>
+        <span class="regler-platz"><EngineRegler /></span>
       </div>
+      <EngineAnzeige {brett} gesperrt={trainingLaeuft} />
     </section>
 
     <aside class="rechts">
@@ -179,7 +190,7 @@
           </div>
           <div hidden={partienGegen !== 'theorie'}><TheorieAnalyse {zeigeStellung} /></div>
         </div>
-        <div hidden={reiter !== 'explorer'}><Explorer {fen} /></div>
+        <div hidden={reiter !== 'explorer'}><Explorer {fen} zugSpielen={(san) => brett?.spieleZug(san)} gesperrt={trainingLaeuft} /></div>
       </div>
     </aside>
   </main>
@@ -277,7 +288,15 @@
   .werkzeuge {
     display: flex;
     justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 0.5rem;
+  }
+  .regler-platz {
+    display: inline-flex;
+    margin-left: 0.5rem;
+    padding-left: 1rem;
+    border-left: 1px solid var(--rand);
   }
   .werkzeuge button {
     background: transparent;

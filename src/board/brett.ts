@@ -31,6 +31,11 @@ export class Brett {
   private gesperrt = false
   /** zählt Vorspiel-Läufe hoch, damit ein neuer Lauf einen alten abbricht */
   private lauf = 0
+  /** Pfeile aus Training und Auswertung */
+  private pfeile: DrawShape[] = []
+  /** eigener Pfeil der Engine, liegt über den anderen und gilt nur für eine Stellung */
+  private enginePfeil: DrawShape | null = null
+  private engineFen = ''
 
   constructor(element: HTMLElement, optionen: BrettOptionen = {}) {
     this.optionen = optionen
@@ -56,9 +61,25 @@ export class Brett {
   private zugVomNutzer(von: Key, nach: Key): void {
     // Umwandlung vorerst immer in eine Dame
     const zug = this.partie.move({ from: von as Square, to: nach as Square, promotion: 'q' })
-    this.cg.setAutoShapes([])
+    this.pfeile = []
     this.aktualisieren()
     this.optionen.nachZug?.(zug, this)
+  }
+
+  /**
+   * Spielt einen Zug in SAN, wenn er in der Stellung legal und das Brett frei ist,
+   * etwa nach einem Klick im Explorer. Gibt zurück, ob der Zug gespielt wurde.
+   */
+  spieleZugWennMoeglich(san: string): boolean {
+    if (this.gesperrt) return false
+    try {
+      this.partie.move(san)
+    } catch {
+      return false
+    }
+    this.pfeile = []
+    this.aktualisieren()
+    return true
   }
 
   /** Spielt einen Zug in SAN, etwa die Antwort des Gegners im Training */
@@ -83,7 +104,7 @@ export class Brett {
   /** Zurück zur Grundstellung */
   neu(): void {
     this.partie.reset()
-    this.cg.setAutoShapes([])
+    this.pfeile = []
     this.aktualisieren()
   }
 
@@ -112,7 +133,7 @@ export class Brett {
     const meinLauf = ++this.lauf
     this.gesperrt = true
     this.partie.reset()
-    this.cg.setAutoShapes([])
+    this.pfeile = []
     this.setzeOrientierung(orientierung)
     this.aktualisieren()
     for (const san of linie) {
@@ -134,7 +155,7 @@ export class Brett {
     this.gesperrt = false
     this.partie.reset()
     for (const san of linie) this.partie.move(san)
-    this.cg.setAutoShapes([])
+    this.pfeile = []
     if (orientierung) this.setzeOrientierung(orientierung)
     this.aktualisieren()
   }
@@ -156,7 +177,23 @@ export class Brett {
       const zug = this.partie.moves({ verbose: true }).find((z) => z.san === pfeil.san)
       if (zug) formen.push({ orig: zug.from, dest: zug.to, brush: pfeil.farbe })
     }
-    this.cg.setAutoShapes(formen)
+    this.pfeile = formen
+    this.formenZeigen()
+  }
+
+  /**
+   * Zeigt den besten Zug der Engine (UCI, etwa "e2e4") als blauen Pfeil.
+   * Der Pfeil gehört zur Stellung `fen` und verschwindet, sobald sie sich ändert.
+   */
+  zeigeEnginePfeil(uci: string | null, fen: string): void {
+    if (uci && fen !== this.partie.fen()) return
+    this.enginePfeil = uci ? { orig: uci.slice(0, 2) as Key, dest: uci.slice(2, 4) as Key, brush: 'blue' } : null
+    this.engineFen = fen
+    this.formenZeigen()
+  }
+
+  private formenZeigen(): void {
+    this.cg.setAutoShapes(this.enginePfeil ? [...this.pfeile, this.enginePfeil] : this.pfeile)
   }
 
   private aktualisieren(): void {
@@ -169,6 +206,9 @@ export class Brett {
       lastMove: letzter ? [letzter.from, letzter.to] : undefined,
       movable: { color: this.gesperrt ? undefined : amZug, dests: this.gesperrt ? new Map() : this.ziele() },
     })
+    // Ein Engine-Pfeil für eine andere Stellung ist veraltet
+    if (this.enginePfeil && this.engineFen !== this.partie.fen()) this.enginePfeil = null
+    this.formenZeigen()
     this.optionen.beiAenderung?.(this)
   }
 }

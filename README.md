@@ -86,6 +86,19 @@ Vor dem Übernehmen zeigt eine Vorschau jedes Kapitel mit der Zahl seiner Linien
 
 Die Oberfläche dazu steckt in `src/components/RepertoireImport.svelte`.
 
+## Explorer und Stockfish
+
+Im Reiter „Explorer“ lässt sich jeder Zug der Liste anklicken, er wird dann auf dem Brett gespielt. So kann man sich durch die häufigsten Fortsetzungen klicken. Während des Trainings ist das gesperrt.
+
+Unter dem Brett schaltet ein Regler **Stockfish 19** ein und aus. Die Engine läuft vollständig im Browser des Nutzers in einem Web Worker, es gibt keinen Server dafür. Die Einstellung merkt sich der Browser.
+
+- Die Engine rechnet immer die Stellung auf dem Brett, bis Tiefe 24, und hält dann an, um Akku und Lüfter zu schonen.
+- Angezeigt werden die Bewertung aus Sicht von Weiß mit einem Balken für die Gewinnchancen, die drei besten Linien und ein blauer Pfeil für den besten Zug. Ein Klick auf eine Linie spielt ihren ersten Zug.
+- Im Training pausiert die Engine und zeigt keinen Pfeil, damit sie die Antwort nicht verrät.
+- Ausgeschaltet wird der Worker ganz beendet und braucht weder Speicher noch Rechenzeit.
+
+Genutzt wird die Variante „lite single-threaded“ aus Stockfish.js (etwa 1,8 MB). Sie braucht keine besonderen Server-Header und läuft in jedem aktuellen Browser, auch auf dem Handy. Sie ist schwächer als die volle Engine mit ihrem 94-MB-Netz, aber immer noch weit stärker als jeder Mensch. Die Engine-Dateien liegen unverändert in `public/engine/`, Herkunft, Prüfsummen und Lizenz stehen dort in `HERKUNFT.md` und `COPYING.txt`. Der Code dazu liegt in `src/engine/stockfish.svelte.ts`, `src/components/EngineRegler.svelte` und `src/components/EngineAnzeige.svelte`.
+
 ## Tech-Stack
 
 | Bereich | Wahl | Zweck |
@@ -97,6 +110,7 @@ Die Oberfläche dazu steckt in `src/components/RepertoireImport.svelte`.
 | Wiederholung | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | FSRS-Scheduler für die Lernkarten |
 | Speicher | IndexedDB | Repertoire und Lernstand lokal im Browser |
 | Lichess | OAuth mit PKCE und die [Lichess-API](https://lichess.org/api) | Login, Studien, Partien und Opening Explorer |
+| Engine | [Stockfish.js 19](https://github.com/nmrugg/stockfish.js) (lite, single-threaded, GPL-3.0) | Analyse lokal im Browser |
 
 Die App braucht kein eigenes Backend. Lichess erlaubt OAuth mit PKCE ohne registrierte Client-ID, daher läuft der Login vollständig im Browser.
 
@@ -107,6 +121,7 @@ src/
   main.ts                 Einstieg, hängt die Svelte-App ein
   App.svelte              Hauptansicht mit Kopfzeile, Brett und Explorer
   components/             Svelte-Komponenten (Schachbrett, Training, RepertoireEditor, RepertoireAbgleich, TheorieAnalyse, Explorer)
+  engine/stockfish.svelte.ts  Stockfish im Web Worker starten und auswerten
   repertoire/baum.ts      Zugbaum aus Lernkarten bauen und Linien abgleichen
   repertoire/pgn.ts       PGN mit Varianten und Kommentaren lesen, Karten daraus bauen
   lernen/kartei.svelte.ts gemeinsame Kartei aller Lernkarten
@@ -149,8 +164,10 @@ Danach läuft die App unter http://localhost:5173.
 
 ## Stand
 
-Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor, der Import aus Lichess-Studien und PGN sowie der Abgleich eigener Partien mit dem Repertoire funktionieren.
+Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor, der Import aus Lichess-Studien und PGN, der Abgleich eigener Partien mit dem Repertoire sowie die Analyse mit Stockfish 19 im Browser funktionieren.
 
 ## Hinweis
 
 Das Grundgerüst wurde mit Unterstützung von Claude Opus 5.5 (Anthropic) erstellt.
+
+Die Engine in `public/engine/` ist Stockfish.js und steht unter der GPL-3.0. Sie wird unverändert ausgeliefert, den Quelltext nennt `public/engine/HERKUNFT.md`.

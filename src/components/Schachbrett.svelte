@@ -70,6 +70,14 @@
   export function setzeLinie(linie: string[], orientierung?: 'white' | 'black') {
     brett?.setzeLinie(linie, orientierung)
   }
+  /** Spielt einen Zug, falls er legal ist und das Brett frei, etwa aus dem Explorer */
+  export function spieleZug(san: string): boolean {
+    return brett?.spieleZugWennMoeglich(san) ?? false
+  }
+  /** Blauer Pfeil für den besten Zug der Engine */
+  export function zeigeEnginePfeil(uci: string | null, fen: string) {
+    brett?.zeigeEnginePfeil(uci, fen)
+  }
   export function abbrechen() {
     brett?.abbrechen()
   }

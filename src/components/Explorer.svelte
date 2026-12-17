@@ -8,9 +8,13 @@
 
   interface Props {
     fen: string
+    /** spielt einen Zug auf dem Brett, etwa nach einem Klick in die Liste */
+    zugSpielen?: (san: string) => void
+    /** true, solange Züge nicht gespielt werden dürfen, etwa im Training */
+    gesperrt?: boolean
   }
 
-  let { fen }: Props = $props()
+  let { fen, zugSpielen, gesperrt = false }: Props = $props()
 
   let datenbank = $state<'lichess' | 'masters'>('lichess')
   let daten = $state<ExplorerAntwort | null>(null)
@@ -73,6 +77,13 @@
         {#each daten.moves.slice(0, 10) as zug (zug.uci)}
           {@const gesamt = zug.white + zug.draws + zug.black}
           <li>
+            <button
+              type="button"
+              class="zeile"
+              onclick={() => zugSpielen?.(zug.san)}
+              disabled={gesperrt || !zugSpielen}
+              title={gesperrt ? 'Während des Trainings gesperrt' : `${zug.san} auf dem Brett spielen`}
+            >
             <span class="san">{zug.san}</span>
             <span class="anzahl">{kurz(gesamt)}</span>
             <span class="balken" title="Weiß {Math.round(anteil(zug.white, gesamt))} %, Remis {Math.round(anteil(zug.draws, gesamt))} %, Schwarz {Math.round(anteil(zug.black, gesamt))} %">
@@ -80,6 +91,7 @@
               <span class="d" style:width="{anteil(zug.draws, gesamt)}%">{anteil(zug.draws, gesamt) >= 15 ? `${Math.round(anteil(zug.draws, gesamt))}%` : ''}</span>
               <span class="b" style:width="{anteil(zug.black, gesamt)}%">{anteil(zug.black, gesamt) >= 15 ? `${Math.round(anteil(zug.black, gesamt))}%` : ''}</span>
             </span>
+            </button>
           </li>
         {/each}
       </ul>
@@ -145,17 +157,29 @@
     margin: 0;
     padding: 0;
   }
-  .zuege li {
+  .zeile {
+    width: 100%;
     display: grid;
     grid-template-columns: 3.2rem 4.6rem 1fr;
     align-items: center;
     gap: 0.5rem;
     padding: 0.35rem 0.4rem;
+    border: 1px solid transparent;
     border-radius: 6px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     font-variant-numeric: tabular-nums;
+    cursor: pointer;
   }
-  .zuege li:hover {
+  .zeile:hover:not(:disabled) {
     background: var(--flaeche-hoch);
+    border-color: var(--rand);
+  }
+  .zeile:disabled {
+    cursor: default;
+    opacity: 1;
   }
   .san {
     font-weight: 600;
