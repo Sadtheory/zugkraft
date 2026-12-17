@@ -16,6 +16,7 @@ Der Name verbindet die Zugkraft der Züge auf dem Brett mit dem Nachnamen Kraft.
 | Bereich | Wahl | Zweck |
 |---|---|---|
 | Build | [Vite](https://vitejs.dev) mit TypeScript | schneller Dev-Server und statischer Build |
+| Oberfläche | [Svelte 5](https://svelte.dev) | Komponenten für Brett, Explorer, Editor und Training |
 | Regeln | [chess.js](https://github.com/jhlywa/chess.js) | legale Züge, SAN, FEN und PGN |
 | Brett | [chessground](https://github.com/lichess-org/chessground) | das Brett von Lichess |
 | Wiederholung | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | FSRS-Scheduler für die Lernkarten |
@@ -28,7 +29,9 @@ Die App braucht kein eigenes Backend. Lichess erlaubt OAuth mit PKCE ohne regist
 
 ```
 src/
-  main.ts                 Einstieg, verbindet Brett, Training und Lichess-Login
+  main.ts                 Einstieg, hängt die Svelte-App ein
+  App.svelte              Hauptansicht mit Kopfzeile, Brett und Explorer
+  components/             Svelte-Komponenten (Schachbrett, Explorer)
   board/brett.ts          chessground mit chess.js verbinden
   repertoire/typen.ts     Datenmodell für Repertoire und Lernkarten
   repertoire/pgnImport.ts PGN in Repertoirezüge übersetzen
@@ -36,12 +39,13 @@ src/
   training/sitzung.ts     Ablauf einer Trainingsrunde
   lichess/auth.ts         OAuth mit PKCE
   lichess/api.ts          Studien, Partien und Opening Explorer
+  lichess/anmeldung.svelte.ts  gemeinsamer Anmeldezustand
   speicher/db.ts          IndexedDB-Zugriff
 ```
 
 ## Loslegen
 
-Voraussetzung ist [Node.js](https://nodejs.org) ab Version 20.
+Voraussetzung ist [Node.js](https://nodejs.org) ab Version 22.
 
 ```powershell
 npm install
@@ -55,7 +59,7 @@ Danach läuft die App unter http://localhost:5173.
 
 ## Stand
 
-Dies ist das Grundgerüst. Brett, Datenmodell, Scheduler, PGN-Import und der Lichess-Login sind angelegt, aber noch nicht zu einer vollständigen App verbunden. Die nächsten Schritte sind ein Repertoire-Editor, die Trainingsansicht und der Import von Studien mit Varianten.
+Dies ist das Grundgerüst. Das Brett, der Lichess-Login und der Opening Explorer (nur mit Login) sind in der Oberfläche zu sehen. Datenmodell, Scheduler und PGN-Import sind angelegt, aber noch nicht angebunden. Die nächsten Schritte sind ein Repertoire-Editor, die Trainingsansicht und der Import von Studien mit Varianten.
 
 ## Hinweis
 

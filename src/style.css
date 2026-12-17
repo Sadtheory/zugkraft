@@ -1,4 +1,4 @@
-/* Grundlayout der App */
+/* Globale Grundwerte, das Layout steckt in den Svelte-Komponenten */
 /* KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic) */
 
 :root {
@@ -9,36 +9,4 @@
 
 body {
   margin: 0;
-}
-
-.kopf {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.75rem 1.5rem;
-  background: #2f2a24;
-  color: #f4f1ec;
-}
-
-.kopf h1 {
-  margin: 0;
-  font-size: 1.4rem;
-}
-
-.inhalt {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  padding: 1.5rem;
-}
-
-.brett {
-  width: min(90vw, 560px);
-  aspect-ratio: 1;
-}
-
-.seitenleiste {
-  flex: 1;
-  min-width: 240px;
-  overflow-wrap: anywhere;
 }
