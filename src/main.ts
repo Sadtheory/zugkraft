@@ -10,8 +10,14 @@ const status = document.querySelector<HTMLParagraphElement>('#status')!
 const loginKnopf = document.querySelector<HTMLButtonElement>('#lichess-login')!
 
 async function zeigeExplorer(fen: string): Promise<void> {
+  // Der Opening Explorer verlangt inzwischen einen Lichess-Token (sonst Status 401)
+  const token = gespeicherterToken()
+  if (!token) {
+    status.textContent = 'Melde dich mit Lichess an, um die häufigsten Antworten aus dem Opening Explorer zu sehen.'
+    return
+  }
   try {
-    const daten = await explorer(fen, 'lichess', gespeicherterToken())
+    const daten = await explorer(fen, 'lichess', token)
     const haeufig = daten.moves.slice(0, 5).map((z) => z.san).join(', ')
     const name = daten.opening ? `${daten.opening.eco} ${daten.opening.name}` : 'unbekannte Eröffnung'
     status.textContent = `${name}. Häufige Antworten: ${haeufig || 'keine'}`

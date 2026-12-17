@@ -40,4 +40,5 @@ body {
 .seitenleiste {
   flex: 1;
   min-width: 240px;
+  overflow-wrap: anywhere;
 }

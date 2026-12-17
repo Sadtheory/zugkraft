@@ -66,7 +66,7 @@ export interface ExplorerAntwort {
 /**
  * Fragt den Opening Explorer für eine Stellung ab.
  * "lichess" liefert Partien von Lichess, "masters" Meisterpartien.
- * Der Explorer kann einen Token verlangen. Er wird mitgeschickt, wenn vorhanden.
+ * Ohne Lichess-Token antwortet der Explorer mit Status 401 (Stand Dezember 2026).
  */
 export async function explorer(
   fen: string,
