@@ -100,6 +100,8 @@ export interface LichessPartie {
   speed: string
   status: string
   initialFen?: string
+  /** Startzeit in Millisekunden seit 1970 */
+  createdAt?: number
   winner?: 'white' | 'black'
   /** Züge in SAN, durch Leerzeichen getrennt */
   moves: string

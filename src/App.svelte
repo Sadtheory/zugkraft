@@ -8,6 +8,7 @@
   import TheorieAnalyse from './components/TheorieAnalyse.svelte'
   import Training from './components/Training.svelte'
   import RepertoireEditor from './components/RepertoireEditor.svelte'
+  import RepertoireAbgleich from './components/RepertoireAbgleich.svelte'
   import type { Vorgabe } from './components/Schachbrett.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
   import { kartei } from './lernen/kartei.svelte'
@@ -20,6 +21,10 @@
   let verlauf = $state<string[]>([])
   let vorgabe = $state<Vorgabe | null>(null)
   let reiter = $state<'training' | 'repertoire' | 'analyse' | 'explorer'>('training')
+  /** im Reiter "Partien": gegen das eigene Repertoire oder gegen die Meistertheorie */
+  let partienGegen = $state<'repertoire' | 'theorie'>('repertoire')
+  /** Farbe, die der Repertoire-Editor gerade zeigt */
+  let repertoireFarbe = $state<Farbe>('white')
   let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
   let training = $state<ReturnType<typeof Training> | null>(null)
   let trainingLaeuft = $state(false)
@@ -147,18 +152,33 @@
           {#if kartei.faellig.length}<span class="zahl">{kartei.faellig.length}</span>{/if}
         </button>
         <button type="button" class:aktiv={reiter === 'repertoire'} onclick={() => (reiter = 'repertoire')}>Repertoire</button>
-        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')}>Theorie</button>
+        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')}>Partien</button>
         <button type="button" class:aktiv={reiter === 'explorer'} onclick={() => (reiter = 'explorer')}>Explorer</button>
       </nav>
       <div class="inhalt">
         <!-- Alle bleiben eingehängt, damit eine laufende Auswertung beim Wechseln nicht abbricht -->
         <div hidden={reiter !== 'training'}>
-          <Training bind:this={training} bind:laeuft={trainingLaeuft} {brett} aktiv={reiter === 'training'} zurAnalyse={() => (reiter = 'analyse')} />
+          <Training bind:this={training} bind:laeuft={trainingLaeuft} {brett} aktiv={reiter === 'training'} zurAnalyse={() => ((reiter = 'analyse'), (partienGegen = 'theorie'))} />
         </div>
         <div hidden={reiter !== 'repertoire'}>
-          <RepertoireEditor {brett} {verlauf} vomStart={startHalbzug === 0} />
+          <RepertoireEditor {brett} {verlauf} vomStart={startHalbzug === 0} bind:farbe={repertoireFarbe} />
         </div>
-        <div hidden={reiter !== 'analyse'}><TheorieAnalyse {zeigeStellung} /></div>
+        <div hidden={reiter !== 'analyse'}>
+          <div class="partien-wahl" role="group" aria-label="Partien vergleichen mit">
+            <button type="button" class:aktiv={partienGegen === 'repertoire'} onclick={() => (partienGegen = 'repertoire')}>Mein Repertoire</button>
+            <button type="button" class:aktiv={partienGegen === 'theorie'} onclick={() => (partienGegen = 'theorie')}>Meistertheorie</button>
+          </div>
+          <div hidden={partienGegen !== 'repertoire'}>
+            <RepertoireAbgleich
+              {brett}
+              zumRepertoire={(farbe) => {
+                if (farbe) repertoireFarbe = farbe
+                reiter = 'repertoire'
+              }}
+            />
+          </div>
+          <div hidden={partienGegen !== 'theorie'}><TheorieAnalyse {zeigeStellung} /></div>
+        </div>
         <div hidden={reiter !== 'explorer'}><Explorer {fen} /></div>
       </div>
     </aside>
@@ -380,6 +400,27 @@
   .reiter button.aktiv {
     background: var(--flaeche-hoch);
     border-color: var(--rand);
+    color: var(--text);
+  }
+  .partien-wahl {
+    display: flex;
+    gap: 0.25rem;
+    padding: 3px;
+    margin-bottom: 1rem;
+    background: var(--grund);
+    border: 1px solid var(--rand);
+    border-radius: 999px;
+  }
+  .partien-wahl button {
+    flex: 1;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-leise);
+    padding: 0.35rem 0.6rem;
+  }
+  .partien-wahl button.aktiv {
+    background: var(--flaeche-hover);
     color: var(--text);
   }
   .inhalt {

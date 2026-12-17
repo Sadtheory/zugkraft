@@ -1,0 +1,191 @@
+// Gleicht gespielte Lichess-Partien mit dem eigenen Repertoire (den Lernkarten) ab
+// KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
+//
+// Für jede Partie wird Zug für Zug geprüft, ob man selbst den Repertoirezug gespielt hat
+// und ob der Gegner einen Zug gewählt hat, auf den man vorbereitet ist. Stellungen werden
+// über die gekürzte FEN verglichen, so zählen auch Zugumstellungen.
+
+import { Chess } from 'chess.js'
+import type { LichessPartie } from '../lichess/api'
+import { kurzeFen, type Farbe, type Lernkarte } from '../repertoire/typen'
+import { partieIstAuswertbar } from './partieAnalyse'
+
+/** Weiter als so viele Halbzüge reicht kaum ein Repertoire */
+const MAX_HALBZUEGE = 40
+
+/**
+ * Was eine Partie über das Repertoire sagt:
+ * - abweichung: Man hat selbst einen anderen Zug gespielt als im Repertoire
+ * - luecke: Der Gegner hat einen Zug gespielt, auf den man nicht vorbereitet ist
+ * - ende: Das Repertoire war zu Ende oder die Partie war vorher vorbei, alles richtig
+ * - fremd: Für diese Farbe gibt es gar kein Repertoire
+ */
+export type Befund = 'abweichung' | 'luecke' | 'ende' | 'fremd'
+
+export interface AbgleichPartie {
+  id: string
+  farbe: Farbe
+  gegner: string
+  punkte: number
+  datum?: number
+  eroeffnung: string
+  /** so viele Halbzüge lang folgte die Partie dem Repertoire */
+  imBuch: number
+  befund: Befund
+  /** Züge bis zur entscheidenden Stellung (vor dem eigenen bzw. dem gegnerischen Zug) */
+  linie: string[]
+  /** der Zug, der das Repertoire verlassen hat */
+  gespielt?: string
+  /** bei einer Abweichung: die Karte mit dem Repertoirezug */
+  karte?: Lernkarte
+}
+
+/** Eine eigene Abweichung, über alle Partien zusammengefasst */
+export interface Abweichungsgruppe {
+  karte: Lernkarte
+  linie: string[]
+  gespielt: string
+  anzahl: number
+  punkte: number
+}
+
+/** Ein Gegnerzug ohne vorbereitete Antwort, über alle Partien zusammengefasst */
+export interface Lueckengruppe {
+  farbe: Farbe
+  /** Züge bis vor den Gegnerzug */
+  linie: string[]
+  gegnerzug: string
+  anzahl: number
+  punkte: number
+}
+
+export interface Abgleich {
+  partien: AbgleichPartie[]
+  abweichungen: Abweichungsgruppe[]
+  luecken: Lueckengruppe[]
+  /** Partien, für deren Farbe es ein Repertoire gibt */
+  geprueft: number
+  /** davon ganz im Repertoire geblieben, bis es zu Ende war */
+  sauber: number
+  /** durchschnittliche Länge im Repertoire in ganzen Zügen */
+  schnittZuege: number
+}
+
+/** Bereitet die Kartei für schnelle Abfragen auf */
+function verzeichnis(karten: Lernkarte[]) {
+  const eigene = new Map<string, Lernkarte>()
+  // Stellungen, in denen der Gegner am Zug ist und das Repertoire weitergeht
+  const gegnerStellungen = new Set<string>()
+  for (const k of karten) {
+    eigene.set(`${k.farbe}|${k.stellung}`, k)
+    if (k.linie.length) {
+      const brett = new Chess()
+      k.linie.slice(0, -1).forEach((san) => brett.move(san))
+      gegnerStellungen.add(`${k.farbe}|${kurzeFen(brett.fen())}`)
+    }
+  }
+  return { eigene, gegnerStellungen }
+}
+
+function eigeneFarbe(p: LichessPartie, benutzerId: string): Farbe | null {
+  if (p.players.white.user?.id === benutzerId) return 'white'
+  if (p.players.black.user?.id === benutzerId) return 'black'
+  return null
+}
+
+/** Prüft eine Partie gegen das Repertoire */
+function pruefePartie(
+  p: LichessPartie,
+  farbe: Farbe,
+  { eigene, gegnerStellungen }: ReturnType<typeof verzeichnis>,
+): AbgleichPartie {
+  const zuege = p.moves.split(' ').filter(Boolean)
+  const gegnerFarbe = farbe === 'white' ? 'black' : 'white'
+  const ergebnis: AbgleichPartie = {
+    id: p.id,
+    farbe,
+    gegner: p.players[gegnerFarbe].user?.name ?? 'Anonym',
+    punkte: !p.winner ? 0.5 : p.winner === farbe ? 1 : 0,
+    datum: p.createdAt,
+    eroeffnung: p.opening?.name ?? 'Unbekannte Eröffnung',
+    imBuch: 0,
+    befund: 'ende',
+    linie: [],
+  }
+  const eigenesZeichen = farbe === 'white' ? 'w' : 'b'
+  const brett = new Chess()
+
+  for (let i = 0; i < Math.min(zuege.length, MAX_HALBZUEGE); i++) {
+    const zug = zuege[i]
+    const schluessel = `${farbe}|${kurzeFen(brett.fen())}`
+    if (brett.turn() === eigenesZeichen) {
+      const karte = eigene.get(schluessel)
+      if (!karte) {
+        // Der Gegner hat mit seinem letzten Zug das Repertoire verlassen
+        if (i === 0) ergebnis.befund = 'fremd'
+        // Der überraschende Gegnerzug zählt nicht mehr als Repertoire
+        else Object.assign(ergebnis, { befund: 'luecke', linie: zuege.slice(0, i - 1), gespielt: zuege[i - 1], imBuch: i - 1 })
+        return ergebnis
+      }
+      if (karte.san !== zug) {
+        Object.assign(ergebnis, { befund: 'abweichung', linie: zuege.slice(0, i), gespielt: zug, karte })
+        return ergebnis
+      }
+    } else if (!gegnerStellungen.has(schluessel)) {
+      // Nach dem eigenen Zug endet das Repertoire: alles richtig gespielt
+      if (i === 0) ergebnis.befund = 'fremd'
+      return ergebnis
+    }
+    ergebnis.imBuch = i + 1
+    try {
+      brett.move(zug)
+    } catch {
+      return ergebnis
+    }
+  }
+  return ergebnis
+}
+
+/** Gleicht Partien mit den Lernkarten ab und fasst die Befunde zusammen */
+export function gleicheAb(liste: LichessPartie[], benutzerId: string, karten: Lernkarte[]): Abgleich {
+  const register = verzeichnis(karten)
+  const partien: AbgleichPartie[] = []
+  for (const p of liste) {
+    if (!partieIstAuswertbar(p)) continue
+    const farbe = eigeneFarbe(p, benutzerId.toLowerCase())
+    if (farbe) partien.push(pruefePartie(p, farbe, register))
+  }
+
+  const abweichungen = new Map<string, Abweichungsgruppe>()
+  const luecken = new Map<string, Lueckengruppe>()
+  for (const p of partien) {
+    if (p.befund === 'abweichung' && p.karte && p.gespielt) {
+      const schluessel = `${p.karte.id}|${p.gespielt}`
+      const gruppe = abweichungen.get(schluessel) ?? { karte: p.karte, linie: p.linie, gespielt: p.gespielt, anzahl: 0, punkte: 0 }
+      gruppe.anzahl++
+      gruppe.punkte += p.punkte
+      abweichungen.set(schluessel, gruppe)
+    } else if (p.befund === 'luecke' && p.gespielt) {
+      // Gleiche Stellung und gleicher Gegnerzug, auch über Zugumstellung
+      const brett = new Chess()
+      p.linie.forEach((san) => brett.move(san))
+      const schluessel = `${p.farbe}|${kurzeFen(brett.fen())}|${p.gespielt}`
+      const gruppe = luecken.get(schluessel) ?? { farbe: p.farbe, linie: p.linie, gegnerzug: p.gespielt, anzahl: 0, punkte: 0 }
+      gruppe.anzahl++
+      gruppe.punkte += p.punkte
+      luecken.set(schluessel, gruppe)
+    }
+  }
+
+  const geprueft = partien.filter((p) => p.befund !== 'fremd')
+  const nachHaeufigkeit = <T extends { anzahl: number; linie: string[] }>(a: T, b: T) =>
+    b.anzahl - a.anzahl || a.linie.length - b.linie.length
+  return {
+    partien,
+    abweichungen: [...abweichungen.values()].sort(nachHaeufigkeit),
+    luecken: [...luecken.values()].sort(nachHaeufigkeit),
+    geprueft: geprueft.length,
+    sauber: geprueft.filter((p) => p.befund === 'ende').length,
+    schnittZuege: geprueft.length ? geprueft.reduce((s, p) => s + p.imBuch, 0) / geprueft.length / 2 : 0,
+  }
+}

@@ -211,7 +211,7 @@
         <p>Du hast noch keine Lernkarten. So bekommst du welche:</p>
         <ol>
           <li>Spiele auf dem Brett eine Linie aus deinem Repertoire und speichere sie links als Weiß oder Schwarz.</li>
-          <li>Oder übernimm in <button type="button" class="link" onclick={zurAnalyse}>Theorie</button> die Stellungen, in denen du die Theorie verlassen hast.</li>
+          <li>Oder übernimm unter <button type="button" class="link" onclick={zurAnalyse}>Partien → Meistertheorie</button> die Stellungen, in denen du die Theorie verlassen hast.</li>
         </ol>
       </div>
     {:else}

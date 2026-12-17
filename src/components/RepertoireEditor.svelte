@@ -27,13 +27,14 @@
     verlauf: string[]
     /** true, wenn die Züge auf dem Brett ab der Grundstellung gespielt wurden */
     vomStart: boolean
+    /** angezeigte Farbe, von außen setzbar, etwa aus dem Partienabgleich */
+    farbe?: Farbe
   }
 
-  let { brett, verlauf, vomStart }: Props = $props()
+  let { brett, verlauf, vomStart, farbe = $bindable('white') }: Props = $props()
 
   const FARBNAME: Record<Farbe, string> = { white: 'Weiß', black: 'Schwarz' }
 
-  let farbe = $state<Farbe>('white')
   let meldung = $state<string | null>(null)
   let importOffen = $state(false)
 

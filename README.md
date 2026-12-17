@@ -7,13 +7,26 @@ Der Name verbindet die Zugkraft der Züge auf dem Brett mit dem Nachnamen Kraft.
 ## Projektidee
 
 1. **Repertoire aufbauen.** Man legt für Weiß und Schwarz fest, welchen Zug man in einer Stellung spielen möchte. Für die Züge des Gegners nimmt man die wichtigsten Antworten auf. Der Lichess Opening Explorer zeigt dabei, welche Antworten in der Praxis häufig vorkommen.
-2. **Importieren.** Bestehende Lichess-Studien oder PGN-Dateien werden eingelesen und in einen Repertoirebaum übersetzt. Später sollen auch eigene Lichess-Partien eingelesen werden, um Abweichungen vom Repertoire zu finden.
+2. **Importieren.** Bestehende Lichess-Studien oder PGN-Dateien werden eingelesen und in einen Repertoirebaum übersetzt.
 3. **Trainieren.** Jede eigene Repertoireentscheidung wird zu einer Lernkarte. Die App spielt die Linie bis zur Stellung vor und fragt den eigenen Zug ab. Ein Scheduler auf Basis von FSRS legt fest, wann eine Karte wieder fällig ist.
-4. **Auswerten.** Nach Partien auf Lichess zeigt die App, an welcher Stelle man vom Repertoire abgewichen ist, und setzt diese Karten wieder auf fällig.
+4. **Auswerten.** Nach Partien auf Lichess zeigt die App, an welcher Stelle man vom Repertoire abgewichen ist und wo eine Antwort fehlt. Die betroffenen Karten lassen sich sofort wieder fällig setzen.
+
+## Abgleich mit dem eigenen Repertoire
+
+Im Reiter „Partien“ unter „Mein Repertoire“ lädt Zugkraft die letzten Lichess-Partien (20 bis 200) und prüft sie Zug für Zug gegen die eigenen Lernkarten. Stellungen werden über die gekürzte FEN verglichen, Zugumstellungen zählen also mit. Jede Partie bekommt einen von vier Befunden:
+
+- **im Repertoire:** Man hat alle Repertoirezüge gespielt, bis das Repertoire oder die Partie zu Ende war.
+- **abgewichen:** Man hat selbst einen anderen Zug gespielt als die Karte vorgibt.
+- **Lücke:** Der Gegner hat einen Zug gespielt, auf den das Repertoire keine Antwort hat.
+- **kein Repertoire:** Für diese Farbe gibt es keine Karten.
+
+Gleiche Abweichungen und Lücken aus mehreren Partien werden zusammengefasst und nach Häufigkeit sortiert, jeweils mit den geholten Punkten. Eine Abweichung zeigt das Brett mit grünem Pfeil für den Repertoirezug und rotem für den gespielten. „Jetzt wiederholen“ setzt die Karte sofort auf fällig. Bei einer Lücke springt „Antwort ergänzen“ mit der Stellung in den Repertoire-Editor, wo man die eigene Antwort spielt und übernimmt.
+
+Der Abgleich braucht nur den Partienabruf und keine Explorer-Anfragen, er ist deshalb in Sekunden fertig. Der Code dazu liegt in `src/analyse/repertoireAbgleich.ts` und `src/components/RepertoireAbgleich.svelte`.
 
 ## Theorie-Auswertung
 
-Sobald man mit Lichess verbunden ist, lädt Zugkraft die letzten Partien (einstellbar zwischen 20 und 100) und prüft sie Zug für Zug gegen die Lichess-Meisterdatenbank.
+Im Reiter „Partien“ unter „Meistertheorie“ lädt Zugkraft die letzten Partien (einstellbar zwischen 20 und 100) und prüft sie Zug für Zug gegen die Lichess-Meisterdatenbank.
 
 - **Theorie** ist, was in Meisterpartien gespielt wurde. Eine Stellung gilt als Theorie ab 10 Meisterpartien. Ein Zug gilt als Theorie, wenn er dort mindestens 3-mal und in mindestens 1 % der Partien vorkam.
 - **Theorietiefe** ist die Zahl der Züge, bis entweder die Theorie endet oder ein Spieler sie mit einem Zug verlässt. Die App merkt sich, ob man selbst oder der Gegner abgewichen ist.
@@ -27,7 +40,7 @@ Der Code dazu liegt in `src/analyse/` und `src/components/TheorieAnalyse.svelte`
 Jede Lernkarte fragt einen eigenen Zug in einer Stellung ab. Karten entstehen auf zwei Wegen:
 
 - **Linie lernen:** Man spielt auf dem Brett eine Linie ab der Grundstellung und speichert sie links als Weiß oder Schwarz. Jeder eigene Zug der Linie wird eine Karte.
-- **Aus der Theorie-Auswertung:** Eigene Abweichungen lassen sich einzeln oder alle auf einmal übernehmen. Die Karte fragt dann den Theoriezug ab.
+- **Aus der Theorie-Auswertung** (Reiter „Partien“, „Meistertheorie“): Eigene Abweichungen lassen sich einzeln oder alle auf einmal übernehmen. Die Karte fragt dann den Theoriezug ab.
 
 Pro Farbe gibt es in jeder Stellung höchstens eine Karte. Kommt dieselbe Stellung noch einmal, bleibt die vorhandene Karte mit ihrem Lernstand erhalten.
 
@@ -93,7 +106,7 @@ Die App braucht kein eigenes Backend. Lichess erlaubt OAuth mit PKCE ohne regist
 src/
   main.ts                 Einstieg, hängt die Svelte-App ein
   App.svelte              Hauptansicht mit Kopfzeile, Brett und Explorer
-  components/             Svelte-Komponenten (Schachbrett, Training, RepertoireEditor, TheorieAnalyse, Explorer)
+  components/             Svelte-Komponenten (Schachbrett, Training, RepertoireEditor, RepertoireAbgleich, TheorieAnalyse, Explorer)
   repertoire/baum.ts      Zugbaum aus Lernkarten bauen und Linien abgleichen
   repertoire/pgn.ts       PGN mit Varianten und Kommentaren lesen, Karten daraus bauen
   lernen/kartei.svelte.ts gemeinsame Kartei aller Lernkarten
@@ -101,6 +114,7 @@ src/
   repertoire/karten.ts    Lernkarten aus Linien und Abweichungen bauen
   analyse/theorie.ts      Meistertheorie abfragen und zwischenspeichern
   analyse/partieAnalyse.ts  Partien Zug für Zug gegen die Theorie prüfen
+  analyse/repertoireAbgleich.ts  Partien gegen die eigenen Lernkarten prüfen
   analyse/rueckmeldung.ts Stärken, Schwächen und Tipps formulieren
   board/brett.ts          chessground mit chess.js verbinden
   repertoire/typen.ts     Datenmodell für Repertoire und Lernkarten
@@ -135,7 +149,7 @@ Danach läuft die App unter http://localhost:5173.
 
 ## Stand
 
-Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor und der Import aus Lichess-Studien und PGN funktionieren. Ein nächster Schritt ist der Abgleich neuer Partien mit dem eigenen Repertoire.
+Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor, der Import aus Lichess-Studien und PGN sowie der Abgleich eigener Partien mit dem Repertoire funktionieren.
 
 ## Hinweis
 
