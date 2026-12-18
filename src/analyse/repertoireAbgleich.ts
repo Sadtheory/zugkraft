@@ -38,6 +38,8 @@ export interface AbgleichPartie {
   gespielt?: string
   /** bei einer Abweichung: die Karte mit dem Repertoirezug */
   karte?: Lernkarte
+  /** alle Züge der Partie, zum Durchklicken auf dem Brett */
+  zuege: string[]
 }
 
 /** Eine eigene Abweichung, über alle Partien zusammengefasst */
@@ -111,6 +113,7 @@ function pruefePartie(
     imBuch: 0,
     befund: 'ende',
     linie: [],
+    zuege,
   }
   const eigenesZeichen = farbe === 'white' ? 'w' : 'b'
   const brett = new Chess()

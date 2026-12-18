@@ -36,6 +36,8 @@ export class Brett {
   /** eigener Pfeil der Engine, liegt über den anderen und gilt nur für eine Stellung */
   private enginePfeil: DrawShape | null = null
   private engineFen = ''
+  /** true, solange die Züge ab der Grundstellung gespielt wurden (nicht nach setzeFen) */
+  vomStart = true
 
   constructor(element: HTMLElement, optionen: BrettOptionen = {}) {
     this.optionen = optionen
@@ -82,6 +84,11 @@ export class Brett {
     return true
   }
 
+  /** true, wenn das Brett gerade keine Züge annimmt */
+  get istGesperrt(): boolean {
+    return this.gesperrt
+  }
+
   /** Spielt einen Zug in SAN, etwa die Antwort des Gegners im Training */
   spieleSan(san: string): Move {
     const zug = this.partie.move(san)
@@ -98,12 +105,14 @@ export class Brett {
   /** Setzt das Brett auf eine Stellung */
   setzeFen(fen: string): void {
     this.partie.load(fen)
+    this.vomStart = false
     this.aktualisieren()
   }
 
   /** Zurück zur Grundstellung */
   neu(): void {
     this.partie.reset()
+    this.vomStart = true
     this.pfeile = []
     this.aktualisieren()
   }
@@ -133,6 +142,7 @@ export class Brett {
     const meinLauf = ++this.lauf
     this.gesperrt = true
     this.partie.reset()
+    this.vomStart = true
     this.pfeile = []
     this.setzeOrientierung(orientierung)
     this.aktualisieren()
@@ -154,6 +164,7 @@ export class Brett {
     this.lauf++
     this.gesperrt = false
     this.partie.reset()
+    this.vomStart = true
     for (const san of linie) this.partie.move(san)
     this.pfeile = []
     if (orientierung) this.setzeOrientierung(orientierung)

@@ -72,6 +72,17 @@
     ])
   }
 
+  /**
+   * Legt die ganze Partie auf das Brett, die Stellung steht an der entscheidenden
+   * Stelle. Mit den Pfeiltasten geht es von dort vor und zurück.
+   */
+  function zeigePartie(p: AbgleichPartie) {
+    gewaehlt = `p|${p.id}`
+    const stelle =
+      p.befund === 'abweichung' ? p.linie.length : p.befund === 'luecke' ? p.linie.length + 1 : p.befund === 'ende' ? p.imBuch : 0
+    brett?.setzeLinie(p.zuege.slice(0, stelle), p.farbe, p.zuege)
+  }
+
   function zeigeLuecke(l: Lueckengruppe) {
     gewaehlt = `l|${l.linie.join(' ')}|${l.gegnerzug}`
     brett?.setzeLinie([...l.linie, l.gegnerzug], l.farbe)
@@ -249,6 +260,13 @@
             <span class="leise klein">{p.eroeffnung}</span>
           </span>
           <span class="rechts">
+            <button
+              type="button"
+              class="aufbrett"
+              class:gewaehlt={gewaehlt === `p|${p.id}`}
+              onclick={() => zeigePartie(p)}
+              title="Partie auf dem Brett zeigen, mit den Pfeiltasten durchgehen">Auf dem Brett</button
+            >
             <span class="marke {BEFUND[p.befund].klasse}">{BEFUND[p.befund].text}</span>
             <span class="leise klein">{partieZeile(p)}</span>
           </span>
@@ -404,6 +422,15 @@
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+  .aufbrett {
+    padding: 0.1rem 0.45rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .aufbrett.gewaehlt {
+    border-color: var(--akzent);
+    color: var(--akzent);
   }
   .partien li {
     display: flex;

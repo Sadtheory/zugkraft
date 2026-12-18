@@ -17,6 +17,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { Brett } from '../board/brett'
 
   interface Props {
@@ -26,18 +27,34 @@
     nachZug?: (san: string) => void
     /** neue Vorgabe setzt Stellung, Blickrichtung und Pfeile */
     vorgabe?: Vorgabe | null
+    /**
+     * Gemerkte Linie ab der Grundstellung: die Züge auf dem Brett und alles, was nach
+     * einem Zurücknehmen noch davor lag. So weiß "vor", wohin es geht.
+     */
+    linie?: string[]
   }
 
-  let { beiAenderung, nachZug, vorgabe = null }: Props = $props()
+  let { beiAenderung, nachZug, vorgabe = null, linie = $bindable([]) }: Props = $props()
 
   let brett = $state.raw<Brett | null>(null)
 
-  // Das Brett wird einmal beim Einhängen erzeugt
+  function beginntMit(ganz: string[], anfang: string[]): boolean {
+    return anfang.length <= ganz.length && anfang.every((san, i) => ganz[i] === san)
+  }
+
+  // Das Brett wird einmal beim Einhängen erzeugt. untrack verhindert, dass der Zustand,
+  // den der Konstruktor über beiAenderung liest, das Brett später neu anlegen lässt.
   function brettAnlegen(element: HTMLElement) {
-    brett = new Brett(element, {
-      beiAenderung: (b) => beiAenderung?.(b.partie.fen(), b.partie.history()),
+    brett = untrack(() => new Brett(element, {
+      beiAenderung: (b) => {
+        const verlauf = b.partie.history()
+        // Weicht die Stellung von der gemerkten Linie ab, beginnt eine neue
+        if (!b.vomStart) linie = []
+        else if (!beginntMit(linie, verlauf)) linie = verlauf
+        beiAenderung?.(b.partie.fen(), verlauf)
+      },
       nachZug: (zug) => nachZug?.(zug.san),
-    })
+    }))
   }
 
   // Eine neue Vorgabe aus der Analyse auf das Brett übertragen
@@ -67,8 +84,26 @@
   export function spieleLinie(linie: string[], orientierung: 'white' | 'black'): Promise<boolean> {
     return brett?.spieleLinie(linie, orientierung) ?? Promise.resolve(false)
   }
-  export function setzeLinie(linie: string[], orientierung?: 'white' | 'black') {
-    brett?.setzeLinie(linie, orientierung)
+  /**
+   * Stellt eine Linie auf. `weiter` ist eine längere Linie, etwa die ganze Partie,
+   * durch die man danach mit "vor" weiterklicken kann.
+   */
+  export function setzeLinie(neu: string[], orientierung?: 'white' | 'black', weiter?: string[]) {
+    brett?.setzeLinie(neu, orientierung)
+    if (weiter && beginntMit(weiter, neu)) linie = [...weiter]
+  }
+  /** nächster Zug der gemerkten Linie, falls es einen gibt */
+  export function gemerkterZug(): string | undefined {
+    if (!brett?.vomStart) return undefined
+    return linie[brett.partie.history().length]
+  }
+  /** springt an den Anfang der gemerkten Linie */
+  export function zumAnfang() {
+    if (brett && !brett.istGesperrt && brett.vomStart) brett.setzeLinie([])
+  }
+  /** springt ans Ende der gemerkten Linie */
+  export function zumEnde() {
+    if (brett && !brett.istGesperrt && brett.vomStart) brett.setzeLinie(linie)
   }
   /** Spielt einen Zug, falls er legal ist und das Brett frei, etwa aus dem Explorer */
   export function spieleZug(san: string): boolean {

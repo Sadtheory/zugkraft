@@ -86,6 +86,14 @@ Vor dem Übernehmen zeigt eine Vorschau jedes Kapitel mit der Zahl seiner Linien
 
 Die Oberfläche dazu steckt in `src/components/RepertoireImport.svelte`.
 
+## Durch Linien und Partien klicken
+
+Mit den Pfeiltasten geht man auf dem Brett Zug für Zug zurück (←) und vor (→), Pos1 und Ende springen an den Anfang und ans Ende. Unter dem Brett gibt es dafür auch die Knöpfe „Zurück“ und „Vor“. Das Brett merkt sich die Linie: Nimmt man Züge zurück, stehen sie grau in der Zugliste und lassen sich mit → oder per Klick wieder vorspielen. Ein Klick auf einen Zug in der Liste springt direkt dorthin.
+
+Beim Vorgehen zählen der nächste Zug der gemerkten Linie und die Züge aus dem eigenen Repertoire. Im Reiter „Repertoire“ gilt die dort gezeigte Farbe, sonst beide. Gibt es zwei oder mehr Fortsetzungen, erscheint ein Fenster „Welcher Zug?“. Darin wählt man mit ↑ und ↓ und bestätigt mit Enter, mit → oder per Mausklick. Die Ziffern 1 bis 9 wählen direkt, Esc schließt das Fenster. Im Training sind die Tasten gesperrt.
+
+Im Reiter „Partien“ legt „Auf dem Brett“ eine eigene Partie auf das Brett, an der Stelle, an der sie das Repertoire verlassen hat. Von dort geht man mit den Pfeiltasten durch die ganze Partie.
+
 ## Repertoire klauen
 
 Im Reiter „Repertoire“ öffnet der Knopf „Klauen“ eine Ansicht, mit der man das Repertoire einer anderen Person übernimmt. Man gibt ihren Lichess-Namen ein, wählt die Farbe, die Zeitkontrollen und wie viele Partien (100, 300 oder 1000) geladen werden. Zugkraft lädt die öffentlichen Partien und legt sie zu einem Zugbaum mit Statistik zusammen.

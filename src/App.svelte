@@ -11,6 +11,8 @@
   import RepertoireAbgleich from './components/RepertoireAbgleich.svelte'
   import EngineRegler from './components/EngineRegler.svelte'
   import EngineAnzeige from './components/EngineAnzeige.svelte'
+  import Zugwahl, { type Fortsetzung } from './components/Zugwahl.svelte'
+  import { baueBaum, findeKnoten, zugMitNummer } from './repertoire/baum'
   import { engine } from './engine/stockfish.svelte'
   import type { Vorgabe } from './components/Schachbrett.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
@@ -22,6 +24,10 @@
 
   let fen = $state(STARTSTELLUNG)
   let verlauf = $state<string[]>([])
+  /** gemerkte Linie ab der Grundstellung, reicht nach einem Zurücknehmen weiter als verlauf */
+  let linie = $state<string[]>([])
+  /** offenes Auswahlfenster, wenn es mehrere Fortsetzungen gibt */
+  let zugwahl = $state<Fortsetzung[] | null>(null)
   let vorgabe = $state<Vorgabe | null>(null)
   let reiter = $state<'training' | 'repertoire' | 'analyse' | 'explorer'>('training')
   /** im Reiter "Partien": gegen das eigene Repertoire oder gegen die Meistertheorie */
@@ -46,17 +52,86 @@
     return (Number(zugzahl) - 1) * 2 + (amZug === 'b' ? 1 : 0) - verlauf.length
   })
 
-  // Züge paarweise für die Zugliste
+  // Ab der Grundstellung zeigt die Zugliste auch die gemerkten Züge nach der Stellung
+  const angezeigt = $derived(startHalbzug === 0 && linie.length > verlauf.length ? linie : verlauf)
+
+  // Züge paarweise für die Zugliste, jeweils mit ihrem Halbzug ab Listenbeginn
   const zugpaare = $derived.by(() => {
     const start = startHalbzug
     // Beginnt Schwarz, bleibt der erste weiße Platz leer
-    const zuege: (string | undefined)[] = [...(start % 2 === 1 ? [undefined] : []), ...verlauf]
+    const versatz = start % 2 === 1 ? 1 : 0
+    const zuege: ({ san: string; i: number } | undefined)[] = [
+      ...(versatz ? [undefined] : []),
+      ...angezeigt.map((san, i) => ({ san, i })),
+    ]
     const ersteNummer = Math.floor(start / 2) + 1
     return Array.from({ length: Math.ceil(zuege.length / 2) }, (_, i) => ({
       nummer: ersteNummer + i,
-      weiss: zuege[2 * i] ?? '…',
+      weiss: zuege[2 * i],
       schwarz: zuege[2 * i + 1],
     }))
+  })
+
+  /** Springt in der Zugliste zu einem Halbzug, die gemerkte Linie bleibt erhalten */
+  function springeZu(i: number) {
+    if (trainingLaeuft || startHalbzug !== 0) return
+    brett?.setzeLinie(angezeigt.slice(0, i + 1))
+  }
+
+  /**
+   * Alle Fortsetzungen in der Stellung auf dem Brett: der nächste Zug der gemerkten
+   * Linie und die Züge aus dem Repertoire. Im Repertoire-Reiter zählt nur die dort
+   * gezeigte Farbe, sonst beide.
+   */
+  function fortsetzungen(): Fortsetzung[] {
+    if (startHalbzug !== 0) return []
+    const liste: Fortsetzung[] = []
+    const dazu = (san: string, quelle: string) => {
+      const da = liste.find((f) => f.san === san)
+      if (da) da.quellen.push(quelle)
+      else liste.push({ san, text: zugMitNummer([...verlauf, san]), quellen: [quelle] })
+    }
+    const gemerkt = brett?.gemerkterZug()
+    if (gemerkt) dazu(gemerkt, 'gemerkte Linie')
+    const farben: Farbe[] = reiter === 'repertoire' ? [repertoireFarbe] : ['white', 'black']
+    for (const f of farben) {
+      const knoten = findeKnoten(baueBaum(kartei.karten, f), verlauf)
+      knoten?.kinder.forEach((k) => dazu(k.san, `Repertoire ${f === 'white' ? 'Weiß' : 'Schwarz'}`))
+    }
+    return liste
+  }
+
+  /** Einen Zug vor: bei einer Fortsetzung direkt, bei mehreren mit Auswahlfenster */
+  function vor() {
+    if (trainingLaeuft) return
+    const liste = fortsetzungen()
+    if (liste.length === 1) brett?.spieleZug(liste[0].san)
+    else if (liste.length > 1) zugwahl = liste
+  }
+
+  function zugGewaehlt(san: string) {
+    zugwahl = null
+    brett?.spieleZug(san)
+  }
+
+  /** Pfeiltasten auf der ganzen Seite, außer beim Tippen in ein Feld */
+  function taste(e: KeyboardEvent) {
+    if (zugwahl || trainingLaeuft || e.ctrlKey || e.altKey || e.metaKey) return
+    const ziel = e.target as HTMLElement | null
+    if (ziel?.closest('input, textarea, select, [contenteditable="true"]')) return
+    if (e.key === 'ArrowLeft') brett?.zurueck()
+    else if (e.key === 'ArrowRight') vor()
+    else if (e.key === 'Home') brett?.zumAnfang()
+    else if (e.key === 'End') brett?.zumEnde()
+    else return
+    e.preventDefault()
+  }
+
+  // Ein offenes Auswahlfenster passt nach einer Änderung nicht mehr
+  $effect(() => {
+    void verlauf
+    void trainingLaeuft
+    zugwahl = null
   })
 
   // Eine Stellung aus der Analyse auf das Brett legen, der Explorer folgt mit
@@ -84,6 +159,12 @@
   void anmeldung.starten()
   void kartei.laden()
 </script>
+
+<svelte:window onkeydown={taste} />
+
+{#if zugwahl}
+  <Zugwahl zuege={zugwahl} waehlen={zugGewaehlt} schliessen={() => (zugwahl = null)} />
+{/if}
 
 <div class="app" class:engine-an={engine.an}>
   <header class="kopf">
@@ -117,14 +198,27 @@
             {#each zugpaare as paar (paar.nummer)}
               <li>
                 <span class="nr">{paar.nummer}.</span>
-                <span class="zug">{paar.weiss}</span>
-                <span class="zug">{paar.schwarz ?? ''}</span>
+                {#each [paar.weiss, paar.schwarz] as z, j (j)}
+                  {#if z}
+                    <button
+                      type="button"
+                      class="zug"
+                      class:aktiv={z.i === verlauf.length - 1}
+                      class:zukunft={z.i >= verlauf.length}
+                      disabled={trainingLaeuft || startHalbzug !== 0}
+                      onclick={() => springeZu(z.i)}>{z.san}</button
+                    >
+                  {:else}
+                    <span class="zug leer">{j === 0 ? '…' : ''}</span>
+                  {/if}
+                {/each}
               </li>
             {/each}
           </ol>
         {:else}
           <p class="leise">Ziehe eine Figur, um eine Stellung zu erkunden. Der Explorer rechts zeigt, was dort gespielt wird.</p>
         {/if}
+        <p class="tastenhilfe">← → Zug zurück und vor · Pos1 und Ende springen</p>
       </section>
 
       {#if !trainingLaeuft && reiter !== 'repertoire' && verlauf.length && startHalbzug === 0}
@@ -144,11 +238,13 @@
       <Schachbrett
         bind:this={brett}
         {vorgabe}
+        bind:linie
         beiAenderung={(neueFen, neuerVerlauf) => ((fen = neueFen), (verlauf = neuerVerlauf))}
         nachZug={(san) => trainingLaeuft && training?.zugGespielt(san)}
       />
       <div class="werkzeuge">
-        <button type="button" disabled={trainingLaeuft} onclick={() => brett?.zurueck()} title="Letzten Zug zurücknehmen">↶ Zurück</button>
+        <button type="button" disabled={trainingLaeuft} onclick={() => brett?.zurueck()} title="Letzten Zug zurücknehmen (Pfeil links)">↶ Zurück</button>
+        <button type="button" disabled={trainingLaeuft} onclick={vor} title="Einen Zug vor, bei mehreren Fortsetzungen mit Auswahl (Pfeil rechts)">Vor ↷</button>
         <button type="button" disabled={trainingLaeuft} onclick={() => brett?.neu()} title="Zur Grundstellung">⟲ Grundstellung</button>
         <button type="button" onclick={() => brett?.drehen()} title="Brett drehen">⇅ Drehen</button>
         <span class="regler-platz"><EngineRegler /></span>
@@ -371,7 +467,36 @@
     color: var(--text-sehr-leise);
   }
   .zug {
+    font: inherit;
     font-weight: 500;
+    text-align: left;
+    color: var(--text);
+    background: none;
+    border: none;
+    border-radius: 4px;
+    padding: 0 0.3rem;
+  }
+  button.zug:hover:not(:disabled) {
+    background: var(--flaeche-hover);
+  }
+  button.zug:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+  .zug.aktiv {
+    background: var(--akzent);
+    color: #0b0e14;
+  }
+  .zug.zukunft {
+    color: var(--text-sehr-leise);
+  }
+  .zug.leer {
+    color: var(--text-sehr-leise);
+  }
+  .tastenhilfe {
+    margin: 0.7rem 0 0;
+    font-size: 0.72rem;
+    color: var(--text-sehr-leise);
   }
 
   .reiter {
