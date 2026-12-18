@@ -101,6 +101,11 @@ const kopfWert = (wert: string) => wert.replace(/["\\]/g, '')
 
 /** Erzeugt den ganzen PGN-Text, ein Kapitel nach dem anderen */
 export function repertoireAlsPgn(wurzel: ExportKnoten, namen: Namensliste, angaben: ExportAngaben): string {
+  return kapitelAlsPgn(wurzel, namen, angaben).join('\n')
+}
+
+/** PGN-Text je Kapitel, etwa um sie auf mehrere Lichess-Studien zu verteilen */
+export function kapitelAlsPgn(wurzel: ExportKnoten, namen: Namensliste, angaben: ExportAngaben): string[] {
   return kapitelBilden(wurzel, namen)
     .map((k) => {
       const kopf = [
@@ -118,7 +123,6 @@ export function repertoireAlsPgn(wurzel: ExportKnoten, namen: Namensliste, angab
         .join('\n')
       return `${kopf}\n\n${umbrechen([...zugText(k.wurzel.kinder, 0, false), '*'])}\n`
     })
-    .join('\n')
 }
 
 /** Dateiname ohne Zeichen, die Windows nicht mag */

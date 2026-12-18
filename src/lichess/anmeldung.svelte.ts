@@ -2,7 +2,7 @@
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
 import { abmelden, anmelden, gespeicherterToken, rueckleitungVerarbeiten, tokenVergessen } from './auth'
-import { konto, LichessFehler } from './api'
+import { konto, LichessFehler, tokenRechte } from './api'
 
 class Anmeldung {
   token = $state<string | null>(null)
@@ -11,6 +11,8 @@ class Anmeldung {
   /** Lichess-ID in Kleinbuchstaben, so steht sie in den Partiedaten */
   benutzerId = $state<string | null>(null)
   fehler = $state<string | null>(null)
+  /** Rechte des Tokens, ältere Anmeldungen haben nur study:read */
+  rechte = $state<string[]>([])
 
   /** Beim Start: Rückleitung von Lichess auswerten oder gespeicherten Token laden */
   async starten(): Promise<void> {
@@ -20,6 +22,7 @@ class Anmeldung {
         const { id, username } = await konto(this.token)
         this.benutzer = username
         this.benutzerId = id
+        this.rechte = await tokenRechte(this.token).catch(() => [])
       }
     } catch (fehler) {
       // Abgelaufener oder widerrufener Token: still abmelden, damit man sich neu anmelden kann
@@ -41,6 +44,12 @@ class Anmeldung {
     this.token = null
     this.benutzer = null
     this.benutzerId = null
+    this.rechte = []
+  }
+
+  /** true, wenn der Token Studien anlegen und füllen darf */
+  get darfStudienSchreiben(): boolean {
+    return this.rechte.includes('study:write')
   }
 }
 

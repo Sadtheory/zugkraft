@@ -116,6 +116,10 @@ Die Namen stammen aus der freien Eröffnungsliste von Lichess ([lichess-org/ches
 
 Ein Repertoire lässt sich als PGN-Datei herunterladen, für eine Lichess-Studie oder für ChessBase. Im Repertoire-Editor exportiert „↓ PGN“ die gewählte Farbe, in der Klau-Vorschau „↓ Als PGN“ das geklaute Repertoire. Jede Linie kommt in das Kapitel des Lichess-Namens, unter dem sie endet, wie im Eröffnungsbaum. Abzweigungen innerhalb eines Kapitels werden Varianten. Jedes Kapitel trägt Eröffnung, Kapitelname (`ChapterName`) und Brettausrichtung im Kopf, Kommentare der Lernkarten und des Klauens kommen mit. Eine Lichess-Studie fasst höchstens 64 Kapitel, darauf weist die Meldung nach dem Export hin.
 
+### Direkt an eine Lichess-Studie senden
+
+„→ Lichess-Studie“ in der Klau-Vorschau und „→ Studie“ im Repertoire-Editor schicken dieselben Kapitel direkt zu Lichess. Wahlweise entsteht eine neue Studie (Name und Sichtbarkeit frei, Standard privat) oder die Kapitel kommen in eine bestehende. Bei einer neuen Studie löscht Zugkraft danach das leere Startkapitel, das Lichess mitliefert. Mehr als 63 Kapitel verteilt Zugkraft auf mehrere Studien mit „(Teil 2)“ und so weiter. Dafür braucht die Anmeldung das Recht `study:write`. Wer sich früher nur mit `study:read` angemeldet hat, bekommt im Fenster den Knopf „Neu anmelden“. Lichess erlaubt 30 neue Studien am Tag.
+
 ## Repertoire klauen
 
 Im Reiter „Repertoire“ öffnet der Knopf „Klauen“ eine Ansicht, mit der man das Repertoire einer anderen Person übernimmt. Man gibt ihren Lichess-Namen ein, wählt die Farbe, die Zeitkontrollen und wie viele Partien (100, 300 oder 1000) geladen werden. Zugkraft lädt die öffentlichen Partien und legt sie zu einem Zugbaum mit Statistik zusammen.
