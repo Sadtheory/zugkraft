@@ -85,6 +85,14 @@ describe('Bibliotheksbaum fürs Training', () => {
       'London (2)',
       '  London System (2)',
     ])
+    // Jede Gruppe kennt ihr Repertoire, damit man sie dort löschen kann
+    const [mappe, london2] = baum
+    expect(mappe.mappeId).toBe('m1')
+    const [, ohne] = mappe.unterordner[0].unterordner
+    expect([ohne.repertoireId, ohne.kapitelId]).toEqual(['r1', ''])
+    expect(mappe.unterordner[0].unterordner[0].kapitelId).toBe('Sizilianisch')
+    expect(london2.unterordner[0].repertoireId).toBe('r2')
+    expect(london2.unterordner[0].unterordner.every((v) => v.repertoireId === 'r2')).toBe(true)
   })
 
   it('zählt eine gemeinsame Karte in jedem Repertoire, im Ordner aber nur einmal', () => {

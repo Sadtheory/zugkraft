@@ -124,6 +124,25 @@
     kapitelId = null
   }
 
+  /** Löscht das Kapitel, seine Unterkapitel und alle Züge darin */
+  async function kapitelMitKartenLoeschen() {
+    if (!rep || !kapitel) return
+    const ids = imKapitel(kapitel).map((k) => k.id)
+    const unter = rep.kapitel.filter((k) => k.id !== kapitel.id && beginntMit(k.linie, kapitel.linie))
+    const weg = bibliothek.nurHier(rep.id, ids).length
+    const bleiben = ids.length - weg
+    const teile = [
+      `Kapitel „${kapitel.name}“ mit allen Zügen löschen?`,
+      unter.length ? `Auch ${unter.length === 1 ? 'das Unterkapitel' : `die ${unter.length} Unterkapitel`} ${unter.map((k) => `„${k.name}“`).join(', ')} ${unter.length === 1 ? 'fällt' : 'fallen'} weg.` : '',
+      weg ? `${weg} ${weg === 1 ? 'Karte verschwindet' : 'Karten verschwinden'} samt Lernstand.` : '',
+      bleiben ? `${bleiben} ${bleiben === 1 ? 'Karte bleibt' : 'Karten bleiben'} in einem anderen Repertoire erhalten.` : '',
+    ]
+    if (!confirm(teile.filter(Boolean).join('\n\n'))) return
+    for (const k of unter) await bibliothek.kapitelLoeschen(rep.id, k.id)
+    await bibliothek.kapitelMitKartenLoeschen(rep.id, kapitel.id, ids)
+    kapitelId = null
+  }
+
   async function vorschlaegeAnlegen() {
     if (!rep) return
     for (const v of vorschlaege) await bibliothek.kapitelAnlegen(rep.id, v.name, v.linie)
@@ -283,7 +302,8 @@
       <p class="kapitelinfo">
         Kapitel ab {linieText(kapitel.linie)}.
         <button type="button" class="link" onclick={() => ((kapitelForm = 'umbenennen'), (kapitelName = kapitel.name))}>Umbenennen</button>
-        <button type="button" class="link" onclick={kapitelLoeschen}>Auflösen</button>
+        <button type="button" class="link" onclick={kapitelLoeschen} title="Das Kapitel verschwindet, seine Züge bleiben im Repertoire">Auflösen</button>
+        <button type="button" class="link gefahr" onclick={kapitelMitKartenLoeschen} title="Das Kapitel und alle seine Züge verschwinden">Mit Zügen löschen</button>
       </p>
     {/if}
   {/if}
@@ -485,6 +505,9 @@
     margin: -0.2rem 0 0.6rem;
     font-size: 0.8rem;
     color: var(--text-leise);
+  }
+  .link.gefahr {
+    color: var(--schlecht);
   }
   .link {
     border: none;

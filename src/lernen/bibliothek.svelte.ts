@@ -110,7 +110,12 @@ class Bibliothek {
 
   /** Karten, die nur in diesem Repertoire stehen und beim Entfernen gelöscht würden */
   nurHier(id: string, kartenIds: string[]): string[] {
-    const anderswo = new Set(this.repertoires.filter((r) => r.id !== id).flatMap((r) => r.kartenIds))
+    return this.nurIn([id], kartenIds)
+  }
+
+  /** Karten, die in keinem Repertoire außerhalb von `ids` stehen */
+  nurIn(ids: string[], kartenIds: string[]): string[] {
+    const anderswo = new Set(this.repertoires.filter((r) => !ids.includes(r.id)).flatMap((r) => r.kartenIds))
     return kartenIds.filter((k) => !anderswo.has(k))
   }
 
@@ -226,6 +231,12 @@ class Bibliothek {
     return this.aendern(id, (r) => ({ ...r, kapitel: r.kapitel.filter((k) => k.id !== kapitelId) }))
   }
 
+  /** Löscht ein Kapitel samt seinen Karten aus dem Repertoire */
+  async kapitelMitKartenLoeschen(id: string, kapitelId: string, kartenIds: string[]): Promise<void> {
+    if (kapitelId) await this.kapitelLoeschen(id, kapitelId)
+    await this.herausnehmen(id, kartenIds)
+  }
+
   // ----- Ordner -----
 
   async ordnerAnlegen(name: string): Promise<Mappe> {
@@ -248,6 +259,22 @@ class Bibliothek {
     this.mappen = this.mappen.filter((m) => m.id !== id)
     for (const r of this.repertoires.filter((x) => x.mappeId === id)) await this.verschieben(r.id, null)
     await mappeLoeschen(id)
+  }
+
+  /**
+   * Löscht einen Ordner samt allen Repertoires darin. Karten, die in keinem
+   * Repertoire außerhalb des Ordners stehen, verschwinden samt Lernstand.
+   */
+  async ordnerMitInhaltLoeschen(id: string): Promise<void> {
+    const reps = this.repertoires.filter((r) => r.mappeId === id)
+    const ids = reps.map((r) => r.id)
+    const weg = this.nurIn(ids, [...new Set(reps.flatMap((r) => r.kartenIds))])
+    this.mappen = this.mappen.filter((m) => m.id !== id)
+    this.repertoires = this.repertoires.filter((r) => !ids.includes(r.id))
+    if (this.aktivId && ids.includes(this.aktivId)) this.aktivId = null
+    for (const r of ids) await repertoireLoeschen(r)
+    await mappeLoeschen(id)
+    await kartei.entfernenMehrere(weg)
   }
 
   // ----- Sicherung -----
