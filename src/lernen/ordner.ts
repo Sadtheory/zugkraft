@@ -37,13 +37,15 @@ function zuegeText(zuege: string[], ab: number): string {
     .join(' ')
 }
 
+/** Wörter und Namen, an denen man eine Eröffnung erkennt, auch ohne Doppelpunkt wie bei "Ruy Lopez" */
+const EROEFFNUNGSWORT =
+  /(Defen[cs]e|Opening|Gambit|Game|Attack|System|Variation|Partie|Verteidigung|Eröffnung|Ruy Lopez|Indian|Sicilian|French|Caro-Kann|Slav|Catalan|Benoni|Dutch|Gr(ü|ue|u)nfeld|English|R[ée]ti|Pirc|Alekhine|Scandinavian|Vienna|Scotch|Petrov|Philidor|Nimzo|Bogo|London|Colle|Trompowsky)/i
+
 /** Nur Namen der Form "Eröffnung: Variante" oder bekannte Eröffnungen taugen als Ordner */
 function lichessName(name: string | undefined): string | null {
   if (!name) return null
   if (/^Repertoire von /.test(name)) return null
-  return /(Defen[cs]e|Opening|Gambit|Game|Attack|System|Variation|Partie|Verteidigung|Eröffnung)/i.test(name)
-    ? name
-    : null
+  return name.includes(':') || EROEFFNUNGSWORT.test(name) ? name : null
 }
 
 /** Eröffnung und Variante einer Karte */

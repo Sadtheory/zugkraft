@@ -13,6 +13,16 @@
   import { istNeu } from '../srs/scheduler'
   import type { Lernkarte } from '../repertoire/typen'
 
+  /** Was die App während einer Runde direkt am Brett zeigt, damit man am Handy nicht scrollen muss */
+  export interface BrettAnzeige {
+    status: string
+    art: 'neutral' | 'gut' | 'schlecht'
+    /** kurzer Hinweis oben auf dem Brett nach einem falschen Zug */
+    banner: string | null
+    /** Karte mitten auf dem Brett, die auf "Weiter" wartet */
+    weiter: { titel: string; text?: string } | null
+  }
+
   interface Props {
     brett: ReturnType<typeof Schachbrett> | null
     /** ist der Trainingsreiter gerade sichtbar? */
@@ -21,9 +31,11 @@
     laeuft?: boolean
     /** wechselt zum Reiter mit der Theorie-Auswertung */
     zurAnalyse: () => void
+    /** Status, Fehlerhinweis und Weiter-Karte für die Anzeige am Brett */
+    anzeige?: BrettAnzeige | null
   }
 
-  let { brett, aktiv, laeuft = $bindable(false), zurAnalyse }: Props = $props()
+  let { brett, aktiv, laeuft = $bindable(false), zurAnalyse, anzeige = $bindable(null) }: Props = $props()
 
   type Phase = 'uebersicht' | 'vorspielen' | 'frage' | 'falsch' | 'richtig' | 'fertig'
 
@@ -37,6 +49,8 @@
   let hinweisGenutzt = $state(false)
   let korrektur = $state(false)
   let wartetAufWeiter = $state(false)
+  /** falsch gespielte Züge der aktuellen Karte, sie erscheinen als rote Pfeile */
+  let falscheZuege: string[] = []
   /** so viele Züge der Linie stehen gerade auf dem Brett, beim Zurückblättern weniger als alle */
   let ansicht = $state(0)
   let sitzung: Sitzung | null = null
@@ -46,6 +60,31 @@
 
   $effect(() => {
     laeuft = phase !== 'uebersicht' && phase !== 'fertig'
+  })
+
+  $effect(() => {
+    if (!laeuft || !karte) {
+      anzeige = null
+      return
+    }
+    const san = karte.san
+    const status =
+      phase === 'vorspielen'
+        ? 'Die Linie wird vorgespielt …'
+        : phase === 'frage' && korrektur
+          ? `Spiele jetzt den richtigen Zug ${san}.`
+          : phase === 'frage'
+            ? 'Was spielst du hier? Zieh auf dem Brett.'
+            : phase === 'richtig'
+              ? `Richtig! ${san}`
+              : `Nicht ganz. Richtig ist ${san}.`
+    anzeige = {
+      status,
+      art: phase === 'richtig' ? 'gut' : phase === 'falsch' || korrektur ? 'schlecht' : 'neutral',
+      banner:
+        phase === 'falsch' ? `Nicht ganz, richtig ist ${san}` : phase === 'frage' && korrektur ? `Zieh jetzt ${san}` : null,
+      weiter: wartetAufWeiter ? { titel: korrektur ? `Richtig ist ${san}` : `✓ Richtig: ${san}`, text: karte.kommentar } : null,
+    }
   })
 
   // Verlässt man den Reiter, endet die Sitzung. Bewertete Karten sind schon gespeichert.
@@ -85,6 +124,7 @@
     karte = sitzung?.aktuelle ?? null
     hinweisGenutzt = false
     korrektur = false
+    falscheZuege = []
     wartetAufWeiter = false
     ansicht = 0
     if (!karte || !brett) {
@@ -114,7 +154,7 @@
    */
   export function taste(key: string): boolean {
     if (!karte || !brett) return false
-    if (key === 'ArrowRight' && wartetAufWeiter) {
+    if ((key === 'ArrowRight' || key === 'Enter' || key === ' ') && wartetAufWeiter) {
       weiter()
       return true
     }
@@ -136,8 +176,11 @@
     return true
   }
 
+  /** Grüner Pfeil für den richtigen Zug, rote Pfeile für die falschen Versuche */
   function richtigenZugZeigen() {
-    if (karte) brett?.zeigePfeile([{ san: karte.san, farbe: 'green' }])
+    if (!karte) return
+    const falsch = falscheZuege.filter((z) => z !== karte!.san).map((san) => ({ san, farbe: 'red' as const }))
+    brett?.zeigePfeile([...falsch, { san: karte.san, farbe: 'green' }])
   }
 
   /** Karten mit Kommentar warten auf "Weiter", damit man die Erklärung lesen kann */
@@ -146,7 +189,8 @@
     else setTimeout(naechste, ms)
   }
 
-  function weiter() {
+  /** Weiter nach einer Karte mit Erklärung, auch per Klick auf die Karte am Brett */
+  export function weiter() {
     wartetAufWeiter = false
     void naechste()
   }
@@ -155,6 +199,7 @@
   export function zugGespielt(san: string) {
     if (phase !== 'frage' || !karte || !sitzung || !brett) return
     const richtig = san === karte.san
+    if (!richtig && !falscheZuege.includes(san)) falscheZuege.push(san)
 
     // Nach einem Fehler muss man den richtigen Zug noch einmal selbst spielen, ohne neue Bewertung
     if (korrektur) {
@@ -335,28 +380,12 @@
       <div class="linie gross">{frageText(karte)}</div>
     </div>
 
-    <div class="status {phase}">
-      {#if phase === 'vorspielen'}
-        Die Linie wird vorgespielt …
-      {:else if phase === 'frage' && korrektur}
-        Spiele jetzt den richtigen Zug <strong>{karte.san}</strong>.
-      {:else if phase === 'frage'}
-        Was spielst du hier? Zieh auf dem Brett.
-      {:else if phase === 'richtig'}
-        Richtig! <strong>{karte.san}</strong>
-      {:else if phase === 'falsch'}
-        Nicht ganz. Richtig ist <strong>{karte.san}</strong>.
-      {/if}
-    </div>
-
-    {#if karte.kommentar && (phase === 'richtig' || phase === 'falsch' || korrektur)}
+    <!-- Status, Erklärung und "Weiter" zeigt die App direkt am Brett -->
+    {#if karte.kommentar && phase === 'frage' && korrektur}
       <blockquote class="kommentar">
         <span class="kommentar-titel">Erklärung zu {karte.san}</span>
         {karte.kommentar}
       </blockquote>
-    {/if}
-    {#if wartetAufWeiter}
-      <button type="button" class="primaer weiter" onclick={weiter}>Weiter</button>
     {/if}
 
     <div class="aktionen">
@@ -382,10 +411,6 @@
     font-size: 0.75rem;
     color: var(--text-leise);
     margin-bottom: 0.25rem;
-  }
-  .weiter {
-    width: 100%;
-    margin-top: 0.8rem;
   }
   h2 {
     margin: 0.3rem 0;
@@ -616,23 +641,6 @@
     margin-top: 0.5rem;
     font-size: 1.15rem;
     font-weight: 600;
-  }
-  .status {
-    padding: 0.8rem 1rem;
-    border-radius: var(--radius-klein);
-    border: 1px solid var(--rand);
-    background: var(--grund);
-    color: var(--text-leise);
-  }
-  .status.richtig {
-    background: var(--gut-flaeche);
-    border-color: rgba(74, 222, 128, 0.35);
-    color: var(--gut);
-  }
-  .status.falsch {
-    background: var(--schlecht-flaeche);
-    border-color: rgba(248, 113, 113, 0.35);
-    color: var(--schlecht);
   }
   .aktionen {
     display: flex;

@@ -27,7 +27,11 @@ describe('Repertoirebaum', () => {
       alt: 'Bb5',
       neu: 'Bc4',
     })
-    expect(pruefeLinie(['d4', 'd5', 'c4'], 'white', karten).neueZuege).toBe(2)
+    // 1. d4 widerspricht dem gespeicherten 1. e4, nur 2. c4 ist ein neuer Zug
+    const anders = pruefeLinie(['d4', 'd5', 'c4'], 'white', karten)
+    expect(anders.neueZuege).toBe(1)
+    expect(anders.konflikt).toMatchObject({ index: 0, alt: 'e4', neu: 'd4' })
+    expect(pruefeLinie(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4'], 'white', karten)).toEqual({ neueZuege: 1 })
   })
 
   it('schreibt Züge mit Nummer', () => {
