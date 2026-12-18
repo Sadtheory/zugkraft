@@ -16,6 +16,12 @@ export interface Ordner {
   ebene: 'mappe' | 'repertoire' | 'kapitel' | 'farbe' | 'eroeffnung' | 'variante'
   /** Farbe der Karten, falls alle dieselbe haben */
   farbe?: Farbe
+  /** Ordner in der Bibliothek, nur bei ebene "mappe" */
+  mappeId?: string
+  /** Repertoire, zu dem der Ordner gehört, auch bei Kapiteln, Eröffnungen und Varianten darin */
+  repertoireId?: string
+  /** Kapitel, nur bei ebene "kapitel", leer für "Ohne Kapitel" */
+  kapitelId?: string
   /** alle Karten darin, auch die der Unterordner, nach Varianten geordnet */
   karten: Lernkarte[]
   unterordner: Ordner[]
@@ -120,10 +126,11 @@ export function kartenOrdner(karten: Lernkarte[]): Ordner[] {
 }
 
 /** Eröffnungen und Varianten einer Kartenmenge, mit eindeutigem Schlüssel unter `praefix` */
-function eroeffnungen(karten: Lernkarte[], praefix: string): Ordner[] {
+function eroeffnungen(karten: Lernkarte[], praefix: string, repertoireId: string): Ordner[] {
   const umschluesseln = (o: Ordner): Ordner => ({
     ...o,
     schluessel: `${praefix}|${o.schluessel}`,
+    repertoireId,
     unterordner: o.unterordner.map(umschluesseln),
   })
   return kartenOrdner(karten).flatMap((f) => f.unterordner.map(umschluesseln))
@@ -141,7 +148,7 @@ export function bibliotheksOrdner(mappen: Mappe[], repertoires: Repertoire[], al
     const karten = nachVarianten(r.kartenIds.flatMap((id) => nachId.get(id) ?? []))
     const schluessel = `rep|${r.id}`
     let unterordner: Ordner[]
-    if (!r.kapitel.length) unterordner = eroeffnungen(karten, schluessel)
+    if (!r.kapitel.length) unterordner = eroeffnungen(karten, schluessel, r.id)
     else {
       const kapitel = kapitelSortiert(r.kapitel)
       const nachKapitel = new Map<string, Lernkarte[]>()
@@ -154,17 +161,26 @@ export function bibliotheksOrdner(mappen: Mappe[], repertoires: Repertoire[], al
         .map((k) => {
           const kk = nachKapitel.get(k.id)!
           const sk = `${schluessel}|kap|${k.id}`
-          return { schluessel: sk, name: k.name, ebene: 'kapitel' as const, farbe: r.farbe, karten: kk, unterordner: eroeffnungen(kk, sk) }
+          return {
+            schluessel: sk,
+            name: k.name,
+            ebene: 'kapitel' as const,
+            farbe: r.farbe,
+            repertoireId: r.id,
+            kapitelId: k.id,
+            karten: kk,
+            unterordner: eroeffnungen(kk, sk, r.id),
+          }
         })
     }
-    return { schluessel, name: r.name, ebene: 'repertoire', farbe: r.farbe, karten, unterordner }
+    return { schluessel, name: r.name, ebene: 'repertoire', farbe: r.farbe, repertoireId: r.id, karten, unterordner }
   }
   const sortiert = (liste: Repertoire[]) =>
     [...liste].sort((a, b) => (a.farbe !== b.farbe ? (a.farbe === 'white' ? -1 : 1) : a.name.localeCompare(b.name, 'de')))
   const ordner: Ordner[] = mappen.map((m) => {
     const reps = sortiert(repertoires.filter((r) => r.mappeId === m.id)).map(repOrdner)
     const karten = [...new Map(reps.flatMap((r) => r.karten).map((k) => [k.id, k])).values()]
-    return { schluessel: `mappe|${m.id}`, name: m.name, ebene: 'mappe' as const, karten: nachVarianten(karten), unterordner: reps }
+    return { schluessel: `mappe|${m.id}`, name: m.name, ebene: 'mappe' as const, mappeId: m.id, karten: nachVarianten(karten), unterordner: reps }
   })
   return [...ordner, ...sortiert(repertoires.filter((r) => r.mappeId === null || !mappen.some((m) => m.id === r.mappeId))).map(repOrdner)]
 }

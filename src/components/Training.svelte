@@ -354,10 +354,47 @@
     sortiert.find((k) => new Date(k.fsrs.due) > kartei.jetzt),
   )
 
-  function entfernen(k: Lernkarte) {
-    if (confirm(`Lernkarte "${frageText(k)} → ${k.san}" entfernen? Ihr Lernstand geht dabei verloren.`)) {
-      void kartei.entfernen(k.id)
+  const repName = (id: string | undefined) => bibliothek.repertoires.find((r) => r.id === id)?.name ?? ''
+
+  /** Entfernt eine Karte. Im Repertoire nur dort, die Karte bleibt in anderen Repertoires erhalten. */
+  function entfernen(k: Lernkarte, repertoireId?: string) {
+    const text = `Lernkarte "${frageText(k)} → ${k.san}"`
+    if (!repertoireId) {
+      if (confirm(`${text} entfernen? Ihr Lernstand geht dabei verloren.`)) void kartei.entfernen(k.id)
+      return
     }
+    const bleibt = !bibliothek.nurHier(repertoireId, [k.id]).length
+    const folge = bleibt ? 'In einem anderen Repertoire bleibt sie samt Lernstand.' : 'Ihr Lernstand geht dabei verloren.'
+    if (confirm(`${text} aus „${repName(repertoireId)}“ entfernen? ${folge}`)) void bibliothek.herausnehmen(repertoireId, [k.id])
+  }
+
+  /** Was beim Löschen einer Gruppe weg ist, in Worten */
+  function gruppenText(o: Ordner, anzahlReps: number): string {
+    if (o.ebene === 'mappe') return `Ordner „${o.name}“ mit ${anzahlReps === 1 ? 'einem Repertoire' : `${anzahlReps} Repertoires`}`
+    if (o.ebene === 'repertoire') return `Repertoire „${o.name}“`
+    if (o.ebene === 'kapitel') return o.kapitelId ? `Kapitel „${o.name}“ aus „${repName(o.repertoireId)}“` : `Alle Karten ohne Kapitel aus „${repName(o.repertoireId)}“`
+    return `„${o.name}“ aus „${repName(o.repertoireId)}“`
+  }
+
+  /**
+   * Löscht einen Ordner, ein Repertoire, ein Kapitel, eine Eröffnung oder eine Variante.
+   * Karten, die auch in einem anderen Repertoire stehen, bleiben dort samt Lernstand.
+   */
+  function gruppeLoeschen(o: Ordner) {
+    const repIds = o.ebene === 'mappe' ? bibliothek.repertoires.filter((r) => r.mappeId === o.mappeId).map((r) => r.id) : [o.repertoireId ?? '']
+    const ids = o.karten.map((k) => k.id)
+    const weg = bibliothek.nurIn(repIds, ids).length
+    const bleiben = ids.length - weg
+    const folgen = [
+      weg ? `${weg} ${weg === 1 ? 'Karte verschwindet' : 'Karten verschwinden'} samt Lernstand.` : 'Keine Karte verschwindet ganz.',
+      bleiben ? `${bleiben} ${bleiben === 1 ? 'Karte bleibt, weil sie' : 'Karten bleiben, weil sie'} auch in einem anderen Repertoire ${bleiben === 1 ? 'steht' : 'stehen'}.` : '',
+    ]
+    if (!confirm(`${gruppenText(o, repIds.length)} löschen?\n\n${folgen.join(' ').trim()}`)) return
+    if (o.ebene === 'mappe' && o.mappeId) void bibliothek.ordnerMitInhaltLoeschen(o.mappeId)
+    else if (!o.repertoireId) return
+    else if (o.ebene === 'repertoire') void bibliothek.loeschen(o.repertoireId)
+    else if (o.ebene === 'kapitel') void bibliothek.kapitelMitKartenLoeschen(o.repertoireId, o.kapitelId ?? '', ids)
+    else void bibliothek.herausnehmen(o.repertoireId, ids)
   }
 </script>
 
@@ -426,7 +463,7 @@
       </div>
     {:else}
       <h3>Deine Karten</h3>
-      <p class="ordnerhilfe">Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor.</p>
+      <p class="ordnerhilfe">Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor. Mit × löschst du eine ganze Gruppe samt Karten, Zugkraft fragt vorher nach.</p>
       {#snippet ordnerAnzeigen(o: Ordner, oben = false)}
         {@const faellige = o.karten.filter(istFaellig).length}
         <details class="ordner {o.ebene}" class:oben open={o.ebene === 'mappe' || oben}>
@@ -446,6 +483,17 @@
                 void ordnerUeben(o)
               }}>▶ Üben</button
             >
+            <button
+              type="button"
+              class="entfernen"
+              aria-label="{o.name} löschen"
+              title="{o.name} samt Karten löschen"
+              onclick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                gruppeLoeschen(o)
+              }}>×</button
+            >
           </summary>
           {#if o.unterordner.length}
             {#each o.unterordner as u (u.schluessel)}
@@ -457,7 +505,7 @@
                 <li>
                   <span class="linie">{frageText(k)}</span>
                   <span class="faellig" class:jetzt={istFaellig(k)}>{faelligText(k)}</span>
-                  <button type="button" class="entfernen" title="Karte entfernen" onclick={() => entfernen(k)}>×</button>
+                  <button type="button" class="entfernen" title="Karte entfernen" aria-label="Karte {frageText(k)} → {k.san} entfernen" onclick={() => entfernen(k, o.repertoireId)}>×</button>
                 </li>
               {/each}
             </ul>
