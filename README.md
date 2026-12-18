@@ -98,6 +98,8 @@ Der Knopf „Grundstellung“ vergisst die gemerkte Linie und beginnt frisch, di
 
 Im Training blättert ← in der Linie der Karte zurück, → wieder vor bis zur Frage. Nur in der Frage-Stellung nimmt das Brett einen Zug an, die Antwort bleibt also verborgen. Die Zugliste links zeigt im Training nur die Züge auf dem Brett, nie die gemerkten Folgezüge. Die fälligen Karten kommen nach Varianten gebündelt: erst Weiß, dann Schwarz, und innerhalb einer Farbe Zug für Zug nach der Linie. Setzt eine Karte die Variante der vorigen fort, bleibt die Stellung stehen und nur der neue Gegnerzug wird vorgespielt. Während die Linie vorgespielt wird, überspringt → das Vorspielen, und bei Karten mit Erklärung ersetzt → den Knopf „Weiter“.
 
+Unter „Deine Karten“ stehen die Karten in Ordnern: erst Weiß und Schwarz, darin die Eröffnung, darin die Variante. Den Namen liefert die Karte, wenn sie einen Lichess-Namen wie „Sicilian Defense: Najdorf Variation“ trägt. Karten derselben Linie erben ihn. Ohne Namen benennen die ersten Züge der Linie den Ordner. Der Knopf „▶ Üben“ neben jedem Ordner fragt alle seine Karten ab, auch die noch nicht fälligen, etwa zur Vorbereitung auf einen Gegner. Richtige Antworten ändern dabei den Lernplan nicht, Fehler werden gespeichert, damit die Karte im normalen Training früher wiederkommt.
+
 Im Reiter „Partien“ legt „Auf dem Brett“ eine eigene Partie auf das Brett, an der Stelle, an der sie das Repertoire verlassen hat. Von dort geht man mit den Pfeiltasten durch die ganze Partie. ↑ und ↓ springen in beiden Auswertungen („Mein Repertoire“ und „Meistertheorie“) zum vorigen oder nächsten Eintrag und legen ihn gleich aufs Brett, mitsamt der Linie ab der Grundstellung.
 
 ## Repertoire klauen

@@ -9,6 +9,7 @@
   import { kartei } from '../lernen/kartei.svelte'
   import { Sitzung } from '../training/sitzung'
   import { frageText } from '../repertoire/karten'
+  import { kartenOrdner, type Ordner } from '../lernen/ordner'
   import { istNeu } from '../srs/scheduler'
   import type { Lernkarte } from '../repertoire/typen'
 
@@ -40,6 +41,8 @@
   let ansicht = $state(0)
   let sitzung: Sitzung | null = null
   let startzeit = 0
+  /** Name des Ordners, wenn gezielt geübt wird, sonst null für das normale Training */
+  let vorbereitung = $state<string | null>(null)
 
   $effect(() => {
     laeuft = phase !== 'uebersicht' && phase !== 'fertig'
@@ -58,7 +61,22 @@
 
   async function starten() {
     if (!kartei.geladen) await kartei.laden()
+    vorbereitung = null
     sitzung = new Sitzung(kartei.karten)
+    stand = { gesamt: sitzung.offen, erledigt: 0, richtig: 0, falsch: 0, offen: sitzung.offen }
+    await naechste()
+  }
+
+  /**
+   * Übt alle Karten eines Ordners, auch die noch nicht fälligen, etwa vor einer Partie
+   * gegen einen bestimmten Gegner. Richtige Antworten ändern den Lernplan nicht,
+   * damit Pauken die Abstände nicht künstlich verlängert. Fehler werden gespeichert,
+   * die Karte kommt dann im normalen Training früher wieder.
+   */
+  async function ordnerUeben(ordner: Ordner) {
+    if (!brett) return
+    vorbereitung = ordner.name
+    sitzung = new Sitzung(ordner.karten, kartei.jetzt, true)
     stand = { gesamt: sitzung.offen, erledigt: 0, richtig: 0, falsch: 0, offen: sitzung.offen }
     await naechste()
   }
@@ -156,7 +174,8 @@
 
     const gezoegert = hinweisGenutzt || Date.now() - startzeit > ZOEGERN_SEKUNDEN * 1000
     const bewertet = sitzung.antworte(san, gezoegert)
-    if (bewertet) void kartei.aktualisieren(bewertet)
+    // Beim gezielten Üben zählen nur Fehler für den Lernplan
+    if (bewertet && (!vorbereitung || !richtig)) void kartei.aktualisieren(bewertet)
     standAktualisieren()
     brett.sperren(true)
 
@@ -198,6 +217,9 @@
     return tage === 1 ? 'morgen' : `in ${tage} Tagen`
   }
 
+  const ordner = $derived(kartenOrdner(kartei.karten))
+  const istFaellig = (k: Lernkarte) => new Date(k.fsrs.due) <= kartei.jetzt
+
   const sortiert = $derived(
     [...kartei.karten].sort((a, b) => new Date(a.fsrs.due).getTime() - new Date(b.fsrs.due).getTime()),
   )
@@ -217,7 +239,7 @@
     {#if phase === 'fertig'}
       <div class="ergebnis">
         <div class="symbol">✓</div>
-        <h2>Runde geschafft</h2>
+        <h2>{vorbereitung ? `${vorbereitung} geübt` : 'Runde geschafft'}</h2>
         <p>
           {stand.richtig} von {stand.richtig + stand.falsch}
           {stand.richtig + stand.falsch === 1 ? 'Antwort war' : 'Antworten waren'} richtig.
@@ -256,19 +278,46 @@
       </div>
     {:else}
       <h3>Deine Karten</h3>
-      <ul class="kartenliste">
-        {#each sortiert as k (k.id)}
-          <li>
-            <span class="farbpunkt" class:schwarz={k.farbe === 'black'} title={k.farbe === 'white' ? 'Weiß' : 'Schwarz'}></span>
-            <span class="linie">
-              {frageText(k)}
-              {#if k.eroeffnung}<span class="eroeffnung">{k.eroeffnung}</span>{/if}
-            </span>
-            <span class="faellig" class:jetzt={new Date(k.fsrs.due) <= kartei.jetzt}>{faelligText(k)}</span>
-            <button type="button" class="entfernen" title="Karte entfernen" onclick={() => entfernen(k)}>×</button>
-          </li>
-        {/each}
-      </ul>
+      <p class="ordnerhilfe">Mit ▶ übst du alle Karten eines Ordners, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor.</p>
+      {#snippet ordnerAnzeigen(o: Ordner)}
+        {@const faellige = o.karten.filter(istFaellig).length}
+        <details class="ordner {o.ebene}" open={o.ebene === 'farbe'}>
+          <summary>
+            {#if o.ebene === 'farbe'}<span class="farbpunkt" class:schwarz={o.schluessel === 'black'}></span>{/if}
+            <span class="ordnername">{o.name}</span>
+            <span class="anzahl">{o.karten.length}{#if faellige}{' · '}<span class="jetzt">{faellige} fällig</span>{/if}</span>
+            <button
+              type="button"
+              class="ueben"
+              title="Alle {o.karten.length} Karten aus {o.name} üben"
+              disabled={!brett}
+              onclick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                void ordnerUeben(o)
+              }}>▶ Üben</button
+            >
+          </summary>
+          {#if o.unterordner.length}
+            {#each o.unterordner as u (u.schluessel)}
+              {@render ordnerAnzeigen(u)}
+            {/each}
+          {:else}
+            <ul class="kartenliste">
+              {#each o.karten as k (k.id)}
+                <li>
+                  <span class="linie">{frageText(k)}</span>
+                  <span class="faellig" class:jetzt={istFaellig(k)}>{faelligText(k)}</span>
+                  <button type="button" class="entfernen" title="Karte entfernen" onclick={() => entfernen(k)}>×</button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </details>
+      {/snippet}
+      {#each ordner as o (o.schluessel)}
+        {@render ordnerAnzeigen(o)}
+      {/each}
     {/if}
 
     <KartenAustausch />
@@ -280,6 +329,7 @@
     </div>
 
     <div class="frage">
+      {#if vorbereitung}<div class="vorbereitung">Gezielt üben: {vorbereitung}</div>{/if}
       <div class="farbe">Du spielst <strong>{karte.farbe === 'white' ? 'Weiß' : 'Schwarz'}</strong></div>
       {#if karte.eroeffnung}<div class="eroeffnung">{karte.eroeffnung}</div>{/if}
       <div class="linie gross">{frageText(karte)}</div>
@@ -418,9 +468,63 @@
     margin: 0;
     padding: 0;
   }
+  .ordnerhilfe {
+    margin: -0.3rem 0 0.6rem;
+    font-size: 0.8rem;
+    color: var(--text-sehr-leise);
+  }
+  .ordner {
+    margin-left: 0.9rem;
+  }
+  .ordner.farbe {
+    margin-left: 0;
+    margin-bottom: 0.4rem;
+  }
+  .ordner summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .ordner summary:hover {
+    background: var(--flaeche-hoch);
+  }
+  .ordner.farbe > summary {
+    font-weight: 700;
+  }
+  .ordner.variante > summary {
+    color: var(--text-leise);
+  }
+  .ordnername {
+    flex: 1;
+  }
+  .anzahl {
+    font-size: 0.78rem;
+    color: var(--text-leise);
+    white-space: nowrap;
+  }
+  .anzahl .jetzt {
+    color: var(--akzent);
+    font-weight: 600;
+  }
+  .ueben {
+    padding: 0.15rem 0.5rem;
+    font-size: 0.75rem;
+  }
+  .ordner .kartenliste {
+    margin-left: 1.2rem;
+  }
+  .vorbereitung {
+    font-size: 0.78rem;
+    color: var(--akzent);
+    margin-bottom: 0.3rem;
+  }
   .kartenliste li {
     display: grid;
-    grid-template-columns: auto 1fr auto auto;
+    grid-template-columns: 1fr auto auto;
     align-items: center;
     gap: 0.6rem;
     padding: 0.4rem 0.5rem;

@@ -38,8 +38,9 @@ export class Sitzung {
   private warteschlange: Lernkarte[]
   readonly verlauf: Antwort[] = []
 
-  constructor(karten: Lernkarte[], jetzt = new Date()) {
-    this.warteschlange = nachVarianten(faelligeKarten(karten, jetzt))
+  /** Mit `alle` kommen alle Karten dran, auch die noch nicht fälligen, etwa zur Vorbereitung */
+  constructor(karten: Lernkarte[], jetzt = new Date(), alle = false) {
+    this.warteschlange = nachVarianten(alle ? karten : faelligeKarten(karten, jetzt))
   }
 
   get aktuelle(): Lernkarte | undefined {
