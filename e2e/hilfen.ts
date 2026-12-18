@@ -58,10 +58,18 @@ export async function lichessNachstellen(page: Page, partien?: ReturnType<typeof
   if (partien) await page.addInitScript(() => localStorage.setItem('zugkraft.lichess.token', 'testtoken'))
 }
 
+/**
+ * Der Reiter „Training“. Sind Karten fällig, steht die Anzahl dahinter, etwa „Training 2“.
+ * Die Zahl ändert sich auch mitten im Test, sobald die Minute wechselt.
+ */
+export function trainingsReiter(page: Page) {
+  return page.getByRole('navigation', { name: 'Ansicht wählen' }).getByRole('button', { name: /^Training( \d+)?$/ })
+}
+
 /** Öffnet die App mit leerer Kartei */
 export async function oeffnen(page: Page) {
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Training', exact: true })).toBeVisible()
+  await expect(trainingsReiter(page)).toBeVisible()
 }
 
 /** Liest Karten über „Importieren“ ein, wie eine Exportdatei von einem anderen Gerät */
@@ -90,7 +98,7 @@ export async function kartenImportieren(page: Page, karten: Testkarte[]) {
       },
     })),
   }
-  await page.getByRole('button', { name: 'Training', exact: true }).click()
+  await trainingsReiter(page).click()
   await page.locator('input[type="file"]').setInputFiles({
     name: 'karten.json',
     mimeType: 'application/json',
@@ -133,7 +141,7 @@ export async function spiele(page: Page, vorher: string[], san: string) {
 
 /** Spielt eine ganze Linie ab der Grundstellung und speichert sie für eine Farbe */
 export async function linieSpeichern(page: Page, linie: string[], farbe: Farbe) {
-  await page.getByRole('button', { name: 'Training', exact: true }).click()
+  await trainingsReiter(page).click()
   await page.getByTitle('Zur Grundstellung').click()
   for (let i = 0; i < linie.length; i++) {
     await spiele(page, linie.slice(0, i), linie[i])
