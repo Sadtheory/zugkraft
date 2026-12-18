@@ -3,6 +3,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Schachbrett from './components/Schachbrett.svelte'
   import Explorer from './components/Explorer.svelte'
   import TheorieAnalyse from './components/TheorieAnalyse.svelte'
@@ -20,6 +21,7 @@
   import type { BrettAnzeige } from './components/Training.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
   import { kartei } from './lernen/kartei.svelte'
+  import { bibliothek } from './lernen/bibliothek.svelte'
   import { kartenAusLinie } from './repertoire/karten'
   import type { Farbe } from './repertoire/typen'
 
@@ -37,8 +39,8 @@
   let reiter = $state<'training' | 'repertoire' | 'analyse' | 'explorer'>('training')
   /** im Reiter "Partien": gegen das eigene Repertoire oder gegen die Meistertheorie */
   let partienGegen = $state<'repertoire' | 'theorie'>('repertoire')
-  /** Farbe, die der Repertoire-Editor gerade zeigt */
-  let repertoireFarbe = $state<Farbe>('white')
+  /** Farbe des Repertoires, das der Editor gerade zeigt */
+  const repertoireFarbe = $derived<Farbe>(bibliothek.aktiv?.farbe ?? 'white')
   let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
   let training = $state<ReturnType<typeof Training> | null>(null)
   let trainingAnzeige = $state<BrettAnzeige | null>(null)
@@ -46,16 +48,20 @@
   let repertoireAbgleich = $state<ReturnType<typeof RepertoireAbgleich> | null>(null)
   let trainingLaeuft = $state(false)
 
-  /** Farbe des eigenen Eröffnungsbaums links, folgt dem Repertoire-Editor */
-  let baumFarbe = $state<Farbe>('white')
-  $effect(() => {
-    baumFarbe = repertoireFarbe
-  })
-  // Links stehen die Eröffnungen des geklauten Repertoires, sonst die eigenen
+  // Links stehen die Eröffnungen des geklauten Repertoires, sonst die des offenen Repertoires
   const eroeffnungsWurzel = $derived(
-    diebVorschau.wurzel ?? (kartei.karten.some((k) => k.farbe === baumFarbe) ? baueBaum(kartei.karten, baumFarbe) : null),
+    diebVorschau.wurzel ?? (bibliothek.aktivKarten.length ? baueBaum(bibliothek.aktivKarten, repertoireFarbe) : null),
   )
-  const eroeffnungsFarbe = $derived(diebVorschau.wurzel ? diebVorschau.farbe : baumFarbe)
+  const eroeffnungsFarbe = $derived(diebVorschau.wurzel ? diebVorschau.farbe : repertoireFarbe)
+
+  // Bibliothek und Kartei bleiben in Einklang: neue Karten ohne Repertoire bekommen eins,
+  // gelöschte Karten verschwinden aus allen Repertoires
+  // Nur Änderungen der Karten lösen den Abgleich aus. Eine Sicherung legt so erst die
+  // Repertoires an und danach die Karten, ohne dass der Abgleich dazwischenfunkt.
+  $effect(() => {
+    const karten = kartei.karten
+    if (kartei.geladen && bibliothek.geladen) untrack(() => void bibliothek.abgleichen(karten))
+  })
 
   // Stockfish rechnet immer die Stellung auf dem Brett, im Training macht sie Pause
   $effect(() => {
@@ -119,10 +125,14 @@
       if (gemerkt) dazu(gemerkt, 'gemerkte Linie')
       // Eine offene Klau-Vorschau zählt wie ein Repertoire
       if (diebVorschau.name) diebVorschau.folgezuege(verlauf).forEach((san) => dazu(san, `geklaut von ${diebVorschau.name}`))
-      const farben: Farbe[] = reiter === 'repertoire' ? [repertoireFarbe] : ['white', 'black']
-      for (const f of farben) {
-        const knoten = findeKnoten(baueBaum(kartei.karten, f), verlauf)
-        knoten?.kinder.forEach((k) => dazu(k.san, `Repertoire ${f === 'white' ? 'Weiß' : 'Schwarz'}`))
+      if (reiter === 'repertoire') {
+        const knoten = findeKnoten(baueBaum(bibliothek.aktivKarten, repertoireFarbe), verlauf)
+        knoten?.kinder.forEach((k) => dazu(k.san, bibliothek.aktiv?.name ?? 'Repertoire'))
+      } else {
+        for (const f of ['white', 'black'] as Farbe[]) {
+          const knoten = findeKnoten(baueBaum(kartei.karten, f), verlauf)
+          knoten?.kinder.forEach((k) => dazu(k.san, `Repertoire ${f === 'white' ? 'Weiß' : 'Schwarz'}`))
+        }
       }
     }
     // Im Explorer-Reiter kommen dessen Züge dazu, die häufigsten zuerst
@@ -163,7 +173,7 @@
   function variante(richtung: 1 | -1): boolean {
     if (reiter !== 'repertoire' || startHalbzug !== 0) return false
     // Ist die Klau-Vorschau offen, gilt ihr Baum, sonst das eigene Repertoire
-    const baum = diebVorschau.name ? null : baueBaum(kartei.karten, repertoireFarbe)
+    const baum = diebVorschau.name ? null : baueBaum(bibliothek.aktivKarten, repertoireFarbe)
     const folgezuege = (vorher: string[]) =>
       baum ? (findeKnoten(baum, vorher)?.kinder.map((k) => k.san) ?? []) : diebVorschau.folgezuege(vorher)
     for (let d = verlauf.length; d >= 1; d--) {
@@ -220,11 +230,12 @@
 
   // Die gespielte Linie als Lernkarten für die gewählte Farbe speichern
   async function linieSpeichern(farbe: Farbe) {
-    const { neu, vorhanden } = await kartei.hinzufuegen(kartenAusLinie(verlauf, farbe))
+    const ziel = await bibliothek.standard(farbe)
+    const { neu, vorhanden } = await bibliothek.linienAufnehmen(ziel.id, kartenAusLinie(verlauf, farbe))
     speicherMeldung =
       neu === 0 && vorhanden === 0
         ? `In dieser Linie hat ${farbe === 'white' ? 'Weiß' : 'Schwarz'} noch keinen Zug gespielt.`
-        : `${neu} neue Karte${neu === 1 ? '' : 'n'} gespeichert` +
+        : `${neu} neue Karte${neu === 1 ? '' : 'n'} in „${ziel.name}“ gespeichert` +
           (vorhanden ? `, ${vorhanden} Stellung${vorhanden === 1 ? ' war' : 'en waren'} schon in deiner Kartei.` : '.')
   }
 
@@ -236,6 +247,7 @@
 
   void anmeldung.starten()
   void kartei.laden()
+  void bibliothek.laden()
 </script>
 
 <svelte:window onkeydown={taste} />
@@ -304,18 +316,17 @@
       <section class="karte eroeffnungen">
         <div class="kopfzeile">
           <h2>{diebVorschau.wurzel ? `Eröffnungen von ${diebVorschau.name}` : 'Eröffnungen'}</h2>
-          {#if !diebVorschau.wurzel}
-            <div class="farbwahl" role="group" aria-label="Farbe des Eröffnungsbaums">
-              <button type="button" class:an={baumFarbe === 'white'} aria-pressed={baumFarbe === 'white'} onclick={() => (baumFarbe = repertoireFarbe = 'white')}>Weiß</button>
-              <button type="button" class:an={baumFarbe === 'black'} aria-pressed={baumFarbe === 'black'} onclick={() => (baumFarbe = repertoireFarbe = 'black')}>Schwarz</button>
-            </div>
-          {/if}
         </div>
+        {#if !diebVorschau.wurzel && bibliothek.aktiv}
+          <button type="button" class="repname" title="Repertoire wechseln" onclick={() => (reiter = 'repertoire')}>
+            <span class="farbpunkt" class:schwarz={repertoireFarbe === 'black'}></span>{bibliothek.aktiv.name}
+          </button>
+        {/if}
         <EroeffnungsBaum
           wurzel={eroeffnungsWurzel}
           linie={angezeigt.slice(0, startHalbzug === 0 ? verlauf.length : 0)}
           gesperrt={trainingLaeuft}
-          leerText={baumFarbe === 'white' ? 'Noch keine Linien als Weiß. Gespeicherte Linien erscheinen hier nach ihren Lichess-Namen geordnet.' : 'Noch keine Linien als Schwarz. Gespeicherte Linien erscheinen hier nach ihren Lichess-Namen geordnet.'}
+          leerText="Noch keine Linien in diesem Repertoire. Gespeicherte Linien erscheinen hier nach ihren Lichess-Namen geordnet."
           waehle={(pfad) => brett?.setzeLinie(pfad, eroeffnungsFarbe)}
         />
         <p class="tastenhilfe">Ein neuer Name bei Lichess beginnt ein neues Blatt. Ein Klick stellt die Linie aufs Brett und zeigt ihre Züge rechts im Baum.</p>
@@ -388,7 +399,7 @@
           <Training bind:this={training} bind:laeuft={trainingLaeuft} bind:anzeige={trainingAnzeige} {brett} aktiv={reiter === 'training'} zurAnalyse={() => ((reiter = 'analyse'), (partienGegen = 'theorie'))} />
         </div>
         <div hidden={reiter !== 'repertoire'}>
-          <RepertoireEditor {brett} {verlauf} vomStart={startHalbzug === 0} bind:farbe={repertoireFarbe} />
+          <RepertoireEditor {brett} {verlauf} vomStart={startHalbzug === 0} />
         </div>
         <div hidden={reiter !== 'analyse'}>
           <div class="partien-wahl" role="group" aria-label="Partien vergleichen mit">
@@ -400,7 +411,9 @@
               bind:this={repertoireAbgleich}
               {brett}
               zumRepertoire={(farbe) => {
-                if (farbe) repertoireFarbe = farbe
+                // Passt die Farbe nicht zum offenen Repertoire, öffnet sich eins der richtigen Farbe
+                const passend = bibliothek.repertoires.find((r) => r.farbe === farbe)
+                if (farbe && bibliothek.aktiv?.farbe !== farbe && passend) bibliothek.waehlen(passend.id)
                 reiter = 'repertoire'
               }}
             />
@@ -636,26 +649,35 @@
     gap: 0.5rem;
     flex-wrap: wrap;
   }
-  .farbwahl {
+  .repname {
     display: flex;
-    gap: 2px;
-    background: var(--rand);
-    border-radius: 6px;
-    padding: 2px;
-  }
-  .farbwahl button {
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    margin: 0.1rem 0 0.5rem;
+    padding: 0.25rem 0.5rem;
     font: inherit;
-    font-size: 0.72rem;
-    padding: 0.1rem 0.45rem;
-    border: none;
-    border-radius: 4px;
-    background: none;
+    font-size: 0.8rem;
     color: var(--text-leise);
+    background: var(--grund);
+    border: 1px solid var(--rand);
+    border-radius: 6px;
+    text-align: left;
     cursor: pointer;
   }
-  .farbwahl button.an {
-    background: var(--flaeche);
+  .repname:hover {
     color: var(--text);
+  }
+  .farbpunkt {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: #e7e9ef;
+    border: 1px solid #888;
+    flex: none;
+  }
+  .farbpunkt.schwarz {
+    background: #0a0c10;
   }
   .rechts {
     justify-self: start;

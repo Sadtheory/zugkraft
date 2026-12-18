@@ -4,12 +4,17 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { untrack } from 'svelte'
   import type Schachbrett from './Schachbrett.svelte'
   import BaumZweig from './BaumZweig.svelte'
+  import Bibliothek from './Bibliothek.svelte'
   import RepertoireImport from './RepertoireImport.svelte'
   import RepertoireDieb from './RepertoireDieb.svelte'
   import { kartei } from '../lernen/kartei.svelte'
-  import { kartenAusLinie } from '../repertoire/karten'
+  import { bibliothek, FARBNAME } from '../lernen/bibliothek.svelte'
+  import { baueNamensbaum, ladeNamensliste, type Namensliste } from '../lernen/namensbaum'
+  import { kartenAusLinie, linieText } from '../repertoire/karten'
+  import { beginntMit, kapitelVorschlaege } from '../repertoire/kapitel'
   import {
     anzahlLinien,
     baueBaum,
@@ -22,7 +27,8 @@
   } from '../repertoire/baum'
   import { ausRepertoireBaum, kapitelMeldung, repertoireExportieren } from '../repertoire/pgnExport'
   import LichessStudie from './LichessStudie.svelte'
-  import type { Farbe } from '../repertoire/typen'
+  import { kurzeFen, type Farbe, type Kapitel } from '../repertoire/typen'
+  import { Chess } from 'chess.js'
 
   interface Props {
     brett: ReturnType<typeof Schachbrett> | null
@@ -30,29 +36,120 @@
     verlauf: string[]
     /** true, wenn die Züge auf dem Brett ab der Grundstellung gespielt wurden */
     vomStart: boolean
-    /** angezeigte Farbe, von außen setzbar, etwa aus dem Partienabgleich */
-    farbe?: Farbe
   }
 
-  let { brett, verlauf, vomStart, farbe = $bindable('white') }: Props = $props()
-
-  const FARBNAME: Record<Farbe, string> = { white: 'Weiß', black: 'Schwarz' }
+  let { brett, verlauf, vomStart }: Props = $props()
 
   let meldung = $state<string | null>(null)
   let importOffen = $state(false)
   let baumElement = $state<HTMLElement | null>(null)
   let diebOffen = $state(false)
+  // Ohne Repertoire ist die Bibliothek gleich offen, damit man eins anlegen kann
+  let bibliothekOffen = $state(false)
 
-  const baum = $derived(baueBaum(kartei.karten, farbe))
-  const anzahl = $derived({
-    white: kartei.karten.filter((k) => k.farbe === 'white').length,
-    black: kartei.karten.filter((k) => k.farbe === 'black').length,
+  const rep = $derived(bibliothek.aktiv)
+  const farbe = $derived<Farbe>(rep?.farbe ?? 'white')
+  const ordnerName = $derived(bibliothek.mappen.find((m) => m.id === rep?.mappeId)?.name)
+
+  // ----- Kapitel -----
+  let kapitelId = $state<string | null>(null)
+  const kapitel = $derived<Kapitel | null>(rep?.kapitel.find((k) => k.id === kapitelId) ?? null)
+  /** Karten im Kapitel, samt Unterkapiteln */
+  const imKapitel = (k: Kapitel) => bibliothek.aktivKarten.filter((karte) => beginntMit([...karte.linie, karte.san], k.linie))
+  const karten = $derived(kapitel ? imKapitel(kapitel) : bibliothek.aktivKarten)
+
+  // Beim Wechsel des Repertoires gilt wieder "Alle Kapitel"
+  $effect(() => {
+    void rep?.id
+    untrack(() => (kapitelId = null))
   })
-  const pruefung = $derived(vomStart ? pruefeLinie(verlauf, farbe, kartei.karten) : null)
+
+  /**
+   * Nach der Wahl in der Bibliothek: Gehört die Linie auf dem Brett zum neuen Repertoire,
+   * bleibt sie stehen. Sonst geht es zur Grundstellung, damit kein falscher Konflikt erscheint.
+   */
+  function nachWahl() {
+    bibliothekOffen = false
+    const neu = bibliothek.aktiv
+    if (!neu) return
+    const passt = vomStart && findeKnoten(baueBaum(bibliothek.kartenVon(neu), neu.farbe), verlauf)
+    brett?.setzeLinie(passt ? verlauf : [], neu.farbe)
+  }
+
+  let namen = $state<Namensliste | null>(null)
+  $effect(() => {
+    if (!namen && bibliothek.aktivKarten.length) void ladeNamensliste().then((n) => (namen = n))
+  })
+  const vorschlaege = $derived(
+    namen && rep ? kapitelVorschlaege(baueNamensbaum(baueBaum(bibliothek.aktivKarten, farbe), namen), rep.kapitel) : [],
+  )
+  let vorschlaegeOffen = $state(false)
+  let kapitelForm = $state<'neu' | 'umbenennen' | null>(null)
+  let kapitelName = $state('')
+
+  /** Lichess-Name der Stellung auf dem Brett, als Vorschlag für ein neues Kapitel */
+  function nameHier(): string {
+    if (!namen) return ''
+    const brettHier = new Chess()
+    let name = ''
+    for (const san of verlauf) {
+      brettHier.move(san)
+      name = namen[kurzeFen(brettHier.fen())] ?? name
+    }
+    return name
+  }
+
+  function kapitelWaehlen(k: Kapitel | null) {
+    kapitelId = k?.id ?? null
+    kapitelForm = null
+    if (k) brett?.setzeLinie(k.linie, farbe)
+  }
+
+  async function kapitelSpeichern(e: SubmitEvent) {
+    e.preventDefault()
+    if (!rep) return
+    if (kapitelForm === 'neu') {
+      const k = await bibliothek.kapitelAnlegen(rep.id, kapitelName, verlauf)
+      kapitelId = k.id
+    } else if (kapitelForm === 'umbenennen' && kapitel) {
+      await bibliothek.kapitelUmbenennen(rep.id, kapitel.id, kapitelName)
+    }
+    kapitelForm = null
+  }
+
+  async function kapitelLoeschen() {
+    if (!rep || !kapitel) return
+    if (!confirm(`Kapitel „${kapitel.name}“ auflösen? Die Karten bleiben im Repertoire, nur die Einteilung fällt weg.`)) return
+    await bibliothek.kapitelLoeschen(rep.id, kapitel.id)
+    kapitelId = null
+  }
+
+  async function vorschlaegeAnlegen() {
+    if (!rep) return
+    for (const v of vorschlaege) await bibliothek.kapitelAnlegen(rep.id, v.name, v.linie)
+    vorschlaegeOffen = false
+  }
+
+  // ----- Baum und Abgleich mit dem Brett -----
+  const baum = $derived(baueBaum(karten, farbe))
+  /** Ein Repertoire hat je Stellung einen eigenen Zug, andere Repertoires dürfen anders spielen */
+  const pruefung = $derived.by(() => {
+    if (!vomStart) return null
+    const p = pruefeLinie(verlauf, farbe, bibliothek.aktivKarten)
+    // Als neu zählt nur, was es auch in keinem anderen Repertoire gibt
+    return { ...p, neueZuege: Math.max(0, p.neueZuege - ausAnderen) }
+  })
+  /** Eigene Züge der Linie, die es als Karte schon gibt, aber nicht in diesem Repertoire */
+  const ausAnderen = $derived.by(() => {
+    if (!vomStart || !rep) return 0
+    const belegt = new Set(bibliothek.aktivKarten.map((k) => k.stellung))
+    const vorhanden = new Set(kartei.karten.map((k) => k.id))
+    return kartenAusLinie(verlauf, farbe).filter((k) => vorhanden.has(k.id) && !belegt.has(k.stellung)).length
+  })
   const aktuell = $derived(vomStart ? findeKnoten(baum, verlauf) : undefined)
   const amZug = $derived<Farbe>(verlauf.length % 2 === 0 ? 'white' : 'black')
   const aktivSchluessel = $derived(vomStart ? verlauf.join(' ') : '')
-  const kartenHier = $derived(vomStart && verlauf.length ? kartenImZweig(kartei.karten, farbe, verlauf) : [])
+  const kartenHier = $derived(vomStart && verlauf.length ? kartenImZweig(bibliothek.aktivKarten, farbe, verlauf) : [])
 
   // Der aktuelle Zug im Baum bleibt im sichtbaren Bereich, auch beim Blättern mit den Pfeiltasten
   $effect(() => {
@@ -70,56 +167,126 @@
     brett?.setzeLinie(pfad, farbe)
   }
 
-  function farbeWaehlen(neu: Farbe) {
-    farbe = neu
-    brett?.setzeLinie(vomStart ? verlauf : [], neu)
+  /** Repertoire für die Übernahme: das aktive, sonst ein neues der Farbe am Brett */
+  async function zielRep() {
+    return rep ?? (await bibliothek.standard(farbe))
   }
 
   async function uebernehmen() {
-    const { neu } = await kartei.hinzufuegen(kartenAusLinie(verlauf, farbe))
-    meldung = `${neu} ${neu === 1 ? 'Zug' : 'Züge'} ins Repertoire übernommen.`
+    const ziel = await zielRep()
+    const { neu, vorhanden } = await bibliothek.linienAufnehmen(ziel.id, kartenAusLinie(verlauf, farbe))
+    meldung =
+      `${neu} ${neu === 1 ? 'Zug' : 'Züge'} neu in „${ziel.name}“.` +
+      (vorhanden ? ` ${vorhanden} ${vorhanden === 1 ? 'kannte' : 'kannten'} du schon, der Lernstand bleibt.` : '')
   }
 
   async function ersetzen(k: Konflikt) {
-    const alterZweig = kartenImZweig(kartei.karten, farbe, [...verlauf.slice(0, k.index), k.alt])
-    const dieseStellung = kartei.karten.filter((karte) => karte.farbe === farbe && karte.stellung === k.stellung)
-    const ids = [...new Set([...alterZweig, ...dieseStellung].map((karte) => karte.id))]
+    const ziel = await zielRep()
+    const ids = kartenImZweig(bibliothek.kartenVon(ziel), farbe, [...verlauf.slice(0, k.index), k.alt]).map((karte) => karte.id)
+    const weg = bibliothek.nurHier(ziel.id, ids).length
     const frage =
-      `Statt ${k.alt} spielst du hier künftig ${k.neu}. ` +
-      `Dabei werden ${ids.length} Karte${ids.length === 1 ? '' : 'n'} im alten Zweig samt Lernstand gelöscht. Fortfahren?`
+      `Statt ${k.alt} spielst du in „${ziel.name}“ künftig ${k.neu}. ` +
+      `Der alte Zweig mit ${ids.length} Karte${ids.length === 1 ? '' : 'n'} verlässt dieses Repertoire.` +
+      (weg ? ` ${weg} davon ${weg === 1 ? 'steht' : 'stehen'} in keinem anderen Repertoire und ${weg === 1 ? 'wird' : 'werden'} samt Lernstand gelöscht.` : ' In deinen anderen Repertoires bleibt er erhalten.') +
+      ' Fortfahren?'
     if (!confirm(frage)) return
-    await kartei.entfernenMehrere(ids)
-    const { neu } = await kartei.hinzufuegen(kartenAusLinie(verlauf, farbe))
+    await bibliothek.herausnehmen(ziel.id, ids)
+    const { neu } = await bibliothek.linienAufnehmen(ziel.id, kartenAusLinie(verlauf, farbe))
     meldung = `${k.neu} steht jetzt im Repertoire. ${neu} neue Karte${neu === 1 ? '' : 'n'}.`
   }
 
   async function zweigLoeschen() {
+    if (!rep) return
     const ids = kartenHier.map((k) => k.id)
-    const frage = `Den Zweig ab ${zugMitNummer(verlauf)} mit ${ids.length} Karte${ids.length === 1 ? '' : 'n'} samt Lernstand löschen?`
+    const weg = bibliothek.nurHier(rep.id, ids).length
+    const frage =
+      `Den Zweig ab ${zugMitNummer(verlauf)} mit ${ids.length} Karte${ids.length === 1 ? '' : 'n'} aus „${rep.name}“ entfernen?` +
+      (weg ? ` ${weg} davon ${weg === 1 ? 'steht' : 'stehen'} in keinem anderen Repertoire und ${weg === 1 ? 'wird' : 'werden'} samt Lernstand gelöscht.` : ' Die Karten bleiben in deinen anderen Repertoires erhalten.')
     if (!ids.length || !confirm(frage)) return
-    await kartei.entfernenMehrere(ids)
+    await bibliothek.herausnehmen(rep.id, ids)
     brett?.setzeLinie(verlauf.slice(0, -1), farbe)
   }
 
   let exportMeldung = $state<string | null>(null)
   let studieOffen = $state(false)
-  /** Lädt das Repertoire dieser Farbe als PGN-Datei herunter, ein Kapitel pro Eröffnung */
+  /** Lädt das Repertoire als PGN-Datei herunter, ein Kapitel pro Eröffnung */
   async function pgnExport() {
-    const kapitel = await repertoireExportieren(ausRepertoireBaum(baum), { titel: 'Mein Repertoire', farbe })
-    exportMeldung = kapitelMeldung(kapitel)
+    const kapitelListe = await repertoireExportieren(ausRepertoireBaum(baum), { titel: titel(), farbe })
+    exportMeldung = kapitelMeldung(kapitelListe)
   }
+  const titel = () => (kapitel ? `${rep?.name}: ${kapitel.name}` : (rep?.name ?? 'Mein Repertoire'))
 </script>
 
 <section>
-  <div class="umschalter" role="group" aria-label="Farbe">
-    {#each ['white', 'black'] as const as f (f)}
-      <button type="button" class:aktiv={farbe === f} onclick={() => farbeWaehlen(f)}>
-        <span class="stein" class:schwarz={f === 'black'}></span>
-        {FARBNAME[f]}
-        <span class="anzahl">{anzahl[f]}</span>
+  <!-- Welches Repertoire gerade offen ist, ein Klick öffnet die Bibliothek -->
+  <button type="button" class="repwahl" aria-expanded={bibliothekOffen} onclick={() => (bibliothekOffen = !bibliothekOffen)}>
+    <span class="stein" class:schwarz={farbe === 'black'}></span>
+    <span class="repname">
+      {#if ordnerName}<span class="pfad">{ordnerName} /</span>{/if}
+      <strong>{rep?.name ?? 'Kein Repertoire'}</strong>
+    </span>
+    <span class="anzahl">{bibliothek.aktivKarten.length} Karten</span>
+    <span class="pfeil" aria-hidden="true">{bibliothekOffen ? '▴' : '▾'}</span>
+  </button>
+  {#if bibliothekOffen || (bibliothek.geladen && !bibliothek.repertoires.length)}
+    <Bibliothek gewaehlt={nachWahl} />
+  {/if}
+
+  {#if rep}
+    <!-- Kapitel teilen ein großes Repertoire auf, etwa "gegen Sizilianisch" -->
+    <div class="kapitelleiste" role="group" aria-label="Kapitel">
+      <button type="button" class="kapitel" class:aktiv={!kapitel} onclick={() => kapitelWaehlen(null)}>
+        Alle <span class="anzahl">{bibliothek.aktivKarten.length}</span>
       </button>
-    {/each}
-  </div>
+      {#each rep.kapitel as k (k.id)}
+        <button type="button" class="kapitel" class:aktiv={kapitel?.id === k.id} title="ab {linieText(k.linie)}" onclick={() => kapitelWaehlen(k)}>
+          {k.name} <span class="anzahl">{imKapitel(k).length}</span>
+        </button>
+      {/each}
+      <button
+        type="button"
+        class="kapitel neu"
+        disabled={!vomStart || !verlauf.length}
+        title={vomStart && verlauf.length ? `Neues Kapitel ab ${linieText(verlauf)}` : 'Spiele zuerst die Züge bis zum Beginn des Kapitels'}
+        onclick={() => {
+          kapitelForm = kapitelForm === 'neu' ? null : 'neu'
+          kapitelName = nameHier()
+        }}>+ Kapitel ab hier</button
+      >
+      {#if vorschlaege.length}
+        <button type="button" class="kapitel neu" aria-expanded={vorschlaegeOffen} onclick={() => (vorschlaegeOffen = !vorschlaegeOffen)}>
+          Vorschläge ({vorschlaege.length})
+        </button>
+      {/if}
+    </div>
+
+    {#if kapitelForm}
+      <form class="kapitelform" onsubmit={kapitelSpeichern}>
+        <label>
+          <span>{kapitelForm === 'neu' ? `Neues Kapitel ab ${linieText(verlauf)}` : 'Neuer Name'}</span>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input type="text" bind:value={kapitelName} maxlength="80" autofocus placeholder="etwa gegen Sizilianisch" />
+        </label>
+        <button type="submit" class="primaer">{kapitelForm === 'neu' ? 'Anlegen' : 'Speichern'}</button>
+        <button type="button" onclick={() => (kapitelForm = null)}>Abbrechen</button>
+      </form>
+    {:else if vorschlaegeOffen && vorschlaege.length}
+      <div class="kapitelform vorschlaege">
+        <p>Nach den Lichess-Namen deiner Linien passen diese Kapitel:</p>
+        <ul>
+          {#each vorschlaege as v (v.linie.join(' '))}<li><strong>{v.name}</strong> ab {linieText(v.linie)}</li>{/each}
+        </ul>
+        <button type="button" class="primaer" onclick={vorschlaegeAnlegen}>Alle anlegen</button>
+        <button type="button" onclick={() => (vorschlaegeOffen = false)}>Abbrechen</button>
+      </div>
+    {:else if kapitel}
+      <p class="kapitelinfo">
+        Kapitel ab {linieText(kapitel.linie)}.
+        <button type="button" class="link" onclick={() => ((kapitelForm = 'umbenennen'), (kapitelName = kapitel.name))}>Umbenennen</button>
+        <button type="button" class="link" onclick={kapitelLoeschen}>Auflösen</button>
+      </p>
+    {/if}
+  {/if}
 
   <div class="leiste">
     <p class="kennzahlen">
@@ -139,14 +306,14 @@
 
   {#if exportMeldung && !importOffen && !diebOffen}<p class="exportmeldung">{exportMeldung}</p>{/if}
   {#if studieOffen && !importOffen && !diebOffen}
-    <LichessStudie wurzel={() => ausRepertoireBaum(baum)} titel="Mein Repertoire" {farbe} schliessen={() => (studieOffen = false)} />
+    <LichessStudie wurzel={() => ausRepertoireBaum(baum)} titel={titel()} {farbe} schliessen={() => (studieOffen = false)} />
   {/if}
 
   {#if importOffen}
     <RepertoireImport schliessen={() => (importOffen = false)} />
   {/if}
   {#if diebOffen}
-    <RepertoireDieb {brett} {verlauf} schliessen={() => (diebOffen = false)} fertig={(f) => (farbe = f)} />
+    <RepertoireDieb {brett} {verlauf} schliessen={() => (diebOffen = false)} fertig={() => {}} />
   {/if}
 
   <!-- Abgleich der Brett-Linie mit dem Repertoire -->
@@ -163,10 +330,15 @@
         <button type="button" class="primaer" onclick={() => ersetzen(k)}>{k.neu} übernehmen</button>
         <button type="button" onclick={() => waehlen([...verlauf.slice(0, k.index), k.alt])}>Zurück zu {k.alt}</button>
       </div>
-    {:else if pruefung && pruefung.neueZuege > 0}
+    {:else if pruefung && (pruefung.neueZuege > 0 || ausAnderen > 0)}
       <p>
-        Diese Linie enthält <strong>{pruefung.neueZuege}</strong>
-        {pruefung.neueZuege === 1 ? 'neuen Zug' : 'neue Züge'} für {FARBNAME[farbe]}.
+        {#if pruefung.neueZuege}
+          Diese Linie enthält <strong>{pruefung.neueZuege}</strong>
+          {pruefung.neueZuege === 1 ? 'neuen Zug' : 'neue Züge'} für {FARBNAME[farbe]}.
+        {/if}
+        {#if ausAnderen}
+          {ausAnderen === 1 ? 'Einen Zug' : `${ausAnderen} Züge`} davon kennst du schon aus einem anderen Repertoire, der Lernstand bleibt.
+        {/if}
       </p>
       <div class="knoepfe">
         <button type="button" class="primaer" onclick={uebernehmen}>Ins Repertoire übernehmen</button>
@@ -207,7 +379,7 @@
     </p>
   {:else}
     <div class="leer">
-      <p>Dein Repertoire für {FARBNAME[farbe]} ist noch leer.</p>
+      <p>{kapitel ? `Das Kapitel „${kapitel.name}“ ist noch leer.` : rep ? `„${rep.name}“ ist noch leer.` : 'Noch kein Repertoire.'}</p>
       <p>Spiele auf dem Brett eine Linie ab der Grundstellung und übernimm sie hier. Jeder deiner Züge wird eine Lernkarte, die Züge des Gegners bilden die Verzweigungen.</p>
       <p>Oder importiere eine Lichess-Studie oder eine PGN-Datei mit allen Varianten über „Importieren“.</p>
     </div>
@@ -215,29 +387,112 @@
 </section>
 
 <style>
-  .umschalter {
+  .repwahl {
+    width: 100%;
     display: flex;
-    gap: 0.25rem;
-    padding: 3px;
-    background: var(--grund);
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.6rem;
     border: 1px solid var(--rand);
-    border-radius: 999px;
+    border-radius: 10px;
+    background: var(--grund);
+    color: var(--text);
+    text-align: left;
   }
-  .umschalter button {
+  .repwahl:hover {
+    background: var(--flaeche-hoch);
+  }
+  .repname {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pfad {
+    color: var(--text-leise);
+    margin-right: 0.25rem;
+  }
+  .pfeil {
+    color: var(--text-leise);
+  }
+  .kapitelleiste {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.6rem;
+  }
+  .kapitel {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    border: none;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem;
     border-radius: 999px;
-    background: transparent;
-    color: var(--text-leise);
-    padding: 0.35rem 0.6rem;
+    font-size: 0.82rem;
   }
-  .umschalter button.aktiv {
-    background: var(--flaeche-hover);
+  .kapitel.aktiv {
+    border-color: var(--akzent);
+    background: var(--akzent-dunkel);
     color: var(--text);
+  }
+  .kapitel.neu {
+    border-style: dashed;
+    color: var(--text-leise);
+  }
+  .kapitelform {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+    padding: 0.6rem;
+    margin-bottom: 0.6rem;
+    border-radius: 8px;
+    background: var(--flaeche-hoch);
+    font-size: 0.85rem;
+  }
+  .kapitelform label {
+    flex: 1 1 14rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    color: var(--text-leise);
+    font-size: 0.78rem;
+  }
+  .kapitelform input {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--grund);
+    border: 1px solid var(--rand);
+    border-radius: 6px;
+    padding: 0.35rem 0.5rem;
+  }
+  .kapitelform button {
+    padding: 0.35rem 0.7rem;
+    font-size: 0.85rem;
+  }
+  .vorschlaege p,
+  .vorschlaege ul {
+    width: 100%;
+    margin: 0;
+  }
+  .vorschlaege ul {
+    padding-left: 1.1rem;
+    color: var(--text-leise);
+  }
+  .kapitelinfo {
+    margin: -0.2rem 0 0.6rem;
+    font-size: 0.8rem;
+    color: var(--text-leise);
+  }
+  .link {
+    border: none;
+    background: none;
+    padding: 0 0.25rem;
+    color: var(--akzent);
+    font-size: inherit;
+    cursor: pointer;
   }
   .stein {
     width: 10px;

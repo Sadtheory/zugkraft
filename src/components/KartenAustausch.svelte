@@ -5,6 +5,7 @@
 <script lang="ts">
   import { kartei } from '../lernen/kartei.svelte'
   import { einlesen, exportieren } from '../lernen/austausch'
+  import { bibliothek } from '../lernen/bibliothek.svelte'
 
   let dateiwahl = $state<HTMLInputElement | null>(null)
   let meldung = $state<{ text: string; art: 'gut' | 'schlecht' } | null>(null)
@@ -12,8 +13,8 @@
   let laeuft = $state(false)
 
   function sichern() {
-    exportieren(kartei.karten)
-    meldung = { text: `${kartei.karten.length} Karten als Datei gespeichert.`, art: 'gut' }
+    exportieren(kartei.karten, { mappen: bibliothek.mappen, repertoires: bibliothek.repertoires })
+    meldung = { text: `${kartei.karten.length} Karten und ${bibliothek.repertoires.length} Repertoires als Datei gespeichert.`, art: 'gut' }
     details = []
   }
 
@@ -31,8 +32,10 @@
     details = []
     try {
       if (!kartei.geladen) await kartei.laden()
-      const { karten, fehlerhaft } = await einlesen(datei)
-      const e = await kartei.importieren(karten)
+      const { karten, fehlerhaft, bibliothek: daten } = await einlesen(datei)
+      // Erst Ordner und Repertoires, dann die Karten, damit sie gleich ihren Platz finden
+      if (daten) await bibliothek.zusammenfuehren(daten.mappen, daten.repertoires)
+      const e = await kartei.importieren(karten, new Set(daten?.repertoires.flatMap((r) => r.kartenIds)))
       const teile = [
         anzahl(e.neu, 'neue Karte', 'neue Karten'),
         e.aktualisiert ? `${e.aktualisiert} mit neuerem Lernstand` : '',

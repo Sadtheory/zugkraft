@@ -5,7 +5,9 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
-  import { kartei } from '../lernen/kartei.svelte'
+  import RepertoireZiel, { zielRepertoire } from './RepertoireZiel.svelte'
+  import { bibliothek } from '../lernen/bibliothek.svelte'
+  import { gemeinsamerAnfang } from '../repertoire/kapitel'
   import { anmeldung } from '../lichess/anmeldung.svelte'
   import { kapitelAlsPgn, LichessFehler, studieAlsPgn, studienLink, studienVon, type StudienInfo } from '../lichess/api'
   import { anzahlLinien, kartenAusPartie, lesePgn, partieName, vermuteteFarbe, type PgnPartie } from '../repertoire/pgn'
@@ -153,15 +155,64 @@
   const proKapitel = $derived(kapitel.map((k) => kartenAusPartie(k.partie, k.farbe, k.eroeffnung)))
 
   /** Vergleich aller gewählten Kapitel mit der Kartei */
-  const vorschau = $derived(vergleicheMitKartei(kartei.karten, proKapitel.filter((_, i) => kapitel[i].aktiv)))
+  // Ziel-Repertoire: die Farbe der meisten gewählten Kapitel
+  const zielFarbe = $derived<Farbe>(
+    kapitel.filter((k) => k.aktiv && k.farbe === 'black').length > kapitel.filter((k) => k.aktiv && k.farbe === 'white').length
+      ? 'black'
+      : 'white',
+  )
+  let ziel = $state(bibliothek.aktiv?.id ?? 'neu')
+  let zielName = $state('')
+  /** Karten des Ziel-Repertoires: Mit ihnen wird der Import verglichen */
+  const zielKarten = $derived.by(() => {
+    const r = bibliothek.repertoires.find((x) => x.id === ziel)
+    return r ? bibliothek.kartenVon(r) : []
+  })
+  const vorschau = $derived(vergleicheMitKartei(zielKarten, proKapitel.filter((_, i) => kapitel[i].aktiv)))
 
   const fehlerListe = $derived(kapitel.flatMap((k) => (k.aktiv ? k.partie.fehler.map((f) => `${k.name}: ${f}`) : [])))
+
+  $effect(() => {
+    zielName = herkunft && herkunft !== 'eingefügter Text' ? herkunft.replace(/\.pgn$/i, '') : 'Neues Repertoire'
+  })
+
+  /**
+   * Kapitel einer Studie werden Kapitel im Repertoire, wenn jedes mit eigenen Zügen
+   * beginnt, etwa "gegen Sizilianisch" ab 1. e4 c5. Haben zwei denselben Anfang,
+   * bekommt nur das erste ein Kapitel.
+   */
+  const studienKapitel = $derived.by(() => {
+    const gewaehlt = kapitel.map((k, i) => ({ k, karten: proKapitel[i] })).filter(({ k }) => k.aktiv && k.farbe === zielFarbe)
+    if (gewaehlt.length < 2) return []
+    const belegt = new Set<string>()
+    return gewaehlt.flatMap(({ k, karten }) => {
+      const linie = gemeinsamerAnfang(karten.karten)
+      if (!linie.length || belegt.has(linie.join(' '))) return []
+      belegt.add(linie.join(' '))
+      return [{ name: k.name, linie }]
+    })
+  })
+  let kapitelUebernehmen = $state(true)
 
   async function uebernehmen() {
     fehler = null
     try {
-      const { neu } = await kartei.hinzufuegen(vorschau.neu)
-      ergebnis = `${neu} ${neu === 1 ? 'Karte' : 'Karten'} ins Repertoire übernommen.`
+      const id = await zielRepertoire(ziel, zielName, zielFarbe)
+      const alle = proKapitel.filter((_, i) => kapitel[i].aktiv).flatMap((k) => k.karten)
+      const { neu } = await bibliothek.linienAufnehmen(id, alle, vorschau.neu)
+      const rep = bibliothek.repertoires.find((r) => r.id === id)
+      let angelegt = 0
+      if (kapitelUebernehmen && rep) {
+        for (const k of studienKapitel) {
+          if (rep.kapitel.some((x) => x.linie.join(' ') === k.linie.join(' '))) continue
+          await bibliothek.kapitelAnlegen(id, k.name, k.linie)
+          angelegt++
+        }
+      }
+      bibliothek.waehlen(id)
+      ergebnis =
+        `${neu} ${neu === 1 ? 'neue Karte' : 'neue Karten'} in „${rep?.name ?? zielName}“ übernommen.` +
+        (angelegt ? ` ${angelegt} ${angelegt === 1 ? 'Kapitel' : 'Kapitel'} aus der Studie angelegt.` : '')
       kapitel = []
     } catch (f) {
       fehler = `Die Karten konnten nicht gespeichert werden: ${(f as Error).message}`
@@ -220,8 +271,8 @@
       <details class="hinweise warn">
         <summary>
           {vorschau.abweichend.length === 1
-            ? 'In 1 Stellung lernst du schon einen anderen Zug. Sie bleibt unverändert.'
-            : `In ${vorschau.abweichend.length} Stellungen lernst du schon einen anderen Zug. Sie bleiben unverändert.`}
+            ? 'In 1 Stellung lernst du in diesem Repertoire schon einen anderen Zug. Sie bleibt unverändert.'
+            : `In ${vorschau.abweichend.length} Stellungen lernst du in diesem Repertoire schon einen anderen Zug. Sie bleiben unverändert.`}
         </summary>
         <ul>
           {#each vorschau.abweichend.slice(0, 8) as a, i (i)}
@@ -257,9 +308,16 @@
       </details>
     {/if}
 
+    <RepertoireZiel farbe={zielFarbe} bind:name={zielName} bind:wahl={ziel} />
+    {#if studienKapitel.length}
+      <label class="kapitelwahl">
+        <input type="checkbox" bind:checked={kapitelUebernehmen} />
+        {studienKapitel.length} Kapitel der Studie als Kapitel im Repertoire anlegen
+      </label>
+    {/if}
     <div class="knoepfe">
-      <button type="button" class="primaer" onclick={uebernehmen} disabled={!vorschau.neu.length}>
-        {vorschau.neu.length ? `${anzahl(vorschau.neu.length, 'Karte', 'Karten')} übernehmen` : 'Nichts Neues'}
+      <button type="button" class="primaer" onclick={uebernehmen} disabled={!vorschau.neu.length && !vorschau.vorhanden}>
+        {vorschau.neu.length ? `${anzahl(vorschau.neu.length, 'Karte', 'Karten')} übernehmen` : vorschau.vorhanden ? 'Ins Repertoire aufnehmen' : 'Nichts Neues'}
       </button>
       <button type="button" onclick={zuruecksetzen}>Andere Quelle</button>
     </div>
@@ -456,6 +514,13 @@
     margin: 0;
     white-space: nowrap;
     font-size: 0.78rem;
+  }
+  .kapitelwahl {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
   }
   .name {
     overflow: hidden;

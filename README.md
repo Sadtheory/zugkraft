@@ -60,14 +60,26 @@ Der Code dazu liegt in `src/lernen/austausch.ts` und `src/components/KartenAusta
 
 ## Repertoire-Editor
 
-Der Reiter „Repertoire“ zeigt das Repertoire einer Farbe als Zugbaum. Der Baum entsteht aus den Lernkarten. Eigene Züge stehen fett, Gegnerzüge grau, und ein Punkt markiert fällige Karten. Linien ohne Abzweigung stehen in einer Zeile, Abzweigungen folgen eingerückt darunter.
+Der Reiter „Repertoire“ zeigt das gerade offene Repertoire als Zugbaum. Der Baum entsteht aus den Lernkarten. Eigene Züge stehen fett, Gegnerzüge grau, und ein Punkt markiert fällige Karten. Linien ohne Abzweigung stehen in einer Zeile, Abzweigungen folgen eingerückt darunter.
 
 - Ein Klick auf einen Zug stellt die Stellung aufs Brett.
 - Spielt man von dort weiter, gleicht der Editor die Linie mit dem Repertoire ab. Neue eigene Züge lassen sich mit „Ins Repertoire übernehmen“ als Karten anlegen.
-- Weicht ein eigener Zug vom Repertoire ab, bietet der Editor an, ihn zu ersetzen. Dabei wird der alte Zweig samt Lernstand gelöscht, nach einer Rückfrage.
-- „Zweig löschen“ entfernt alle Karten ab dem gewählten Zug, ebenfalls nach einer Rückfrage.
+- Weicht ein eigener Zug vom Repertoire ab, bietet der Editor an, ihn zu ersetzen. Der alte Zweig verlässt dann dieses Repertoire, nach einer Rückfrage.
+- „Zweig löschen“ nimmt alle Karten ab dem gewählten Zug aus dem Repertoire, ebenfalls nach einer Rückfrage. Samt Lernstand gelöscht wird eine Karte erst, wenn sie in keinem anderen Repertoire mehr steht.
 
 Der Code dazu liegt in `src/repertoire/baum.ts`, `src/components/RepertoireEditor.svelte` und `src/components/BaumZweig.svelte`.
+
+### Bibliothek: Ordner, Repertoires und Kapitel
+
+Pro Farbe kann es beliebig viele Repertoires geben, etwa ein ganzes 1. e4-Repertoire und ein kleines Experiment mit der London. Ein Klick auf den Namen oben im Reiter öffnet die Bibliothek. Dort legt man Ordner und Repertoires an, benennt sie um, verschiebt sie und löscht sie.
+
+- **Gemeinsame Karten:** Gleicher Zug in gleicher Stellung ist genau eine Karte mit einem Lernstand, auch wenn er in mehreren Repertoires steht. Innerhalb eines Repertoires gibt es pro Stellung einen eigenen Zug, verschiedene Repertoires dürfen verschiedene Züge haben.
+- **Kapitel:** Ein Kapitel beginnt bei einer Stellung, etwa „gegen Sizilianisch“ ab 1. e4 c5. Alle Linien ab dort gehören dazu, auch neue. „+ Kapitel ab hier“ legt eins an der Stellung auf dem Brett an, „Vorschläge“ schlägt Kapitel nach den Lichess-Namen vor. Ein Klick auf ein Kapitel filtert den Baum.
+- **Klauen und Import** fragen nach dem Ziel: ein neues oder ein vorhandenes Repertoire. Kapitel einer Lichess-Studie werden auf Wunsch Kapitel im Repertoire.
+- **Training:** „Training starten“ mischt die fälligen Karten aller Repertoires oder fragt nur einen gewählten Ordner, ein Repertoire oder ein Kapitel ab. „▶ Üben“ fragt einen Bereich ganz ab. Die Frage zeigt, aus welchem Repertoire die Karte stammt, und der Zug eines anderen Repertoires zählt nicht als Fehler.
+- Beim ersten Start landen vorhandene Karten in den Repertoires „Weiß“ und „Schwarz“. Die Sicherungsdatei enthält Ordner, Repertoires und Kapitel.
+
+Der Code dazu liegt in `src/lernen/bibliothek.svelte.ts`, `src/repertoire/kapitel.ts`, `src/components/Bibliothek.svelte` und `src/components/RepertoireZiel.svelte`.
 
 ### Import aus Lichess-Studien und PGN
 

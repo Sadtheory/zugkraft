@@ -44,16 +44,18 @@ class Kartei {
   }
 
   /**
-   * Fügt Karten hinzu. Gibt es für dieselbe Farbe in derselben Stellung schon
-   * eine Karte, bleibt die alte samt Lernstand erhalten.
+   * Fügt Karten hinzu. Gibt es dieselbe Karte (Farbe, Stellung und Zug) schon, bleibt
+   * die alte samt Lernstand erhalten. Verschiedene Züge in derselben Stellung dürfen
+   * nebeneinander stehen, etwa 1. e4 im einen und 1. d4 im anderen Repertoire. Dass ein
+   * Repertoire in jeder Stellung nur einen eigenen Zug hat, regelt die Bibliothek.
    */
   async hinzufuegen(neue: Lernkarte[]): Promise<Hinzugefuegt> {
     // Einfache Kopie, falls Karten aus einem reaktiven Zustand kommen (Proxys sind nicht speicherbar)
     neue = $state.snapshot(neue) as Lernkarte[]
-    const belegt = new Set(this.karten.map((k) => `${k.farbe}|${k.stellung}`))
+    const belegt = new Set(this.karten.map((k) => k.id))
     const aufnehmen: Lernkarte[] = []
     for (const karte of neue) {
-      const schluessel = `${karte.farbe}|${karte.stellung}`
+      const schluessel = karte.id
       if (belegt.has(schluessel)) continue
       belegt.add(schluessel)
       aufnehmen.push(karte)
@@ -89,23 +91,28 @@ class Kartei {
 
   /**
    * Führt importierte Karten mit der Kartei zusammen:
-   * - neue Stellung: Karte wird aufgenommen
+   * - neue Karte: wird aufgenommen
    * - gleiche Karte: der Lernstand mit der jüngeren letzten Wiederholung gewinnt
-   * - gleiche Stellung, anderer Zug: die vorhandene Karte bleibt, die importierte wird übersprungen
+   * Eine Karte mit anderem Zug in derselben Stellung ist eine eigene Karte. Ohne
+   * Repertoire aus der Sicherung landet sie im Standard-Repertoire ihrer Farbe,
+   * dort zählt sie als abweichend und bleibt außen vor.
    */
-  async importieren(importiert: Lernkarte[]): Promise<Importergebnis> {
-    const nachStellung = new Map(this.karten.map((k) => [`${k.farbe}|${k.stellung}`, k]))
+  async importieren(importiert: Lernkarte[], erlaubt?: Set<string>): Promise<Importergebnis> {
+    const nachStellung = new Map(this.karten.map((k) => [k.id, k]))
+    const belegteStellungen = new Set(this.karten.map((k) => `${k.farbe}|${k.stellung}`))
     const ergebnis: Importergebnis = { neu: 0, aktualisiert: 0, unveraendert: 0, abweichend: 0 }
     const speichern: Lernkarte[] = []
 
     for (const karte of importiert) {
-      const schluessel = `${karte.farbe}|${karte.stellung}`
+      const schluessel = karte.id
       const vorhanden = nachStellung.get(schluessel)
       if (!vorhanden) {
+        // Eine neue Karte in einer belegten Stellung braucht ein Repertoire aus der Sicherung
+        if (belegteStellungen.has(`${karte.farbe}|${karte.stellung}`) && !erlaubt?.has(karte.id)) {
+          ergebnis.abweichend++
+          continue
+        }
         ergebnis.neu++
-      } else if (vorhanden.san !== karte.san) {
-        ergebnis.abweichend++
-        continue
       } else if (zuletztGeuebt(karte) > zuletztGeuebt(vorhanden)) {
         ergebnis.aktualisiert++
       } else {
@@ -124,7 +131,7 @@ class Kartei {
     return ergebnis
   }
 
-  /** Gibt es für diese Farbe in dieser Stellung schon eine Karte? */
+  /** Gibt es für diese Farbe in dieser Stellung schon eine Karte, egal mit welchem Zug? */
   hatStellung(farbe: string, stellung: string): boolean {
     return this.karten.some((k) => k.farbe === farbe && k.stellung === stellung)
   }

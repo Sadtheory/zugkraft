@@ -127,8 +127,16 @@ export function kapitelAlsPgn(wurzel: ExportKnoten, namen: Namensliste, angaben:
 
 /** Dateiname ohne Zeichen, die Windows nicht mag */
 export function pgnDateiname(titel: string, farbe: Farbe): string {
-  const sauber = titel.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase()
-  return `zugkraft-${sauber}-${farbe === 'white' ? 'weiss' : 'schwarz'}.pgn`
+  // Umlaute und ß werden umschrieben, damit der Name überall lesbar bleibt
+  const umschrift: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }
+  const sauber = titel
+    .toLowerCase()
+    .replace(/[äöüß]/g, (z) => umschrift[z])
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-|-$/g, '')
+  const farbname = farbe === 'white' ? 'weiss' : 'schwarz'
+  // Heißt das Repertoire schon nach seiner Farbe, etwa "Weiß", kommt sie nicht doppelt vor
+  return sauber.split('-').includes(farbname) ? `zugkraft-${sauber}.pgn` : `zugkraft-${sauber}-${farbname}.pgn`
 }
 
 /** Macht aus dem eigenen Repertoire-Baum einen Exportbaum, mit den Kommentaren der Karten */

@@ -1,14 +1,15 @@
 // Lokaler Speicher in IndexedDB für Repertoires, Lernkarten und abgefragte Theorie
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
-import type { Lernkarte, Repertoire } from '../repertoire/typen'
+import type { Lernkarte, Mappe, Repertoire } from '../repertoire/typen'
 import type { TheorieStellung } from '../analyse/theorie'
 
 const DB_NAME = 'zugkraft'
 // Version 2: Ablage "theorie" als Zwischenspeicher für den Opening Explorer
-const DB_VERSION = 2
+// Version 3: Ablage "mappen" für die Ordner der Bibliothek
+const DB_VERSION = 3
 
-type Ablage = 'repertoires' | 'karten' | 'theorie'
+type Ablage = 'repertoires' | 'mappen' | 'karten' | 'theorie'
 
 let verbindung: Promise<IDBDatabase> | null = null
 
@@ -19,6 +20,9 @@ function oeffnen(): Promise<IDBDatabase> {
       const db = anfrage.result
       if (!db.objectStoreNames.contains('repertoires')) {
         db.createObjectStore('repertoires', { keyPath: 'id' })
+      }
+      if (!db.objectStoreNames.contains('mappen')) {
+        db.createObjectStore('mappen', { keyPath: 'id' })
       }
       if (!db.objectStoreNames.contains('karten')) {
         const karten = db.createObjectStore('karten', { keyPath: 'id' })
@@ -54,6 +58,22 @@ export async function repertoireSpeichern(rep: Repertoire): Promise<void> {
 
 export async function alleRepertoires(): Promise<Repertoire[]> {
   return (await transaktion<Repertoire[]>('repertoires', 'readonly', (s) => s.getAll())) ?? []
+}
+
+export async function repertoireLoeschen(id: string): Promise<void> {
+  await transaktion('repertoires', 'readwrite', (s) => s.delete(id))
+}
+
+export async function mappeSpeichern(mappe: Mappe): Promise<void> {
+  await transaktion('mappen', 'readwrite', (s) => s.put(mappe))
+}
+
+export async function alleMappen(): Promise<Mappe[]> {
+  return (await transaktion<Mappe[]>('mappen', 'readonly', (s) => s.getAll())) ?? []
+}
+
+export async function mappeLoeschen(id: string): Promise<void> {
+  await transaktion('mappen', 'readwrite', (s) => s.delete(id))
 }
 
 export async function kartenSpeichern(karten: Lernkarte[]): Promise<void> {
