@@ -12,6 +12,7 @@
   import EngineRegler from './components/EngineRegler.svelte'
   import EngineAnzeige from './components/EngineAnzeige.svelte'
   import Zugwahl, { type Fortsetzung } from './components/Zugwahl.svelte'
+  import EroeffnungsBaum from './components/EroeffnungsBaum.svelte'
   import { baueBaum, findeKnoten } from './repertoire/baum'
   import { diebVorschau } from './analyse/diebVorschau.svelte'
   import { engine } from './engine/stockfish.svelte'
@@ -44,6 +45,17 @@
   let theorieAnalyse = $state<ReturnType<typeof TheorieAnalyse> | null>(null)
   let repertoireAbgleich = $state<ReturnType<typeof RepertoireAbgleich> | null>(null)
   let trainingLaeuft = $state(false)
+
+  /** Farbe des eigenen Eröffnungsbaums links, folgt dem Repertoire-Editor */
+  let baumFarbe = $state<Farbe>('white')
+  $effect(() => {
+    baumFarbe = repertoireFarbe
+  })
+  // Links stehen die Eröffnungen des geklauten Repertoires, sonst die eigenen
+  const eroeffnungsWurzel = $derived(
+    diebVorschau.wurzel ?? (kartei.karten.some((k) => k.farbe === baumFarbe) ? baueBaum(kartei.karten, baumFarbe) : null),
+  )
+  const eroeffnungsFarbe = $derived(diebVorschau.wurzel ? diebVorschau.farbe : baumFarbe)
 
   // Stockfish rechnet immer die Stellung auf dem Brett, im Training macht sie Pause
   $effect(() => {
@@ -287,6 +299,26 @@
         <p class="tastenhilfe">
           ← → Zug zurück und vor · Pos1 und Ende springen{#if reiter === 'repertoire'}{' · ↑ ↓ Variante wechseln'}{:else if reiter === 'analyse'}{' · ↑ ↓ nächster Eintrag'}{/if}
         </p>
+      </section>
+
+      <section class="karte eroeffnungen">
+        <div class="kopfzeile">
+          <h2>{diebVorschau.wurzel ? `Eröffnungen von ${diebVorschau.name}` : 'Eröffnungen'}</h2>
+          {#if !diebVorschau.wurzel}
+            <div class="farbwahl" role="group" aria-label="Farbe des Eröffnungsbaums">
+              <button type="button" class:an={baumFarbe === 'white'} aria-pressed={baumFarbe === 'white'} onclick={() => (baumFarbe = repertoireFarbe = 'white')}>Weiß</button>
+              <button type="button" class:an={baumFarbe === 'black'} aria-pressed={baumFarbe === 'black'} onclick={() => (baumFarbe = repertoireFarbe = 'black')}>Schwarz</button>
+            </div>
+          {/if}
+        </div>
+        <EroeffnungsBaum
+          wurzel={eroeffnungsWurzel}
+          linie={angezeigt.slice(0, startHalbzug === 0 ? verlauf.length : 0)}
+          gesperrt={trainingLaeuft}
+          leerText={baumFarbe === 'white' ? 'Noch keine Linien als Weiß. Gespeicherte Linien erscheinen hier nach ihren Lichess-Namen geordnet.' : 'Noch keine Linien als Schwarz. Gespeicherte Linien erscheinen hier nach ihren Lichess-Namen geordnet.'}
+          waehle={(pfad) => brett?.setzeLinie(pfad, eroeffnungsFarbe)}
+        />
+        <p class="tastenhilfe">Ein neuer Name bei Lichess beginnt ein neues Blatt. Ein Klick stellt die Linie aufs Brett und zeigt ihre Züge rechts im Baum.</p>
       </section>
 
       {#if !trainingLaeuft && reiter !== 'repertoire' && verlauf.length && startHalbzug === 0}
@@ -593,6 +625,37 @@
   .links {
     justify-self: end;
     width: min(100%, 260px);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .kopfzeile {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .farbwahl {
+    display: flex;
+    gap: 2px;
+    background: var(--rand);
+    border-radius: 6px;
+    padding: 2px;
+  }
+  .farbwahl button {
+    font: inherit;
+    font-size: 0.72rem;
+    padding: 0.1rem 0.45rem;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: var(--text-leise);
+    cursor: pointer;
+  }
+  .farbwahl button.an {
+    background: var(--flaeche);
+    color: var(--text);
   }
   .rechts {
     justify-self: start;
@@ -712,7 +775,7 @@
     font-weight: 700;
   }
   .speichern {
-    margin-top: 1rem;
+    margin-top: 0;
   }
   .knoepfe {
     display: flex;

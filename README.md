@@ -104,6 +104,14 @@ Unter „Deine Karten“ stehen die Karten in Ordnern: erst Weiß und Schwarz, d
 
 Im Reiter „Partien“ legt „Auf dem Brett“ eine eigene Partie auf das Brett, an der Stelle, an der sie das Repertoire verlassen hat. Von dort geht man mit den Pfeiltasten durch die ganze Partie. ↑ und ↓ springen in beiden Auswertungen („Mein Repertoire“ und „Meistertheorie“) zum vorigen oder nächsten Eintrag und legen ihn gleich aufs Brett, mitsamt der Linie ab der Grundstellung.
 
+## Eröffnungsbaum
+
+Links unter der Zugliste ordnet der Kasten „Eröffnungen“ die Linien nach ihren Lichess-Namen. Die Regel: Ändert sich nach einem Zug der Name, den Lichess der Stellung gibt, beginnt ein neues Blatt. Stellungen ohne eigenen Namen erben den Namen davor. Springt Lichess auf einen allgemeineren Namen zurück, etwa nach 3. d4 wieder auf „Sicilian Defense“, entsteht kein neues Blatt. Links stehen nur Namen. Ein Klick stellt die Linie aufs Brett und markiert ihren Zug rechts im Zugbaum.
+
+Ohne Klauen zeigt der Baum das eigene Repertoire, mit einem Schalter für Weiß und Schwarz. Beim Klauen zeigt er nur die Eröffnungen, die die Person gespielt hat, passend zu den Reglern der Vorschau. Im Training ist er nicht anklickbar.
+
+Die Namen stammen aus der freien Eröffnungsliste von Lichess ([lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0). `scripts/eroeffnungen-erzeugen.mjs` macht daraus `src/daten/eroeffnungen.json` (Stellung → Name). Die App lädt diese Datei erst, wenn der Baum sie braucht.
+
 ## Repertoire klauen
 
 Im Reiter „Repertoire“ öffnet der Knopf „Klauen“ eine Ansicht, mit der man das Repertoire einer anderen Person übernimmt. Man gibt ihren Lichess-Namen ein, wählt die Farbe, die Zeitkontrollen und wie viele Partien (100, 300 oder 1000) geladen werden. Zugkraft lädt die öffentlichen Partien und legt sie zu einem Zugbaum mit Statistik zusammen.

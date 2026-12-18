@@ -10,6 +10,8 @@ class DiebVorschau {
   farbe = $state<Farbe>('white')
   /** Folgezüge je Stellung, Schlüssel sind die Züge ab der Grundstellung, etwa "e4 c5" */
   private folgen = $state.raw(new Map<string, string[]>())
+  /** der ganze geklaute Zugbaum, für den Eröffnungsbaum links */
+  wurzel = $state.raw<PgnKnoten | null>(null)
 
   /** Übernimmt den Baum der Vorschau */
   setzen(name: string, farbe: Farbe, wurzel: PgnKnoten): void {
@@ -22,11 +24,13 @@ class DiebVorschau {
     this.name = name
     this.farbe = farbe
     this.folgen = folgen
+    this.wurzel = wurzel
   }
 
   leeren(): void {
     this.name = ''
     this.folgen = new Map()
+    this.wurzel = null
   }
 
   /** Folgezüge in der Stellung nach diesen Zügen */
