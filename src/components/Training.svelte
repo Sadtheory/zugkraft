@@ -36,6 +36,8 @@
   let hinweisGenutzt = $state(false)
   let korrektur = $state(false)
   let wartetAufWeiter = $state(false)
+  /** so viele Züge der Linie stehen gerade auf dem Brett, beim Zurückblättern weniger als alle */
+  let ansicht = $state(0)
   let sitzung: Sitzung | null = null
   let startzeit = 0
 
@@ -66,6 +68,7 @@
     hinweisGenutzt = false
     korrektur = false
     wartetAufWeiter = false
+    ansicht = 0
     if (!karte || !brett) {
       phase = 'fertig'
       brett?.sperren(false)
@@ -74,8 +77,44 @@
     phase = 'vorspielen'
     const fertig = await brett.spieleLinie(karte.linie, karte.farbe)
     if (!fertig) return
+    zurFrage()
+  }
+
+  function zurFrage() {
+    if (!karte) return
     phase = 'frage'
+    ansicht = karte.linie.length
     startzeit = Date.now()
+  }
+
+  /**
+   * Pfeiltasten im Training. Links blättert in der Linie der Karte zurück, rechts wieder
+   * vor bis zur Frage. Nur dort nimmt das Brett einen Zug an, die Antwort bleibt verborgen.
+   * Rechts überspringt außerdem das Vorspielen und ersetzt den Knopf "Weiter".
+   * Gibt zurück, ob die Taste etwas bewirkt hat.
+   */
+  export function taste(key: string): boolean {
+    if (!karte || !brett) return false
+    if (key === 'ArrowRight' && wartetAufWeiter) {
+      weiter()
+      return true
+    }
+    if (key === 'ArrowRight' && phase === 'vorspielen') {
+      // Das Vorspielen abbrechen und die Stellung gleich aufstellen
+      brett.setzeLinie(karte.linie, karte.farbe)
+      zurFrage()
+      return true
+    }
+    if (phase !== 'frage' || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return false
+    const ziel = key === 'ArrowLeft' ? Math.max(0, ansicht - 1) : Math.min(karte.linie.length, ansicht + 1)
+    if (ziel === ansicht) return true
+    ansicht = ziel
+    brett.setzeLinie(karte.linie.slice(0, ziel))
+    const anDerFrage = ziel === karte.linie.length
+    brett.sperren(!anDerFrage)
+    // Zurück an der Frage: einen schon gezeigten Pfeil wieder einblenden
+    if (anDerFrage && (korrektur || hinweisGenutzt)) richtigenZugZeigen()
+    return true
   }
 
   function richtigenZugZeigen() {

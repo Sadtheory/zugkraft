@@ -115,11 +115,21 @@
     return liste
   }
 
-  /** Einen Zug vor: bei einer Fortsetzung direkt, bei mehreren mit Auswahlfenster */
+  /** Ab so vielen Fortsetzungen fragt der Explorer-Reiter nicht mehr, sondern spielt den häufigsten Zug */
+  const EXPLORER_OHNE_AUSWAHL = 4
+
+  /**
+   * Einen Zug vor: bei einer Fortsetzung direkt, bei mehreren mit Auswahlfenster.
+   * Im Explorer-Reiter mit vielen Fortsetzungen geht es ohne Fenster weiter: mit
+   * dem Zug der gemerkten Linie, sonst mit dem meistgespielten Zug.
+   */
   function vor() {
     if (trainingLaeuft) return
     const liste = fortsetzungen()
-    if (liste.length === 1) brett?.spieleZug(liste[0].san)
+    if (reiter === 'explorer' && liste.length >= EXPLORER_OHNE_AUSWAHL) {
+      const san = brett?.gemerkterZug() ?? explorerZuege[0]?.san
+      if (san) brett?.spieleZug(san)
+    } else if (liste.length === 1) brett?.spieleZug(liste[0].san)
     else if (liste.length > 1) zugwahl = liste
   }
 
@@ -130,9 +140,14 @@
 
   /** Pfeiltasten auf der ganzen Seite, außer beim Tippen in ein Feld */
   function taste(e: KeyboardEvent) {
-    if (zugwahl || trainingLaeuft || e.ctrlKey || e.altKey || e.metaKey) return
+    if (zugwahl || e.ctrlKey || e.altKey || e.metaKey) return
     const ziel = e.target as HTMLElement | null
     if (ziel?.closest('input, textarea, select, [contenteditable="true"]')) return
+    // Im Training entscheidet die Trainingsansicht, was die Pfeile tun
+    if (trainingLaeuft) {
+      if (training?.taste(e.key)) e.preventDefault()
+      return
+    }
     if (e.key === 'ArrowLeft') brett?.zurueck()
     else if (e.key === 'ArrowRight') vor()
     else if (e.key === 'Home') brett?.zumAnfang()

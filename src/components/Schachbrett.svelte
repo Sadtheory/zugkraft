@@ -69,8 +69,10 @@
   export function zurueck() {
     brett?.zurueck()
   }
+  /** Grundstellung und frischer Anfang: die gemerkte Linie wird vergessen */
   export function neu() {
     brett?.neu()
+    linie = []
   }
   export function drehen() {
     brett?.drehen()
