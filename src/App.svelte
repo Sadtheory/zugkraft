@@ -16,6 +16,7 @@
   import { diebVorschau } from './analyse/diebVorschau.svelte'
   import { engine } from './engine/stockfish.svelte'
   import type { Vorgabe } from './components/Schachbrett.svelte'
+  import type { BrettAnzeige } from './components/Training.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
   import { kartei } from './lernen/kartei.svelte'
   import { kartenAusLinie } from './repertoire/karten'
@@ -39,6 +40,7 @@
   let repertoireFarbe = $state<Farbe>('white')
   let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
   let training = $state<ReturnType<typeof Training> | null>(null)
+  let trainingAnzeige = $state<BrettAnzeige | null>(null)
   let theorieAnalyse = $state<ReturnType<typeof TheorieAnalyse> | null>(null)
   let repertoireAbgleich = $state<ReturnType<typeof RepertoireAbgleich> | null>(null)
   let trainingLaeuft = $state(false)
@@ -301,13 +303,33 @@
     </aside>
 
     <section class="mitte">
-      <Schachbrett
-        bind:this={brett}
-        {vorgabe}
-        bind:linie
-        beiAenderung={(neueFen, neuerVerlauf) => ((fen = neueFen), (verlauf = neuerVerlauf))}
-        nachZug={(san) => trainingLaeuft && training?.zugGespielt(san)}
-      />
+      {#if trainingAnzeige}
+        <!-- Im Training steht der Status direkt über dem Brett, am Handy ohne Scrollen sichtbar -->
+        <div class="trainingsstatus {trainingAnzeige.art}" aria-live="polite">{trainingAnzeige.status}</div>
+      {/if}
+      <div class="brettstapel">
+        <Schachbrett
+          bind:this={brett}
+          {vorgabe}
+          bind:linie
+          beiAenderung={(neueFen, neuerVerlauf) => ((fen = neueFen), (verlauf = neuerVerlauf))}
+          nachZug={(san) => trainingLaeuft && training?.zugGespielt(san)}
+        />
+        {#if trainingAnzeige?.banner}
+          <div class="fehlerbanner">{trainingAnzeige.banner}</div>
+        {/if}
+        {#if trainingAnzeige?.weiter}
+          <!-- Weiter-Karte: ein Tipp irgendwo, Enter, Leertaste oder Pfeil rechts -->
+          <button type="button" class="weiterschleier" onclick={() => training?.weiter()} aria-label="Weiter zur nächsten Karte">
+            <span class="weiterkarte">
+              <span class="weitertitel">{trainingAnzeige.weiter.titel}</span>
+              {#if trainingAnzeige.weiter.text}<span class="weitertext">{trainingAnzeige.weiter.text}</span>{/if}
+              <span class="weiterknopf">Weiter</span>
+              <span class="weitertipp">oder Enter · Leertaste · → · irgendwo tippen</span>
+            </span>
+          </button>
+        {/if}
+      </div>
       <div class="werkzeuge">
         <button type="button" disabled={trainingLaeuft} onclick={() => brett?.zurueck()} title="Letzten Zug zurücknehmen (Pfeil links)">↶ Zurück</button>
         <button type="button" disabled={trainingLaeuft} onclick={vor} title="Einen Zug vor, bei mehreren Fortsetzungen mit Auswahl (Pfeil rechts)">Vor ↷</button>
@@ -331,7 +353,7 @@
       <div class="inhalt">
         <!-- Alle bleiben eingehängt, damit eine laufende Auswertung beim Wechseln nicht abbricht -->
         <div hidden={reiter !== 'training'}>
-          <Training bind:this={training} bind:laeuft={trainingLaeuft} {brett} aktiv={reiter === 'training'} zurAnalyse={() => ((reiter = 'analyse'), (partienGegen = 'theorie'))} />
+          <Training bind:this={training} bind:laeuft={trainingLaeuft} bind:anzeige={trainingAnzeige} {brett} aktiv={reiter === 'training'} zurAnalyse={() => ((reiter = 'analyse'), (partienGegen = 'theorie'))} />
         </div>
         <div hidden={reiter !== 'repertoire'}>
           <RepertoireEditor {brett} {verlauf} vomStart={startHalbzug === 0} bind:farbe={repertoireFarbe} />
@@ -453,6 +475,98 @@
     display: flex;
     flex-direction: column;
     gap: 1rem;
+  }
+  .trainingsstatus {
+    padding: 0.55rem 0.9rem;
+    border-radius: var(--radius-klein);
+    border: 1px solid var(--rand);
+    background: var(--flaeche);
+    color: var(--text-leise);
+    font-weight: 600;
+    margin-bottom: -0.4rem;
+  }
+  .trainingsstatus.gut {
+    background: var(--gut-flaeche);
+    border-color: rgba(74, 222, 128, 0.35);
+    color: var(--gut);
+  }
+  .trainingsstatus.schlecht {
+    background: var(--schlecht-flaeche);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: var(--schlecht);
+  }
+  .brettstapel {
+    position: relative;
+  }
+  /* Fehlerhinweis oben auf dem Brett, das Brett darunter bleibt bedienbar */
+  .fehlerbanner {
+    position: absolute;
+    top: 0.6rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    pointer-events: none;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(40, 14, 16, 0.92);
+    border: 1px solid rgba(248, 113, 113, 0.6);
+    color: #fecaca;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+  .weiterschleier {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    padding: 8%;
+    border: none;
+    border-radius: 0;
+    background: rgba(10, 12, 16, 0.4);
+    cursor: pointer;
+  }
+  .weiterschleier:hover:not(:disabled) {
+    background: rgba(10, 12, 16, 0.45);
+  }
+  .weiterkarte {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    width: min(100%, 26rem);
+    padding: 1.1rem 1.2rem;
+    border-radius: var(--radius);
+    background: var(--flaeche-hoch);
+    border: 1px solid var(--rand);
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5);
+    text-align: left;
+    color: var(--text);
+  }
+  .weitertitel {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--gut);
+  }
+  .weitertext {
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--text-leise);
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  .weiterknopf {
+    padding: 0.7rem;
+    border-radius: var(--radius-klein);
+    background: var(--akzent);
+    color: #0b0f1a;
+    font-weight: 700;
+    text-align: center;
+  }
+  .weitertipp {
+    font-size: 0.75rem;
+    color: var(--text-sehr-leise);
+    text-align: center;
   }
   .werkzeuge {
     display: flex;
