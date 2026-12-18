@@ -31,6 +31,20 @@
     liste?.children[index]?.scrollIntoView({ block: 'nearest' })
   })
 
+  /**
+   * Die Maus wählt nur, wenn sie wirklich bewegt wird. Öffnet sich das Fenster unter
+   * einem ruhenden Zeiger, schickt der Browser trotzdem Mausereignisse, und sonst wäre
+   * plötzlich eine andere Zeile gewählt als die erste.
+   */
+  let mausStart: { x: number; y: number } | null = null
+  function maus(e: MouseEvent, i: number) {
+    if (!mausStart) {
+      mausStart = { x: e.clientX, y: e.clientY }
+      return
+    }
+    if (e.clientX !== mausStart.x || e.clientY !== mausStart.y) index = i
+  }
+
   /** Tastatur gilt für das ganze Fenster, solange es offen ist */
   function taste(e: KeyboardEvent) {
     const n = zuege.length
@@ -58,7 +72,7 @@
     <ul bind:this={liste} role="listbox" aria-label="Fortsetzungen">
       {#each zuege as z, i (z.san)}
         <li role="option" aria-selected={i === index}>
-          <button type="button" class:aktiv={i === index} onclick={() => waehlen(z.san)} onmouseenter={() => (index = i)}>
+          <button type="button" class:aktiv={i === index} onclick={() => waehlen(z.san)} onmousemove={(e) => maus(e, i)}>
             <span class="nummer">{i + 1}</span>
             <span class="san">{z.text}</span>
             <span class="quelle">{z.quellen.join(' · ')}</span>
