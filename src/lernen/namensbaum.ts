@@ -54,13 +54,20 @@ export function kurzName(name: string, eltern: string): string {
   return name
 }
 
-/** Baut den Namensbaum. Die Wurzel hat keinen Namen und trägt die obersten Eröffnungen. */
-export function baueNamensbaum(wurzel: Zugknoten, namen: Namensliste): Namensknoten {
+/**
+ * Baut den Namensbaum. Die Wurzel hat keinen Namen und trägt die obersten Eröffnungen.
+ * `beiLinie` erfährt für jede ganze Linie, unter welchem Namen sie endet.
+ */
+export function baueNamensbaum<K extends Zugknoten>(
+  wurzel: K,
+  namen: Namensliste,
+  beiLinie?: (linie: K[], name: Namensknoten) => void,
+): Namensknoten {
   const oben: Namensknoten = { name: '', kurz: '', pfad: [], linien: 0, kinder: [] }
   const brett = new Chess()
 
-  const besuche = (knoten: Zugknoten, pfad: string[], aktuell: Namensknoten, kette: Namensknoten[]) => {
-    for (const kind of knoten.kinder) {
+  const besuche = (knoten: K, pfad: string[], aktuell: Namensknoten, kette: Namensknoten[], linie: K[]) => {
+    for (const kind of knoten.kinder as K[]) {
       let zug
       try {
         zug = brett.move(kind.san)
@@ -78,8 +85,11 @@ export function baueNamensbaum(wurzel: Zugknoten, namen: Namensliste): Namenskno
         ziel = aktuell.kinder.find((k) => k.name === name) ?? neu(aktuell, name, neuerPfad)
         neueKette = [...kette, ziel]
       }
-      if (kind.kinder.length) besuche(kind, neuerPfad, ziel, neueKette)
-      else neueKette.forEach((k) => k.linien++)
+      if (kind.kinder.length) besuche(kind, neuerPfad, ziel, neueKette, [...linie, kind])
+      else {
+        neueKette.forEach((k) => k.linien++)
+        beiLinie?.([...linie, kind], ziel)
+      }
       if (zug) brett.undo()
     }
   }
@@ -90,7 +100,7 @@ export function baueNamensbaum(wurzel: Zugknoten, namen: Namensliste): Namenskno
     return knoten
   }
 
-  besuche(wurzel, [], oben, [oben])
+  besuche(wurzel, [], oben, [oben], [])
   const sortiere = (k: Namensknoten) => {
     k.kinder.sort((a, b) => b.linien - a.linien)
     k.kinder.forEach(sortiere)

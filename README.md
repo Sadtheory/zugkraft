@@ -112,6 +112,10 @@ Ohne Klauen zeigt der Baum das eigene Repertoire, mit einem Schalter für Weiß 
 
 Die Namen stammen aus der freien Eröffnungsliste von Lichess ([lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0). `scripts/eroeffnungen-erzeugen.mjs` macht daraus `src/daten/eroeffnungen.json` (Stellung → Name). Die App lädt diese Datei erst, wenn der Baum sie braucht.
 
+## PGN-Export
+
+Ein Repertoire lässt sich als PGN-Datei herunterladen, für eine Lichess-Studie oder für ChessBase. Im Repertoire-Editor exportiert „↓ PGN“ die gewählte Farbe, in der Klau-Vorschau „↓ Als PGN“ das geklaute Repertoire. Jede Linie kommt in das Kapitel des Lichess-Namens, unter dem sie endet, wie im Eröffnungsbaum. Abzweigungen innerhalb eines Kapitels werden Varianten. Jedes Kapitel trägt Eröffnung, Kapitelname (`ChapterName`) und Brettausrichtung im Kopf, Kommentare der Lernkarten und des Klauens kommen mit. Eine Lichess-Studie fasst höchstens 64 Kapitel, darauf weist die Meldung nach dem Export hin.
+
 ## Repertoire klauen
 
 Im Reiter „Repertoire“ öffnet der Knopf „Klauen“ eine Ansicht, mit der man das Repertoire einer anderen Person übernimmt. Man gibt ihren Lichess-Namen ein, wählt die Farbe, die Zeitkontrollen und wie viele Partien (100, 300 oder 1000) geladen werden. Zugkraft lädt die öffentlichen Partien und legt sie zu einem Zugbaum mit Statistik zusammen.
