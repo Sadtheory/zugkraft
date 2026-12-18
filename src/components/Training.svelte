@@ -164,6 +164,10 @@
       zurFrage()
       return true
     }
+    if (phase === 'frage' && (key === 'h' || key === 'H')) {
+      hinweis()
+      return true
+    }
     if (phase !== 'frage' || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return false
     const ziel = key === 'ArrowLeft' ? Math.max(0, ansicht - 1) : Math.min(karte.linie.length, ansicht + 1)
     if (ziel === ansicht) return true
@@ -172,7 +176,9 @@
     const anDerFrage = ziel === karte.linie.length
     brett.sperren(!anDerFrage)
     // Zurück an der Frage: einen schon gezeigten Pfeil wieder einblenden
-    if (anDerFrage && (korrektur || hinweisGenutzt)) richtigenZugZeigen()
+    // Nach einem Fehler die Pfeile, nach einem Hinweis das Zielfeld
+    if (anDerFrage && korrektur) richtigenZugZeigen()
+    else if (anDerFrage && hinweisGenutzt) zielfeldZeigen()
     return true
   }
 
@@ -239,9 +245,15 @@
     }
   }
 
+  /** Der Hinweis verrät nicht den Zug, er markiert nur, wo die Figur landen soll */
   function hinweis() {
+    if (phase !== 'frage' || hinweisGenutzt || korrektur) return
     hinweisGenutzt = true
-    richtigenZugZeigen()
+    zielfeldZeigen()
+  }
+
+  function zielfeldZeigen() {
+    if (karte) brett?.zeigeZielfelder(karte.san)
   }
 
   function abbrechen() {
@@ -389,10 +401,10 @@
     {/if}
 
     <div class="aktionen">
-      <button type="button" onclick={hinweis} disabled={phase !== 'frage' || hinweisGenutzt || korrektur}>Hinweis</button>
+      <button type="button" onclick={hinweis} disabled={phase !== 'frage' || hinweisGenutzt || korrektur} title="Markiert das Feld, auf dem deine Figur landen soll (Taste H)">Hinweis (H)</button>
       <button type="button" onclick={abbrechen}>Beenden</button>
     </div>
-    <p class="hinweistext">Mit Hinweis oder nach mehr als {ZOEGERN_SEKUNDEN} Sekunden zählt eine richtige Antwort als schwer. Die Karte kommt dann früher wieder.</p>
+    <p class="hinweistext">Der Hinweis markiert grün, wo deine Figur landen soll, bei einer Rochade die Felder von König und Turm. Mit Hinweis oder nach mehr als {ZOEGERN_SEKUNDEN} Sekunden zählt eine richtige Antwort als schwer. Die Karte kommt dann früher wieder.</p>
   {/if}
 </section>
 

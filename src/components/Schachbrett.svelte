@@ -83,6 +83,10 @@
   export function zeigePfeile(pfeile: Pfeil[]) {
     brett?.zeigePfeile(pfeile)
   }
+  /** Hinweis: markiert nur die Zielfelder eines Zugs, null entfernt die Markierung */
+  export function zeigeZielfelder(san: string | null) {
+    brett?.zeigeZielfelder(san)
+  }
   /** Spielt eine Linie vor, mit `fortsetzen` nur die Züge nach der Stellung auf dem Brett */
   export function spieleLinie(linie: string[], orientierung: 'white' | 'black', fortsetzen = false): Promise<boolean> {
     return brett?.spieleLinie(linie, orientierung, 300, fortsetzen) ?? Promise.resolve(false)
