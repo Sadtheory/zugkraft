@@ -23,6 +23,7 @@
   import type { Farbe } from '../repertoire/typen'
   import { vergleicheMitKartei } from '../repertoire/vorschau'
   import { diebVorschau } from '../analyse/diebVorschau.svelte'
+  import { kapitelMeldung, repertoireExportieren } from '../repertoire/pgnExport'
   import type Schachbrett from './Schachbrett.svelte'
 
   interface Props {
@@ -172,6 +173,14 @@
     return `${Math.round((100 * a) / Math.max(1, b))} %`
   }
 
+  let exportMeldung = $state<string | null>(null)
+  /** Lädt die Beute als PGN-Datei herunter, ein Kapitel pro Eröffnung */
+  async function pgnExport() {
+    if (!beutePgn) return
+    const kapitel = await repertoireExportieren(beutePgn.wurzel, { titel: `Repertoire von ${spieler}`, farbe })
+    exportMeldung = kapitelMeldung(kapitel)
+  }
+
   async function uebernehmen() {
     if (!vorschau) return
     fehler = null
@@ -295,7 +304,9 @@
       <button type="button" class="primaer" disabled={!vorschau.neu.length} onclick={uebernehmen}>
         {vorschau.neu.length} {vorschau.neu.length === 1 ? 'Karte' : 'Karten'} übernehmen
       </button>
+      <button type="button" onclick={pgnExport} title="Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung">↓ Als PGN</button>
     </div>
+    {#if exportMeldung}<p class="meldung">{exportMeldung}</p>{/if}
   {:else}
     <p class="leise">
       Gib den Lichess-Namen von jemandem ein. Zugkraft lädt die Partien und baut daraus das Repertoire, das diese Person wirklich spielt.

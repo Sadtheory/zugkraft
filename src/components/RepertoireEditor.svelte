@@ -20,6 +20,7 @@
     zugMitNummer,
     type Konflikt,
   } from '../repertoire/baum'
+  import { ausRepertoireBaum, kapitelMeldung, repertoireExportieren } from '../repertoire/pgnExport'
   import type { Farbe } from '../repertoire/typen'
 
   interface Props {
@@ -98,6 +99,13 @@
     await kartei.entfernenMehrere(ids)
     brett?.setzeLinie(verlauf.slice(0, -1), farbe)
   }
+
+  let exportMeldung = $state<string | null>(null)
+  /** Lädt das Repertoire dieser Farbe als PGN-Datei herunter, ein Kapitel pro Eröffnung */
+  async function pgnExport() {
+    const kapitel = await repertoireExportieren(ausRepertoireBaum(baum), { titel: 'Mein Repertoire', farbe })
+    exportMeldung = kapitelMeldung(kapitel)
+  }
 </script>
 
 <section>
@@ -121,9 +129,12 @@
       <span class="knopfreihe">
         <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title="Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen">Klauen</button>
         <button type="button" class="importknopf" onclick={() => (importOffen = true)}>↥ Importieren</button>
+        <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={pgnExport} title="Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung">↓ PGN</button>
       </span>
     {/if}
   </div>
+
+  {#if exportMeldung && !importOffen && !diebOffen}<p class="exportmeldung">{exportMeldung}</p>{/if}
 
   {#if importOffen}
     <RepertoireImport schliessen={() => (importOffen = false)} />
@@ -303,5 +314,10 @@
   .leer {
     color: var(--text-leise);
     font-size: 0.9rem;
+  }
+  .exportmeldung {
+    margin: 0 0 0.6rem;
+    font-size: 0.82rem;
+    color: var(--text-leise);
   }
 </style>
