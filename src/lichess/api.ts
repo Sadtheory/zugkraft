@@ -80,6 +80,66 @@ export async function studienVon(benutzer: string, token?: string | null): Promi
     .sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
+/** Rechte (Scopes) eines Tokens, etwa ["study:read", "study:write"] */
+export async function tokenRechte(token: string): Promise<string[]> {
+  const antwort = await pruefe(
+    await fetch(`${LICHESS}/api/token/test`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: token }),
+  )
+  const daten = (await antwort.json()) as Record<string, { scopes?: string } | null>
+  return (daten[token]?.scopes ?? '').split(',').filter(Boolean)
+}
+
+export type Sichtbarkeit = 'private' | 'unlisted' | 'public'
+
+/** Legt eine neue Studie an (Scope study:write). Lichess erlaubt 30 neue Studien am Tag. */
+export async function studieAnlegen(token: string, name: string, sichtbarkeit: Sichtbarkeit): Promise<string> {
+  const antwort = await pruefe(
+    await fetch(`${LICHESS}/api/study`, {
+      method: 'POST',
+      headers: kopfzeilen(token),
+      body: new URLSearchParams({
+        name: name.slice(0, 100),
+        visibility: sichtbarkeit,
+        computer: 'everyone',
+        explorer: 'everyone',
+        cloneable: 'everyone',
+        shareable: 'everyone',
+        chat: 'member',
+      }),
+    }),
+  )
+  return ((await antwort.json()) as { id: string }).id
+}
+
+/** Fügt PGN als Kapitel in eine Studie ein, mehrere Partien werden mehrere Kapitel */
+export async function pgnInStudie(
+  token: string,
+  studienId: string,
+  pgn: string,
+  orientierung: 'white' | 'black',
+): Promise<{ kapitel: { id: string; name: string }[]; fehler: string | null }> {
+  const antwort = await pruefe(
+    await fetch(`${LICHESS}/api/study/${studienId}/import-pgn`, {
+      method: 'POST',
+      headers: kopfzeilen(token),
+      body: new URLSearchParams({ pgn, orientation: orientierung }),
+    }),
+  )
+  const daten = (await antwort.json()) as { chapters: { id: string; name: string }[]; error?: string | null }
+  return { kapitel: daten.chapters, fehler: daten.error ?? null }
+}
+
+/** Löscht ein Kapitel einer eigenen Studie endgültig */
+export async function kapitelLoeschen(token: string, studienId: string, kapitelId: string): Promise<void> {
+  await pruefe(await fetch(`${LICHESS}/api/study/${studienId}/${kapitelId}`, { method: 'DELETE', headers: kopfzeilen(token) }))
+}
+
+/** IDs aller Kapitel einer Studie, aus den ChapterURL-Zeilen ihres PGN-Exports */
+export async function kapitelIds(studienId: string, token: string): Promise<string[]> {
+  const pgn = await studieAlsPgn(studienId, token)
+  return [...pgn.matchAll(/\[ChapterURL "[^"]*\/study\/[A-Za-z0-9]{8}\/([A-Za-z0-9]{8})"\]/g)].map((t) => t[1])
+}
+
 /**
  * Liest Studien- und Kapitel-ID aus einem Lichess-Link,
  * etwa https://lichess.org/study/AbCd1234 oder .../study/AbCd1234/EfGh5678.

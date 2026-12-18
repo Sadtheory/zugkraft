@@ -21,6 +21,7 @@
     type Konflikt,
   } from '../repertoire/baum'
   import { ausRepertoireBaum, kapitelMeldung, repertoireExportieren } from '../repertoire/pgnExport'
+  import LichessStudie from './LichessStudie.svelte'
   import type { Farbe } from '../repertoire/typen'
 
   interface Props {
@@ -101,6 +102,7 @@
   }
 
   let exportMeldung = $state<string | null>(null)
+  let studieOffen = $state(false)
   /** Lädt das Repertoire dieser Farbe als PGN-Datei herunter, ein Kapitel pro Eröffnung */
   async function pgnExport() {
     const kapitel = await repertoireExportieren(ausRepertoireBaum(baum), { titel: 'Mein Repertoire', farbe })
@@ -130,11 +132,15 @@
         <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title="Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen">Klauen</button>
         <button type="button" class="importknopf" onclick={() => (importOffen = true)}>↥ Importieren</button>
         <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={pgnExport} title="Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung">↓ PGN</button>
+        <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen} title="Direkt als Lichess-Studie anlegen, ein Kapitel pro Eröffnung">→ Studie</button>
       </span>
     {/if}
   </div>
 
   {#if exportMeldung && !importOffen && !diebOffen}<p class="exportmeldung">{exportMeldung}</p>{/if}
+  {#if studieOffen && !importOffen && !diebOffen}
+    <LichessStudie wurzel={() => ausRepertoireBaum(baum)} titel="Mein Repertoire" {farbe} schliessen={() => (studieOffen = false)} />
+  {/if}
 
   {#if importOffen}
     <RepertoireImport schliessen={() => (importOffen = false)} />

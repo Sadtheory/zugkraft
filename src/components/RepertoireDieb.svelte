@@ -24,6 +24,7 @@
   import { vergleicheMitKartei } from '../repertoire/vorschau'
   import { diebVorschau } from '../analyse/diebVorschau.svelte'
   import { kapitelMeldung, repertoireExportieren } from '../repertoire/pgnExport'
+  import LichessStudie from './LichessStudie.svelte'
   import type Schachbrett from './Schachbrett.svelte'
 
   interface Props {
@@ -174,6 +175,7 @@
   }
 
   let exportMeldung = $state<string | null>(null)
+  let studieOffen = $state(false)
   /** Lädt die Beute als PGN-Datei herunter, ein Kapitel pro Eröffnung */
   async function pgnExport() {
     if (!beutePgn) return
@@ -305,8 +307,13 @@
         {vorschau.neu.length} {vorschau.neu.length === 1 ? 'Karte' : 'Karten'} übernehmen
       </button>
       <button type="button" onclick={pgnExport} title="Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung">↓ Als PGN</button>
+      <button type="button" onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen}>→ Lichess-Studie</button>
     </div>
     {#if exportMeldung}<p class="meldung">{exportMeldung}</p>{/if}
+    {#if studieOffen && beutePgn}
+      {@const wurzel = beutePgn.wurzel}
+      <LichessStudie wurzel={() => wurzel} titel={`Repertoire von ${spieler}`} {farbe} schliessen={() => (studieOffen = false)} />
+    {/if}
   {:else}
     <p class="leise">
       Gib den Lichess-Namen von jemandem ein. Zugkraft lädt die Partien und baut daraus das Repertoire, das diese Person wirklich spielt.

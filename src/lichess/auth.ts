@@ -6,8 +6,9 @@
 
 const LICHESS = 'https://lichess.org'
 const CLIENT_ID = 'zugkraft'
-// study:read reicht für private Studien. Öffentliche Daten brauchen gar keinen Token.
-const SCOPES = ['study:read']
+// study:read liest private Studien, study:write legt Studien an und füllt sie mit Kapiteln.
+// Öffentliche Daten brauchen gar keinen Token.
+const SCOPES = ['study:read', 'study:write']
 
 const SCHLUESSEL_VERIFIER = 'zugkraft.pkce.verifier'
 const SCHLUESSEL_STATE = 'zugkraft.pkce.state'
