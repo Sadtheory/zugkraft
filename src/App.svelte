@@ -12,7 +12,7 @@
   import EngineRegler from './components/EngineRegler.svelte'
   import EngineAnzeige from './components/EngineAnzeige.svelte'
   import Zugwahl, { type Fortsetzung } from './components/Zugwahl.svelte'
-  import { baueBaum, findeKnoten, zugMitNummer } from './repertoire/baum'
+  import { baueBaum, findeKnoten } from './repertoire/baum'
   import { diebVorschau } from './analyse/diebVorschau.svelte'
   import { engine } from './engine/stockfish.svelte'
   import type { Vorgabe } from './components/Schachbrett.svelte'
@@ -29,6 +29,8 @@
   let linie = $state<string[]>([])
   /** offenes Auswahlfenster, wenn es mehrere Fortsetzungen gibt */
   let zugwahl = $state<Fortsetzung[] | null>(null)
+  /** Züge, die der Explorer für die Stellung auf dem Brett zeigt */
+  let explorerZuege = $state<{ san: string; anteil: number }[]>([])
   let vorgabe = $state<Vorgabe | null>(null)
   let reiter = $state<'training' | 'repertoire' | 'analyse' | 'explorer'>('training')
   /** im Reiter "Partien": gegen das eigene Repertoire oder gegen die Meistertheorie */
@@ -85,21 +87,30 @@
    * gezeigte Farbe, sonst beide.
    */
   function fortsetzungen(): Fortsetzung[] {
-    if (startHalbzug !== 0) return []
     const liste: Fortsetzung[] = []
+    // Zugnummer aus der FEN, damit sie auch nach einer gesetzten Stellung stimmt
+    const halbzug = startHalbzug + verlauf.length
+    const nummer = Math.floor(halbzug / 2) + 1
     const dazu = (san: string, quelle: string) => {
       const da = liste.find((f) => f.san === san)
       if (da) da.quellen.push(quelle)
-      else liste.push({ san, text: zugMitNummer([...verlauf, san]), quellen: [quelle] })
+      else liste.push({ san, text: `${nummer}${halbzug % 2 === 0 ? '.' : '...'} ${san}`, quellen: [quelle] })
     }
-    const gemerkt = brett?.gemerkterZug()
-    if (gemerkt) dazu(gemerkt, 'gemerkte Linie')
-    // Eine offene Klau-Vorschau zählt wie ein Repertoire
-    if (diebVorschau.name) diebVorschau.folgezuege(verlauf).forEach((san) => dazu(san, `geklaut von ${diebVorschau.name}`))
-    const farben: Farbe[] = reiter === 'repertoire' ? [repertoireFarbe] : ['white', 'black']
-    for (const f of farben) {
-      const knoten = findeKnoten(baueBaum(kartei.karten, f), verlauf)
-      knoten?.kinder.forEach((k) => dazu(k.san, `Repertoire ${f === 'white' ? 'Weiß' : 'Schwarz'}`))
+    // Gemerkte Linie, Klau-Vorschau und Repertoire gelten nur ab der Grundstellung
+    if (startHalbzug === 0) {
+      const gemerkt = brett?.gemerkterZug()
+      if (gemerkt) dazu(gemerkt, 'gemerkte Linie')
+      // Eine offene Klau-Vorschau zählt wie ein Repertoire
+      if (diebVorschau.name) diebVorschau.folgezuege(verlauf).forEach((san) => dazu(san, `geklaut von ${diebVorschau.name}`))
+      const farben: Farbe[] = reiter === 'repertoire' ? [repertoireFarbe] : ['white', 'black']
+      for (const f of farben) {
+        const knoten = findeKnoten(baueBaum(kartei.karten, f), verlauf)
+        knoten?.kinder.forEach((k) => dazu(k.san, `Repertoire ${f === 'white' ? 'Weiß' : 'Schwarz'}`))
+      }
+    }
+    // Im Explorer-Reiter kommen dessen Züge dazu, die häufigsten zuerst
+    if (reiter === 'explorer') {
+      explorerZuege.forEach((z) => dazu(z.san, `Explorer ${Math.round(z.anteil)} %`))
     }
     return liste
   }
@@ -289,7 +300,7 @@
           </div>
           <div hidden={partienGegen !== 'theorie'}><TheorieAnalyse {zeigeStellung} /></div>
         </div>
-        <div hidden={reiter !== 'explorer'}><Explorer {fen} zugSpielen={(san) => brett?.spieleZug(san)} gesperrt={trainingLaeuft} /></div>
+        <div hidden={reiter !== 'explorer'}><Explorer {fen} zugSpielen={(san) => brett?.spieleZug(san)} gesperrt={trainingLaeuft} bind:zuege={explorerZuege} /></div>
       </div>
     </aside>
   </main>

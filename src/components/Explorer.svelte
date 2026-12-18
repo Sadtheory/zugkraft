@@ -12,9 +12,11 @@
     zugSpielen?: (san: string) => void
     /** true, solange Züge nicht gespielt werden dürfen, etwa im Training */
     gesperrt?: boolean
+    /** die angezeigten Züge der aktuellen Stellung mit ihrem Anteil, etwa für die Pfeiltasten */
+    zuege?: { san: string; anteil: number }[]
   }
 
-  let { fen, zugSpielen, gesperrt = false }: Props = $props()
+  let { fen, zugSpielen, gesperrt = false, zuege = $bindable([]) }: Props = $props()
 
   let datenbank = $state<'lichess' | 'masters'>('lichess')
   let daten = $state<ExplorerAntwort | null>(null)
@@ -38,6 +40,16 @@
         if (!abgebrochen) fehler = (f as Error).message
       })
     return () => (abgebrochen = true)
+  })
+
+  // Die angezeigten Züge nach außen geben, solange sie zur Stellung passen
+  $effect(() => {
+    if (!daten) {
+      zuege = []
+      return
+    }
+    const gesamt = daten.moves.reduce((summe, z) => summe + z.white + z.draws + z.black, 0)
+    zuege = daten.moves.slice(0, 10).map((z) => ({ san: z.san, anteil: anteil(z.white + z.draws + z.black, gesamt) }))
   })
 
   function anteil(n: number, gesamt: number): number {
