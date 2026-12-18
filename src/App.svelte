@@ -13,6 +13,7 @@
   import EngineAnzeige from './components/EngineAnzeige.svelte'
   import Zugwahl, { type Fortsetzung } from './components/Zugwahl.svelte'
   import { baueBaum, findeKnoten, zugMitNummer } from './repertoire/baum'
+  import { diebVorschau } from './analyse/diebVorschau.svelte'
   import { engine } from './engine/stockfish.svelte'
   import type { Vorgabe } from './components/Schachbrett.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
@@ -93,6 +94,8 @@
     }
     const gemerkt = brett?.gemerkterZug()
     if (gemerkt) dazu(gemerkt, 'gemerkte Linie')
+    // Eine offene Klau-Vorschau zählt wie ein Repertoire
+    if (diebVorschau.name) diebVorschau.folgezuege(verlauf).forEach((san) => dazu(san, `geklaut von ${diebVorschau.name}`))
     const farben: Farbe[] = reiter === 'repertoire' ? [repertoireFarbe] : ['white', 'black']
     for (const f of farben) {
       const knoten = findeKnoten(baueBaum(kartei.karten, f), verlauf)

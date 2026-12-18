@@ -90,7 +90,7 @@ Die Oberfläche dazu steckt in `src/components/RepertoireImport.svelte`.
 
 Mit den Pfeiltasten geht man auf dem Brett Zug für Zug zurück (←) und vor (→), Pos1 und Ende springen an den Anfang und ans Ende. Unter dem Brett gibt es dafür auch die Knöpfe „Zurück“ und „Vor“. Das Brett merkt sich die Linie: Nimmt man Züge zurück, stehen sie grau in der Zugliste und lassen sich mit → oder per Klick wieder vorspielen. Ein Klick auf einen Zug in der Liste springt direkt dorthin.
 
-Beim Vorgehen zählen der nächste Zug der gemerkten Linie und die Züge aus dem eigenen Repertoire. Im Reiter „Repertoire“ gilt die dort gezeigte Farbe, sonst beide. Gibt es zwei oder mehr Fortsetzungen, erscheint ein Fenster „Welcher Zug?“. Darin wählt man mit ↑ und ↓ und bestätigt mit Enter, mit → oder per Mausklick. Die Ziffern 1 bis 9 wählen direkt, Esc schließt das Fenster. Im Training sind die Tasten gesperrt.
+Beim Vorgehen zählen der nächste Zug der gemerkten Linie und die Züge aus dem eigenen Repertoire. Im Reiter „Repertoire“ gilt die dort gezeigte Farbe, sonst beide. Gibt es zwei oder mehr Fortsetzungen, erscheint ein Fenster „Welcher Zug?“. Darin wählt man mit ↑ und ↓ und bestätigt mit Enter, mit → oder per Mausklick. Die Ziffern 1 bis 9 wählen direkt, Esc schließt das Fenster. Im Training sind die Tasten gesperrt. Ist die Ansicht „Klauen“ mit einer Vorschau offen, zählen auch die geklauten Züge, so lässt sich das fremde Repertoire vor dem Übernehmen Zug für Zug durchgehen.
 
 Im Reiter „Partien“ legt „Auf dem Brett“ eine eigene Partie auf das Brett, an der Stelle, an der sie das Repertoire verlassen hat. Von dort geht man mit den Pfeiltasten durch die ganze Partie.
 

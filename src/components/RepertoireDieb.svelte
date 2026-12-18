@@ -22,6 +22,7 @@
   import { kartenAusPartie } from '../repertoire/pgn'
   import type { Farbe } from '../repertoire/typen'
   import { vergleicheMitKartei } from '../repertoire/vorschau'
+  import { diebVorschau } from '../analyse/diebVorschau.svelte'
   import type Schachbrett from './Schachbrett.svelte'
 
   interface Props {
@@ -141,7 +142,15 @@
   const beute = $derived(
     baum ? klaue(baum, { start: start ? [start] : [], modus, bisHalbzug: bisZug * 2, minPartien }) : null,
   )
-  const karten = $derived(beute ? kartenAusPartie(beuteAlsPgn(beute, spieler), farbe, `Repertoire von ${spieler}`) : null)
+  const beutePgn = $derived(beute ? beuteAlsPgn(beute, spieler) : null)
+  const karten = $derived(beutePgn ? kartenAusPartie(beutePgn, farbe, `Repertoire von ${spieler}`) : null)
+
+  // Die Vorschau gilt auch für die Pfeiltasten am Brett, solange sie offen ist
+  $effect(() => {
+    if (beutePgn && !ergebnis) diebVorschau.setzen(spieler, farbe, beutePgn.wurzel)
+    else diebVorschau.leeren()
+    return () => diebVorschau.leeren()
+  })
   const vorschau = $derived(karten ? vergleicheMitKartei(kartei.karten, [karten]) : null)
 
   function zeigen(z: GeklauterZug) {
