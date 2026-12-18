@@ -209,6 +209,12 @@ Die App läuft auf [Railway](https://railway.com). Railway baut bei jedem Push a
 
 Der Lichess-Login braucht dafür keine Einstellung, weil die Rückleitungsadresse aus der aktuellen Adresse der Seite gebildet wird.
 
+## Rechtliches
+
+Die Fußzeile der App verlinkt Datenschutz und Lizenzen. Die Seiten sind auch direkt über `#datenschutz` und `#lizenzen` erreichbar. Ein Impressum gibt es nicht, weil Zugkraft ein kostenloses Hobbyprojekt ohne Werbung ist. Die Kontaktadresse steht in `src/rechtliches/angaben.ts`.
+
+Railway verarbeitet Server-Logs im Auftrag. Dafür muss der Auftragsverarbeitungsvertrag (DPA) von Railway im Konto angenommen sein.
+
 ## Lokal entwickeln
 
 Voraussetzung ist [Node.js](https://nodejs.org) ab Version 22.
@@ -230,6 +236,8 @@ Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Ler
 ## Hinweis
 
 Das Grundgerüst wurde mit Unterstützung von Claude Opus 5.5 (Anthropic) erstellt.
+
+Zugkraft steht unter der GNU General Public License Version 3 oder neuer, siehe `LICENSE`. Das ist nötig, weil das Brett chessground und die Engine Stockfish selbst unter der GPL stehen.
 
 Die Engine in `public/engine/` ist Stockfish.js und steht unter der GPL-3.0. Sie wird unverändert ausgeliefert, den Quelltext nennt `public/engine/HERKUNFT.md`.
 
