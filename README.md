@@ -208,3 +208,7 @@ Die Engine in `public/engine/` ist Stockfish.js und steht unter der GPL-3.0. Sie
 ## Tests
 
 `npm test` startet die Testsuite mit Vitest, `npm run test:watch` lässt sie bei jeder Änderung neu laufen. Die Tests liegen im Ordner `tests` und prüfen die Logik hinter Lernkarten, Wiederholungsplan, Training, Kartenordnern, Repertoirebaum, PGN-Import, Abgleich und Klauen.
+
+`npm run e2e` startet die End-to-End-Tests mit Playwright. Ein Browser spielt dabei Training, Weiter-Karte, Pfeiltasten, Kartenordner und Partien-Abgleich durch, jeweils am Computer und in Handygröße. Lichess wird dabei nachgestellt, es braucht also kein Konto und kein Internet. `npm run e2e:ui` zeigt die Abläufe in einem Fenster zum Zuschauen. Beim ersten Mal lädt `npx playwright install chromium` den Testbrowser.
+
+Bei jedem Pull Request und jedem Stand von main prüft GitHub alles automatisch (Workflow „Prüfung“): Typen und Build, Logiktests und E2E-Tests.
