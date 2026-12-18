@@ -46,6 +46,14 @@ export class Brett {
       movable: { free: false, showDests: true },
       events: { move: (von, nach) => this.zugVomNutzer(von, nach) },
     })
+    // chessground merkt sich die Lage des Bretts und misst sie nur bei Scrollen oder
+    // Größenänderung neu. Rückt das Brett, etwa wenn im Training die Statuszeile
+    // darüber erscheint, träfe ein Klick sonst das falsche Feld. Darum vor jedem
+    // Klick oder Tipp neu messen.
+    const neuMessen = () => this.cg.state.dom.bounds.clear()
+    for (const art of ['mousedown', 'touchstart'] as const) {
+      element.addEventListener(art, neuMessen, { capture: true, passive: true })
+    }
     this.aktualisieren()
   }
 

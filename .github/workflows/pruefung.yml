@@ -1,0 +1,38 @@
+# Prüft jeden Pull Request und jeden Stand von main: Typen, Build, Logiktests und Browsertests
+# KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
+name: Prüfung
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Abhängigkeiten installieren
+        run: npm ci
+      - name: Typprüfung und Build
+        run: npm run build
+      - name: Logiktests
+        run: npm test
+      - name: Browser für die E2E-Tests installieren
+        run: npx playwright install --with-deps chromium
+      - name: E2E-Tests am Computer und am Handy
+        run: npm run e2e
+      - name: Bericht bei Fehlern sichern
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-bericht
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
