@@ -14,6 +14,7 @@
   import EngineAnzeige from './components/EngineAnzeige.svelte'
   import Zugwahl, { type Fortsetzung } from './components/Zugwahl.svelte'
   import EroeffnungsBaum from './components/EroeffnungsBaum.svelte'
+  import Rechtliches, { RECHTS_BEREICHE, type RechtsBereich } from './components/Rechtliches.svelte'
   import { baueBaum, findeKnoten } from './repertoire/baum'
   import { diebVorschau } from './analyse/diebVorschau.svelte'
   import { engine } from './engine/stockfish.svelte'
@@ -188,8 +189,22 @@
   }
 
   /** Pfeiltasten auf der ganzen Seite, außer beim Tippen in ein Feld */
+  /** offene Seite unter Rechtliches, gesteuert über die Adresse (#impressum, #datenschutz, #lizenzen) */
+  let rechtsBereich = $state<RechtsBereich | null>(bereichAusAdresse())
+
+  function bereichAusAdresse(): RechtsBereich | null {
+    const teil = location.hash.slice(1) as RechtsBereich
+    return RECHTS_BEREICHE.includes(teil) ? teil : null
+  }
+
+  function rechtlichesSchliessen() {
+    // Adresse ohne Anker, damit "Zurück" im Browser nicht wieder hineinführt
+    history.replaceState(null, '', location.pathname + location.search)
+    rechtsBereich = null
+  }
+
   function taste(e: KeyboardEvent) {
-    if (zugwahl || e.ctrlKey || e.altKey || e.metaKey) return
+    if (zugwahl || rechtsBereich || e.ctrlKey || e.altKey || e.metaKey) return
     const ziel = e.target as HTMLElement | null
     const feld = ziel?.closest('input, textarea, select, [contenteditable="true"]')
     // Im Namensfeld der Klau-Ansicht steuern die Pfeile trotzdem das Brett
@@ -250,7 +265,7 @@
   void bibliothek.laden()
 </script>
 
-<svelte:window onkeydown={taste} />
+<svelte:window onkeydown={taste} onhashchange={() => (rechtsBereich = bereichAusAdresse())} />
 
 {#if zugwahl}
   <Zugwahl zuege={zugwahl} waehlen={zugGewaehlt} schliessen={() => (zugwahl = null)} />
@@ -424,7 +439,17 @@
       </div>
     </aside>
   </main>
+
+  <footer class="fuss">
+    <a href="#impressum">Impressum</a>
+    <a href="#datenschutz">Datenschutz</a>
+    <a href="#lizenzen">Lizenzen</a>
+  </footer>
 </div>
+
+{#if rechtsBereich}
+  <Rechtliches bereich={rechtsBereich} schliessen={rechtlichesSchliessen} />
+{/if}
 
 <style>
   /* Mit Stockfish wird das Brett kleiner, damit die ganze Analyse ohne Scrollen sichtbar bleibt */
@@ -842,6 +867,23 @@
   .inhalt {
     overflow-y: auto;
     padding: 1.1rem 1.2rem 1.4rem;
+  }
+
+  /* Fußzeile mit Impressum, Datenschutz und Lizenzen */
+  .fuss {
+    display: flex;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: 0.75rem 1rem 1.25rem;
+    font-size: 0.8rem;
+  }
+  .fuss a {
+    color: var(--text-sehr-leise);
+    text-decoration: none;
+  }
+  .fuss a:hover {
+    color: var(--text-leise);
+    text-decoration: underline;
   }
 
   /* ---------- Kleinere Bildschirme ---------- */
