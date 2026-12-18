@@ -75,11 +75,13 @@ export interface Abgleich {
 
 /** Bereitet die Kartei für schnelle Abfragen auf */
 function verzeichnis(karten: Lernkarte[]) {
-  const eigene = new Map<string, Lernkarte>()
+  // Verschiedene Repertoires dürfen in derselben Stellung verschiedene Züge haben
+  const eigene = new Map<string, Lernkarte[]>()
   // Stellungen, in denen der Gegner am Zug ist und das Repertoire weitergeht
   const gegnerStellungen = new Set<string>()
   for (const k of karten) {
-    eigene.set(`${k.farbe}|${k.stellung}`, k)
+    const schluessel = `${k.farbe}|${k.stellung}`
+    eigene.set(schluessel, [...(eigene.get(schluessel) ?? []), k])
     if (k.linie.length) {
       const brett = new Chess()
       k.linie.slice(0, -1).forEach((san) => brett.move(san))
@@ -122,16 +124,16 @@ function pruefePartie(
     const zug = zuege[i]
     const schluessel = `${farbe}|${kurzeFen(brett.fen())}`
     if (brett.turn() === eigenesZeichen) {
-      const karte = eigene.get(schluessel)
-      if (!karte) {
+      const moegliche = eigene.get(schluessel)
+      if (!moegliche) {
         // Der Gegner hat mit seinem letzten Zug das Repertoire verlassen
         if (i === 0) ergebnis.befund = 'fremd'
         // Der überraschende Gegnerzug zählt nicht mehr als Repertoire
         else Object.assign(ergebnis, { befund: 'luecke', linie: zuege.slice(0, i - 1), gespielt: zuege[i - 1], imBuch: i - 1 })
         return ergebnis
       }
-      if (karte.san !== zug) {
-        Object.assign(ergebnis, { befund: 'abweichung', linie: zuege.slice(0, i), gespielt: zug, karte })
+      if (!moegliche.some((k) => k.san === zug)) {
+        Object.assign(ergebnis, { befund: 'abweichung', linie: zuege.slice(0, i), gespielt: zug, karte: moegliche[0] })
         return ergebnis
       }
     } else if (!gegnerStellungen.has(schluessel)) {

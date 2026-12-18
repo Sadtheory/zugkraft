@@ -4,6 +4,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { bibliothek } from '../lernen/bibliothek.svelte'
   import { partien } from '../lichess/api'
   import { anmeldung } from '../lichess/anmeldung.svelte'
   import { analysierePartien, type Fortschritt } from '../analyse/partieAnalyse'
@@ -98,7 +99,11 @@
 
   async function lernen(liste: WiederkehrenderFehler[]) {
     const karten = liste.map(alsKarte).filter((k) => k !== null)
-    const { neu } = await kartei.hinzufuegen(karten)
+    let neu = 0
+    for (const farbe of ['white', 'black'] as const) {
+      const eigene = karten.filter((k) => k.farbe === farbe)
+      if (eigene.length) neu += (await bibliothek.linienAufnehmen((await bibliothek.standard(farbe)).id, eigene)).neu
+    }
     kartenMeldung = `${neu} neue Lernkarte${neu === 1 ? '' : 'n'} im Training.`
   }
 

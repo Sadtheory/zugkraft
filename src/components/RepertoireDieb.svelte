@@ -6,7 +6,6 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
-  import { kartei } from '../lernen/kartei.svelte'
   import { anmeldung } from '../lichess/anmeldung.svelte'
   import { LichessFehler, partienStreamen } from '../lichess/api'
   import {
@@ -25,6 +24,8 @@
   import { diebVorschau } from '../analyse/diebVorschau.svelte'
   import { kapitelMeldung, repertoireExportieren } from '../repertoire/pgnExport'
   import LichessStudie from './LichessStudie.svelte'
+  import RepertoireZiel, { zielRepertoire } from './RepertoireZiel.svelte'
+  import { bibliothek } from '../lernen/bibliothek.svelte'
   import type Schachbrett from './Schachbrett.svelte'
 
   interface Props {
@@ -164,7 +165,14 @@
     else diebVorschau.leeren()
     return () => diebVorschau.leeren()
   })
-  const vorschau = $derived(karten ? vergleicheMitKartei(kartei.karten, [karten]) : null)
+  let ziel = $state('neu')
+  let zielName = $state('')
+  /** Karten des Ziel-Repertoires: Mit ihnen wird die Beute verglichen */
+  const zielKarten = $derived.by(() => {
+    const r = bibliothek.repertoires.find((x) => x.id === ziel)
+    return r ? bibliothek.kartenVon(r) : []
+  })
+  const vorschau = $derived(karten ? vergleicheMitKartei(zielKarten, [karten]) : null)
 
   function zeigen(z: GeklauterZug) {
     brett?.setzeLinie(z.knoten.pfad, farbe)
@@ -183,12 +191,22 @@
     exportMeldung = kapitelMeldung(kapitel)
   }
 
+  // Ein neues Repertoire heißt wie die Person, deren Partien geladen sind
+  $effect(() => {
+    zielName = `Repertoire von ${spieler}`
+  })
+
   async function uebernehmen() {
-    if (!vorschau) return
+    if (!vorschau || !karten) return
     fehler = null
     try {
-      const { neu } = await kartei.hinzufuegen(vorschau.neu)
-      ergebnis = `${neu} ${neu === 1 ? 'Karte' : 'Karten'} aus dem Repertoire von ${spieler} übernommen.`
+      const id = await zielRepertoire(ziel, zielName, farbe)
+      const name = bibliothek.repertoires.find((r) => r.id === id)?.name ?? zielName
+      const { neu, vorhanden } = await bibliothek.linienAufnehmen(id, karten.karten, vorschau.neu)
+      bibliothek.waehlen(id)
+      ergebnis =
+        `${neu} ${neu === 1 ? 'neue Karte' : 'neue Karten'} aus dem Repertoire von ${spieler} stehen jetzt in „${name}“.` +
+        (vorhanden ? ` ${vorhanden} ${vorhanden === 1 ? 'Stellung hattest' : 'Stellungen hattest'} du schon, sie behalten ihren Lernstand.` : '')
       fertig(farbe)
     } catch (f) {
       fehler = `Die Karten konnten nicht gespeichert werden: ${(f as Error).message}`
@@ -288,7 +306,7 @@
     {#if vorschau.abweichend.length}
       <details class="hinweise warn">
         <summary>
-          In {vorschau.abweichend.length} {vorschau.abweichend.length === 1 ? 'Stellung spielst du' : 'Stellungen spielst du'} bisher etwas anderes. Das bleibt so.
+          In {vorschau.abweichend.length} {vorschau.abweichend.length === 1 ? 'Stellung spielst du' : 'Stellungen spielst du'} in diesem Repertoire etwas anderes. Das bleibt so. Ein neues Repertoire übernimmt alles.
         </summary>
         <ul>
           {#each vorschau.abweichend as a, i (i)}
@@ -301,9 +319,10 @@
       </details>
     {/if}
 
+    <RepertoireZiel {farbe} bind:name={zielName} bind:wahl={ziel} />
     {#if fehler}<p class="meldung schlecht">{fehler}</p>{/if}
     <div class="knoepfe">
-      <button type="button" class="primaer" disabled={!vorschau.neu.length} onclick={uebernehmen}>
+      <button type="button" class="primaer" disabled={!vorschau.neu.length && !vorschau.vorhanden} onclick={uebernehmen}>
         {vorschau.neu.length} {vorschau.neu.length === 1 ? 'Karte' : 'Karten'} übernehmen
       </button>
       <button type="button" onclick={pgnExport} title="Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung">↓ Als PGN</button>

@@ -67,6 +67,8 @@ describe('PGN-Export', () => {
 
   it('wählt einen sauberen Dateinamen und warnt ab 65 Kapiteln', () => {
     expect(pgnDateiname('Repertoire von Dr. Nykterstein', 'black')).toBe('zugkraft-repertoire-von-dr-nykterstein-schwarz.pgn')
+    expect(pgnDateiname('Weiß', 'white')).toBe('zugkraft-weiss.pgn')
+    expect(pgnDateiname('Größte Überraschung', 'black')).toBe('zugkraft-groesste-ueberraschung-schwarz.pgn')
     expect(kapitelMeldung(3)).toContain('3 Kapiteln')
     expect(kapitelMeldung(65)).toContain('höchstens 64')
   })

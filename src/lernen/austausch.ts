@@ -3,21 +3,28 @@
 
 import { Chess } from 'chess.js'
 import type { Card } from 'ts-fsrs'
-import { kartenId, kurzeFen, type Farbe, type Kartenquelle, type Lernkarte } from '../repertoire/typen'
+import { kartenId, kurzeFen, type Farbe, type Kartenquelle, type Lernkarte, type Mappe, type Repertoire } from '../repertoire/typen'
 
 const FORMAT = 'zugkraft-lernkarten'
-const VERSION = 1
+// Version 2: Ordner und Repertoires der Bibliothek kommen mit in die Datei
+const VERSION = 2
 
 interface Exportdatei {
   format: typeof FORMAT
   version: number
   exportiert: string
   karten: Lernkarte[]
+  bibliothek?: Bibliotheksdaten
+}
+
+export interface Bibliotheksdaten {
+  mappen: Mappe[]
+  repertoires: Repertoire[]
 }
 
 /** Erzeugt die Exportdatei und startet den Download im Browser */
-export function exportieren(karten: Lernkarte[], jetzt = new Date()): void {
-  const datei: Exportdatei = { format: FORMAT, version: VERSION, exportiert: jetzt.toISOString(), karten }
+export function exportieren(karten: Lernkarte[], bibliothek?: Bibliotheksdaten, jetzt = new Date()): void {
+  const datei: Exportdatei = { format: FORMAT, version: VERSION, exportiert: jetzt.toISOString(), karten, bibliothek }
   const blob = new Blob([JSON.stringify(datei, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -31,6 +38,33 @@ export interface Einlesen {
   karten: Lernkarte[]
   /** Karten, die nicht gelesen werden konnten, mit Grund */
   fehlerhaft: string[]
+  /** Ordner und Repertoires, falls die Datei sie enthält */
+  bibliothek: Bibliotheksdaten | null
+}
+
+/** Liest Ordner und Repertoires aus der Datei. Unlesbare Einträge fallen weg. */
+function pruefeBibliothek(roh: unknown): Bibliotheksdaten | null {
+  if (!istObjekt(roh) || !Array.isArray(roh.mappen) || !Array.isArray(roh.repertoires)) return null
+  const text = (w: unknown): w is string => typeof w === 'string' && w.length > 0
+  const zuege = (w: unknown): w is string[] => Array.isArray(w) && w.every((z) => typeof z === 'string')
+  const mappen = roh.mappen.filter((m): m is Mappe => istObjekt(m) && text(m.id) && text(m.name))
+  const repertoires = roh.repertoires.flatMap((r): Repertoire[] => {
+    if (!istObjekt(r) || !text(r.id) || !text(r.name) || !FARBEN.includes(r.farbe as Farbe)) return []
+    const kapitel = Array.isArray(r.kapitel)
+      ? r.kapitel.filter((k) => istObjekt(k) && text(k.id) && text(k.name) && zuege(k.linie))
+      : []
+    return [
+      {
+        id: r.id,
+        name: r.name,
+        farbe: r.farbe as Farbe,
+        mappeId: text(r.mappeId) && mappen.some((m) => m.id === r.mappeId) ? r.mappeId : null,
+        kartenIds: zuege(r.kartenIds) ? r.kartenIds : [],
+        kapitel: kapitel as Repertoire['kapitel'],
+      },
+    ]
+  })
+  return { mappen, repertoires }
 }
 
 const FARBEN: Farbe[] = ['white', 'black']
@@ -114,5 +148,5 @@ export async function einlesen(datei: File): Promise<Einlesen> {
     if (typeof ergebnis === 'string') fehlerhaft.push(`Karte ${i + 1}: ${ergebnis}`)
     else karten.push(ergebnis)
   })
-  return { karten, fehlerhaft }
+  return { karten, fehlerhaft, bibliothek: pruefeBibliothek(daten.bibliothek) }
 }

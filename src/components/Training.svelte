@@ -9,8 +9,9 @@
   import { kartei } from '../lernen/kartei.svelte'
   import { Sitzung } from '../training/sitzung'
   import { frageText } from '../repertoire/karten'
-  import { kartenOrdner, type Ordner } from '../lernen/ordner'
-  import { istNeu } from '../srs/scheduler'
+  import { bibliotheksOrdner, type Ordner } from '../lernen/ordner'
+  import { bibliothek } from '../lernen/bibliothek.svelte'
+  import { faelligeKarten, istNeu } from '../srs/scheduler'
   import type { Lernkarte } from '../repertoire/typen'
 
   /** Was die App während einer Runde direkt am Brett zeigt, damit man am Handy nicht scrollen muss */
@@ -57,6 +58,18 @@
   let startzeit = 0
   /** Name des Ordners, wenn gezielt geübt wird, sonst null für das normale Training */
   let vorbereitung = $state<string | null>(null)
+  /** Hinweis, wenn man den Zug eines anderen Repertoires gespielt hat */
+  let anderesRepertoire = $state<string | null>(null)
+
+  /** Namen der Repertoires, in denen eine Karte steht */
+  function repertoiresVon(k: Lernkarte): string {
+    const namen = bibliothek.repertoires.filter((r) => r.kartenIds.includes(k.id)).map((r) => `„${r.name}“`)
+    return namen.join(', ')
+  }
+  /** Mehrere Repertoires einer Farbe: Dann sagt die Frage, aus welchem die Karte stammt */
+  const herkunft = $derived(
+    karte && bibliothek.repertoires.filter((r) => r.farbe === karte!.farbe).length > 1 ? repertoiresVon(karte) : '',
+  )
 
   $effect(() => {
     laeuft = phase !== 'uebersicht' && phase !== 'fertig'
@@ -82,7 +95,13 @@
       status,
       art: phase === 'richtig' ? 'gut' : phase === 'falsch' || korrektur ? 'schlecht' : 'neutral',
       banner:
-        phase === 'falsch' ? `Nicht ganz, richtig ist ${san}` : phase === 'frage' && korrektur ? `Zieh jetzt ${san}` : null,
+        phase === 'falsch'
+          ? `Nicht ganz, richtig ist ${san}`
+          : phase === 'frage' && korrektur
+            ? `Zieh jetzt ${san}`
+            : phase === 'frage' && anderesRepertoire
+              ? 'Anderes Repertoire, versuch es noch einmal'
+              : null,
       weiter: wartetAufWeiter ? { titel: korrektur ? `Richtig ist ${san}` : `✓ Richtig: ${san}`, text: karte.kommentar } : null,
     }
   })
@@ -101,7 +120,8 @@
   async function starten() {
     if (!kartei.geladen) await kartei.laden()
     vorbereitung = null
-    sitzung = new Sitzung(kartei.karten)
+    // Nur die fälligen Karten des gewählten Bereichs, ohne Wahl alle gemischt
+    sitzung = new Sitzung(bereichKarten)
     stand = { gesamt: sitzung.offen, erledigt: 0, richtig: 0, falsch: 0, offen: sitzung.offen }
     await naechste()
   }
@@ -124,6 +144,7 @@
     karte = sitzung?.aktuelle ?? null
     hinweisGenutzt = false
     korrektur = false
+    anderesRepertoire = null
     falscheZuege = []
     wartetAufWeiter = false
     ansicht = 0
@@ -205,6 +226,22 @@
   export function zugGespielt(san: string) {
     if (phase !== 'frage' || !karte || !sitzung || !brett) return
     const richtig = san === karte.san
+    anderesRepertoire = null
+
+    // Der Zug eines anderen Repertoires in derselben Stellung ist kein Fehler. Er wird
+    // zurückgenommen, die Frage bleibt offen und nichts wird bewertet.
+    const fremd = richtig
+      ? undefined
+      : kartei.karten.find((k) => k.farbe === karte!.farbe && k.stellung === karte!.stellung && k.san === san)
+    if (fremd && !korrektur) {
+      anderesRepertoire = `${san} spielst du in ${repertoiresVon(fremd) || 'einem anderen Repertoire'}. Gefragt ist der Zug aus ${repertoiresVon(karte) || 'diesem Repertoire'}.`
+      brett.sperren(true)
+      setTimeout(() => {
+        brett?.zurueck()
+        brett?.sperren(false)
+      }, 600)
+      return
+    }
     if (!richtig && !falscheZuege.includes(san)) falscheZuege.push(san)
 
     // Nach einem Fehler muss man den richtigen Zug noch einmal selbst spielen, ohne neue Bewertung
@@ -274,7 +311,40 @@
     return tage === 1 ? 'morgen' : `in ${tage} Tagen`
   }
 
-  const ordner = $derived(kartenOrdner(kartei.karten))
+  const ordner = $derived(bibliotheksOrdner(bibliothek.mappen, bibliothek.repertoires, kartei.karten))
+
+  // ----- Trainingsbereich: alles gemischt oder nur ein Ordner, Repertoire oder Kapitel -----
+  const BEREICH_SCHLUESSEL = 'zugkraft-trainingsbereich'
+  function gespeicherterBereich(): string {
+    try {
+      return localStorage.getItem(BEREICH_SCHLUESSEL) ?? 'alle'
+    } catch {
+      return 'alle'
+    }
+  }
+  let bereich = $state(gespeicherterBereich())
+  $effect(() => {
+    try {
+      localStorage.setItem(BEREICH_SCHLUESSEL, bereich)
+    } catch {
+      // ohne localStorage gilt die Wahl bis zum Neuladen
+    }
+  })
+  /** Ordner, Repertoires und Kapitel als flache Liste für die Auswahl */
+  const bereiche = $derived.by(() => {
+    const liste: { schluessel: string; name: string; tiefe: number; karten: Lernkarte[] }[] = []
+    const sammeln = (o: Ordner, tiefe: number) => {
+      if (o.ebene !== 'mappe' && o.ebene !== 'repertoire' && o.ebene !== 'kapitel') return
+      liste.push({ schluessel: o.schluessel, name: o.name, tiefe, karten: o.karten })
+      o.unterordner.forEach((u) => sammeln(u, tiefe + 1))
+    }
+    ordner.forEach((o) => sammeln(o, 0))
+    return liste
+  })
+  /** Der gewählte Bereich, null für alle Karten. Gibt es ihn nicht mehr, gilt wieder "alle". */
+  const gewaehlt = $derived(bereiche.find((b) => b.schluessel === bereich) ?? null)
+  const bereichKarten = $derived(gewaehlt ? gewaehlt.karten : kartei.karten)
+  const faelligHier = $derived(gewaehlt ? faelligeKarten(gewaehlt.karten, kartei.jetzt) : kartei.faellig)
   const istFaellig = (k: Lernkarte) => new Date(k.fsrs.due) <= kartei.jetzt
 
   const sortiert = $derived(
@@ -306,24 +376,45 @@
       </div>
     {/if}
 
+    {#if bereiche.length > 1}
+      <label class="bereich">
+        <span>Trainieren</span>
+        <select bind:value={bereich}>
+          <option value="alle">Alle Repertoires gemischt</option>
+          {#each bereiche as b (b.schluessel)}
+            <option value={b.schluessel}>{'\u00a0\u00a0\u00a0'.repeat(b.tiefe)}{b.name} ({faelligeKarten(b.karten, kartei.jetzt).length} fällig)</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+
     <div class="kacheln">
       <div class="kachel">
-        <div class="wert akzent">{kartei.faellig.length}</div>
+        <div class="wert akzent">{faelligHier.length}</div>
         <div class="label">fällig</div>
       </div>
       <div class="kachel">
-        <div class="wert">{kartei.neu}</div>
+        <div class="wert">{bereichKarten.filter(istNeu).length}</div>
         <div class="label">neu</div>
       </div>
       <div class="kachel">
-        <div class="wert">{kartei.karten.length}</div>
+        <div class="wert">{bereichKarten.length}</div>
         <div class="label">Karten</div>
       </div>
     </div>
 
-    <button type="button" class="primaer gross" disabled={!kartei.faellig.length || !brett} onclick={starten}>
-      {kartei.faellig.length ? `Training starten (${kartei.faellig.length})` : 'Gerade nichts fällig'}
+    <button type="button" class="primaer gross" disabled={!faelligHier.length || !brett} onclick={starten}>
+      {faelligHier.length ? `Training starten (${faelligHier.length})` : gewaehlt ? `In „${gewaehlt.name}“ ist gerade nichts fällig` : 'Gerade nichts fällig'}
     </button>
+    {#if gewaehlt}
+      <p class="bereichhilfe">
+        Nur fällige Karten aus „{gewaehlt.name}“.
+        {#if kartei.faellig.length > faelligHier.length}Insgesamt sind {kartei.faellig.length} fällig.{/if}
+        <button type="button" class="link" onclick={() => (bereich = 'alle')}>Alle gemischt trainieren</button>
+      </p>
+    {:else if bereiche.length > 1}
+      <p class="bereichhilfe">Zugkraft mischt die fälligen Karten aller Repertoires und spielt zusammenhängende Linien nacheinander.</p>
+    {/if}
 
     {#if !kartei.karten.length}
       <div class="leer">
@@ -335,12 +426,13 @@
       </div>
     {:else}
       <h3>Deine Karten</h3>
-      <p class="ordnerhilfe">Mit ▶ übst du alle Karten eines Ordners, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor.</p>
-      {#snippet ordnerAnzeigen(o: Ordner)}
+      <p class="ordnerhilfe">Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor.</p>
+      {#snippet ordnerAnzeigen(o: Ordner, oben = false)}
         {@const faellige = o.karten.filter(istFaellig).length}
-        <details class="ordner {o.ebene}" open={o.ebene === 'farbe'}>
+        <details class="ordner {o.ebene}" class:oben open={o.ebene === 'mappe' || oben}>
           <summary>
-            {#if o.ebene === 'farbe'}<span class="farbpunkt" class:schwarz={o.schluessel === 'black'}></span>{/if}
+            {#if o.ebene === 'mappe'}<span class="mappensymbol" aria-hidden="true">▤</span>{/if}
+            {#if o.ebene === 'repertoire'}<span class="farbpunkt" class:schwarz={o.farbe === 'black'}></span>{/if}
             <span class="ordnername">{o.name}</span>
             <span class="anzahl">{o.karten.length}{#if faellige}{' · '}<span class="jetzt">{faellige} fällig</span>{/if}</span>
             <button
@@ -373,7 +465,7 @@
         </details>
       {/snippet}
       {#each ordner as o (o.schluessel)}
-        {@render ordnerAnzeigen(o)}
+        {@render ordnerAnzeigen(o, true)}
       {/each}
     {/if}
 
@@ -389,8 +481,10 @@
       {#if vorbereitung}<div class="vorbereitung">Gezielt üben: {vorbereitung}</div>{/if}
       <div class="farbe">Du spielst <strong>{karte.farbe === 'white' ? 'Weiß' : 'Schwarz'}</strong></div>
       {#if karte.eroeffnung}<div class="eroeffnung">{karte.eroeffnung}</div>{/if}
+      {#if herkunft}<div class="herkunft">aus {herkunft}</div>{/if}
       <div class="linie gross">{frageText(karte)}</div>
     </div>
+    {#if anderesRepertoire}<p class="anderes">{anderesRepertoire}</p>{/if}
 
     <!-- Status, Erklärung und "Weiter" zeigt die App direkt am Brett -->
     {#if karte.kommentar && phase === 'frage' && korrektur}
@@ -513,9 +607,12 @@
   .ordner {
     margin-left: 0.9rem;
   }
-  .ordner.farbe {
+  .ordner.oben {
     margin-left: 0;
     margin-bottom: 0.4rem;
+  }
+  .mappensymbol {
+    color: var(--text-leise);
   }
   .ordner summary {
     display: flex;
@@ -529,7 +626,8 @@
   .ordner summary:hover {
     background: var(--flaeche-hoch);
   }
-  .ordner.farbe > summary {
+  .ordner.mappe > summary,
+  .ordner.repertoire > summary {
     font-weight: 700;
   }
   .ordner.variante > summary {
@@ -553,6 +651,45 @@
   }
   .ordner .kartenliste {
     margin-left: 1.2rem;
+  }
+  .bereich {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.8rem;
+    color: var(--text-leise);
+  }
+  .bereich select {
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--text);
+    background: var(--grund);
+    border: 1px solid var(--rand);
+    border-radius: 8px;
+    padding: 0.45rem 0.6rem;
+  }
+  .bereichhilfe {
+    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+    color: var(--text-leise);
+  }
+  .bereichhilfe .link {
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--akzent);
+    font-size: inherit;
+    cursor: pointer;
+  }
+  .herkunft {
+    font-size: 0.78rem;
+    color: var(--text-leise);
+  }
+  .anderes {
+    margin: 0.4rem 0 0;
+    font-size: 0.85rem;
+    color: #fbbf24;
   }
   .vorbereitung {
     font-size: 0.78rem;
