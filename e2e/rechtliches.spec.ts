@@ -1,4 +1,4 @@
-// E2E: Impressum, Datenschutz und Lizenzen über die Fußzeile und direkte Adressen
+// E2E: Datenschutz und Lizenzen über die Fußzeile und direkte Adressen
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
 import { expect, test } from '@playwright/test'
@@ -8,14 +8,17 @@ test('Fußzeile öffnet die Seiten, Escape führt zurück zur App', async ({ pag
   await lichessNachstellen(page)
   await oeffnen(page)
 
-  await page.getByRole('link', { name: 'Impressum' }).click()
-  const seite = page.getByRole('dialog', { name: 'Impressum' })
+  await page.getByRole('link', { name: 'Datenschutz' }).click()
+  const seite = page.getByRole('dialog', { name: 'Datenschutz' })
   await expect(seite).toBeVisible()
-  await expect(seite.getByText('Kein offizielles Lichess-Angebot')).toBeVisible()
+  await expect(seite.getByText('setzt keine Cookies')).toBeVisible()
+  await expect(seite.getByRole('link', { name: 'sad.melody@gmx.de' }).first()).toHaveAttribute('href', 'mailto:sad.melody@gmx.de')
+  await expect(seite.getByText(/fehlt\]/)).toHaveCount(0)
+  await expect(seite.getByText('Cynthia Kraft, erreichbar per E-Mail')).toBeVisible()
 
-  await seite.getByRole('link', { name: 'Datenschutz' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Datenschutz' })).toBeVisible()
-  await expect(page.getByText('setzt keine Cookies')).toBeVisible()
+  await seite.getByRole('link', { name: 'Lizenzen' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Lizenzen' })).toBeVisible()
+  await expect(page.getByText('gehört aber nicht zu Lichess')).toBeVisible()
 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)

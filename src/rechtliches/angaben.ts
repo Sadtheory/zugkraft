@@ -1,16 +1,14 @@
-// Persönliche Angaben für Impressum und Datenschutz an einer Stelle
+// Angaben zur verantwortlichen Person für die Datenschutzerklärung
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 //
-// Leere Felder zeigt die Seite "Rechtliches" rot als fehlend an, damit
-// nichts Unvollständiges unbemerkt online geht.
+// Ein Impressum gibt es nicht, weil Zugkraft ein kostenloses Hobbyprojekt
+// ohne Werbung ist. Fehlt die E-Mail, zeigt die Seite das rot an.
 
 export const ANGABEN = {
-  /** Vor- und Nachname der verantwortlichen Person */
-  name: '',
-  /** ladungsfähige Anschrift, eine Zeile je Eintrag (Straße, PLZ und Ort) */
-  anschrift: [] as string[],
+  /** Name der verantwortlichen Person, Art. 13 DSGVO verlangt ihn */
+  name: 'Cynthia Kraft',
   /** E-Mail-Adresse für Kontakt und Datenschutzanfragen */
-  email: '',
+  email: 'sad.melody@gmx.de',
   /** Stand der Texte, wird unter Datenschutz angezeigt */
   stand: 'Dezember 2026',
 }

@@ -211,7 +211,7 @@ Der Lichess-Login braucht dafür keine Einstellung, weil die Rückleitungsadress
 
 ## Rechtliches
 
-Die Fußzeile der App verlinkt Impressum, Datenschutz und Lizenzen. Die Seiten sind auch direkt über `#impressum`, `#datenschutz` und `#lizenzen` erreichbar. Name, Anschrift und E-Mail stehen an einer Stelle in `src/rechtliches/angaben.ts`. Fehlt dort etwas, zeigt die Seite das rot an.
+Die Fußzeile der App verlinkt Datenschutz und Lizenzen. Die Seiten sind auch direkt über `#datenschutz` und `#lizenzen` erreichbar. Ein Impressum gibt es nicht, weil Zugkraft ein kostenloses Hobbyprojekt ohne Werbung ist. Die Kontaktadresse steht in `src/rechtliches/angaben.ts`.
 
 Railway verarbeitet Server-Logs im Auftrag. Dafür muss der Auftragsverarbeitungsvertrag (DPA) von Railway im Konto angenommen sein.
 

@@ -189,7 +189,7 @@
   }
 
   /** Pfeiltasten auf der ganzen Seite, außer beim Tippen in ein Feld */
-  /** offene Seite unter Rechtliches, gesteuert über die Adresse (#impressum, #datenschutz, #lizenzen) */
+  /** offene Seite unter Rechtliches, gesteuert über die Adresse (#datenschutz, #lizenzen) */
   let rechtsBereich = $state<RechtsBereich | null>(bereichAusAdresse())
 
   function bereichAusAdresse(): RechtsBereich | null {
@@ -441,7 +441,6 @@
   </main>
 
   <footer class="fuss">
-    <a href="#impressum">Impressum</a>
     <a href="#datenschutz">Datenschutz</a>
     <a href="#lizenzen">Lizenzen</a>
   </footer>
@@ -869,7 +868,7 @@
     padding: 1.1rem 1.2rem 1.4rem;
   }
 
-  /* Fußzeile mit Impressum, Datenschutz und Lizenzen */
+  /* Fußzeile mit Datenschutz und Lizenzen */
   .fuss {
     display: flex;
     justify-content: center;

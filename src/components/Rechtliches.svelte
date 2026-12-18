@@ -1,12 +1,13 @@
 <!--
-  Eigene Ansicht für Impressum, Datenschutz und Lizenzen. Sie liegt über der App,
+  Eigene Ansicht für Datenschutz und Lizenzen. Sie liegt über der App,
   damit Training und Brett beim Lesen erhalten bleiben. Erreichbar über
-  #impressum, #datenschutz und #lizenzen, Escape oder "Zurück" schließt sie.
+  #datenschutz und #lizenzen, Escape oder "Zurück" schließt sie.
+  Ein Impressum gibt es nicht, weil Zugkraft ein kostenloses Hobbyprojekt ohne Werbung ist.
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts" module>
-  export type RechtsBereich = 'impressum' | 'datenschutz' | 'lizenzen'
-  export const RECHTS_BEREICHE: RechtsBereich[] = ['impressum', 'datenschutz', 'lizenzen']
+  export type RechtsBereich = 'datenschutz' | 'lizenzen'
+  export const RECHTS_BEREICHE: RechtsBereich[] = ['datenschutz', 'lizenzen']
 </script>
 
 <script lang="ts">
@@ -23,7 +24,6 @@
   let { bereich, schliessen }: Props = $props()
 
   const TITEL: Record<RechtsBereich, string> = {
-    impressum: 'Impressum',
     datenschutz: 'Datenschutz',
     lizenzen: 'Lizenzen',
   }
@@ -44,8 +44,8 @@
 
 <svelte:window onkeydown={taste} />
 
-{#snippet fehlt(was: string)}
-  <span class="fehlt">[{was} fehlt]</span>
+{#snippet mail()}
+  {#if ANGABEN.email}<a href={`mailto:${ANGABEN.email}`}>{ANGABEN.email}</a>{:else}<span class="fehlt">[E-Mail-Adresse fehlt]</span>{/if}
 {/snippet}
 
 <div class="rechtliches" role="dialog" aria-modal="true" aria-labelledby="rechtliches-titel" tabindex="-1" bind:this={seite}>
@@ -61,28 +61,7 @@
 
     <h1 id="rechtliches-titel">{TITEL[bereich]}</h1>
 
-    {#if bereich === 'impressum'}
-      <h2>Angaben gemäß § 5 DDG</h2>
-      <p>
-        {#if ANGABEN.name}{ANGABEN.name}{:else}{@render fehlt('Name')}{/if}<br />
-        {#if ANGABEN.anschrift.length}
-          {#each ANGABEN.anschrift as zeile, i (i)}{zeile}<br />{/each}
-        {:else}
-          {@render fehlt('Anschrift')}
-        {/if}
-      </p>
-      <h2>Kontakt</h2>
-      <p>
-        E-Mail:
-        {#if ANGABEN.email}<a href={`mailto:${ANGABEN.email}`}>{ANGABEN.email}</a>{:else}{@render fehlt('E-Mail-Adresse')}{/if}
-      </p>
-      <h2>Kein offizielles Lichess-Angebot</h2>
-      <p>
-        Zugkraft ist ein privates Projekt. Es nutzt die öffentliche Schnittstelle von
-        <a href="https://lichess.org" target="_blank" rel="noopener">Lichess</a>, gehört aber nicht zu Lichess und wird
-        von Lichess weder betrieben noch geprüft.
-      </p>
-    {:else if bereich === 'datenschutz'}
+    {#if bereich === 'datenschutz'}
       <p class="kurz">
         Kurz gesagt: Zugkraft hat keine eigenen Benutzerkonten, setzt keine Cookies, nutzt keine Tracker und zeigt keine
         Werbung. Deine Karten und Repertoires bleiben in deinem Browser.
@@ -90,8 +69,8 @@
 
       <h2>Verantwortlich</h2>
       <p>
-        {#if ANGABEN.name}{ANGABEN.name}{:else}{@render fehlt('Name')}{/if}, Anschrift und E-Mail siehe
-        <a href="#impressum">Impressum</a>.
+        {#if ANGABEN.name}{ANGABEN.name}, erreichbar{:else}Erreichbar{/if} per E-Mail an
+        {@render mail()}.
       </p>
 
       <h2>Hosting bei Railway</h2>
@@ -139,7 +118,7 @@
       <h2>Deine Rechte</h2>
       <p>
         Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und
-        Widerspruch nach Art. 15 bis 21 DSGVO. Schreib dafür an die Adresse im <a href="#impressum">Impressum</a>. Außerdem
+        Widerspruch nach Art. 15 bis 21 DSGVO. Schreib dafür an {@render mail()}. Außerdem
         kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa bei der in deinem Bundesland.
       </p>
       <p class="leise">Stand: {ANGABEN.stand}</p>
@@ -149,6 +128,11 @@
         Zugkraft ist freie Software unter der GNU General Public License Version 3 oder neuer. Den vollständigen
         Quellcode gibt es auf <a href={QUELLCODE} target="_blank" rel="noopener">GitHub</a>, den Lizenztext
         <a href="/engine/COPYING.txt" target="_blank" rel="noopener">hier</a>.
+      </p>
+      <p>
+        Zugkraft ist ein privates Projekt. Es nutzt die öffentliche Schnittstelle von
+        <a href="https://lichess.org" target="_blank" rel="noopener">Lichess</a>, gehört aber nicht zu Lichess und wird
+        von Lichess weder betrieben noch geprüft.
       </p>
 
       <h2>Verwendete Software und Daten</h2>
