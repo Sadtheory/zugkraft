@@ -27,12 +27,23 @@
 
   interface Props {
     brett: ReturnType<typeof Schachbrett> | null
+    /** Züge auf dem Brett, damit der passende Zug in der Vorschau markiert wird */
+    verlauf: string[]
     schliessen: () => void
     /** nach dem Übernehmen: Editor auf diese Farbe stellen */
     fertig: (farbe: Farbe) => void
   }
 
-  let { brett, schliessen, fertig }: Props = $props()
+  let { brett, verlauf, schliessen, fertig }: Props = $props()
+
+  const aktiv = $derived(verlauf.join(' '))
+  let baumElement = $state<HTMLElement | null>(null)
+
+  // Der Zug auf dem Brett bleibt in der Vorschau sichtbar, auch beim Blättern mit den Pfeiltasten
+  $effect(() => {
+    void aktiv
+    baumElement?.querySelector('.zug.aktiv')?.scrollIntoView({ block: 'nearest' })
+  })
 
   const TEMPI = [
     { id: 'bullet', name: 'Bullet' },
@@ -178,7 +189,7 @@
   <ul>
     {#each liste as z (z.knoten.san)}
       <li>
-        <button type="button" class="zug" class:eigen={z.eigener} onclick={() => zeigen(z)}>
+        <button type="button" class="zug" class:eigen={z.eigener} class:aktiv={z.knoten.pfad.join(' ') === aktiv} onclick={() => zeigen(z)}>
           <span class="san">{zugMitNummer(z.knoten.pfad)}</span>
           {#if z.eigener}
             <span class="info">{prozent(z.knoten.n, z.vorher.n)} gespielt · {prozent(z.knoten.punkte, z.knoten.n)} Punkte</span>
@@ -241,7 +252,7 @@
     </div>
 
     {#if beute.zuege.length || beute.startKette.length}
-      <div class="baum">
+      <div class="baum" bind:this={baumElement}>
         {#if beute.startKette.length}
           <p class="einstieg">Ab {zugMitNummer(beute.startKette.at(-1)!.knoten.pfad)}, erreicht in {beute.partien} Partien</p>
         {/if}
@@ -251,7 +262,9 @@
           <p class="leise">Danach gibt es keinen Zug, der oft genug vorkam. Senke die Mindestzahl.</p>
         {/if}
       </div>
-      <p class="leise klein">Ein Klick auf einen Zug zeigt die Stellung auf dem Brett. Fett sind die Züge von {spieler}, die du lernst.</p>
+      <p class="leise klein">
+        Ein Klick auf einen Zug zeigt die Stellung auf dem Brett. Fett sind die Züge von {spieler}, die du lernst. Mit ← → gehst du durch die Linien, mit ↑ ↓ wechselst du die Variante.
+      </p>
     {:else}
       <p class="leise">Mit dieser Mindestzahl bleibt keine Linie übrig. Senke sie oder lade mehr Partien.</p>
     {/if}
@@ -523,6 +536,10 @@
   }
   .zug:hover {
     background: var(--flaeche-hover);
+  }
+  .zug.aktiv {
+    background: var(--flaeche-hover);
+    outline: 1px solid var(--akzent);
   }
   .zug.eigen {
     color: var(--text);

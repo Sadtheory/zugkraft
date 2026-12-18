@@ -146,13 +146,16 @@
    */
   function variante(richtung: 1 | -1): boolean {
     if (reiter !== 'repertoire' || startHalbzug !== 0) return false
-    const baum = baueBaum(kartei.karten, repertoireFarbe)
+    // Ist die Klau-Vorschau offen, gilt ihr Baum, sonst das eigene Repertoire
+    const baum = diebVorschau.name ? null : baueBaum(kartei.karten, repertoireFarbe)
+    const folgezuege = (vorher: string[]) =>
+      baum ? (findeKnoten(baum, vorher)?.kinder.map((k) => k.san) ?? []) : diebVorschau.folgezuege(vorher)
     for (let d = verlauf.length; d >= 1; d--) {
-      const geschwister = findeKnoten(baum, verlauf.slice(0, d - 1))?.kinder ?? []
-      const i = geschwister.findIndex((k) => k.san === verlauf[d - 1])
+      const vorher = verlauf.slice(0, d - 1)
+      const geschwister = folgezuege(vorher)
+      const i = geschwister.indexOf(verlauf[d - 1])
       if (i < 0 || geschwister.length < 2) continue
-      const neu = geschwister[(i + richtung + geschwister.length) % geschwister.length]
-      brett?.setzeLinie(neu.pfad)
+      brett?.setzeLinie([...vorher, geschwister[(i + richtung + geschwister.length) % geschwister.length]])
       return true
     }
     return false

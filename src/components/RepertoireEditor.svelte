@@ -129,7 +129,7 @@
     <RepertoireImport schliessen={() => (importOffen = false)} />
   {/if}
   {#if diebOffen}
-    <RepertoireDieb {brett} schliessen={() => (diebOffen = false)} fertig={(f) => (farbe = f)} />
+    <RepertoireDieb {brett} {verlauf} schliessen={() => (diebOffen = false)} fertig={(f) => (farbe = f)} />
   {/if}
 
   <!-- Abgleich der Brett-Linie mit dem Repertoire -->
