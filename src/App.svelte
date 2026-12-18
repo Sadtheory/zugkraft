@@ -167,7 +167,10 @@
   function taste(e: KeyboardEvent) {
     if (zugwahl || e.ctrlKey || e.altKey || e.metaKey) return
     const ziel = e.target as HTMLElement | null
-    if (ziel?.closest('input, textarea, select, [contenteditable="true"]')) return
+    const feld = ziel?.closest('input, textarea, select, [contenteditable="true"]')
+    // Im Namensfeld der Klau-Ansicht steuern die Pfeile trotzdem das Brett
+    const namensfeld = !!feld?.matches('.dieb input[type="text"]') && e.key.startsWith('Arrow')
+    if (feld && !namensfeld) return
     // Im Training entscheidet die Trainingsansicht, was die Pfeile tun
     if (trainingLaeuft) {
       if (training?.taste(e.key)) e.preventDefault()
