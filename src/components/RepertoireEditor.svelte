@@ -38,6 +38,7 @@
 
   let meldung = $state<string | null>(null)
   let importOffen = $state(false)
+  let baumElement = $state<HTMLElement | null>(null)
   let diebOffen = $state(false)
 
   const baum = $derived(baueBaum(kartei.karten, farbe))
@@ -50,6 +51,12 @@
   const amZug = $derived<Farbe>(verlauf.length % 2 === 0 ? 'white' : 'black')
   const aktivSchluessel = $derived(vomStart ? verlauf.join(' ') : '')
   const kartenHier = $derived(vomStart && verlauf.length ? kartenImZweig(kartei.karten, farbe, verlauf) : [])
+
+  // Der aktuelle Zug im Baum bleibt im sichtbaren Bereich, auch beim Blättern mit den Pfeiltasten
+  $effect(() => {
+    void aktivSchluessel
+    baumElement?.querySelector('.zug.aktiv')?.scrollIntoView({ block: 'nearest' })
+  })
 
   // Meldungen gelten nur für die Linie, bei der sie entstanden sind
   $effect(() => {
@@ -173,7 +180,7 @@
   </div>
 
   {#if baum.kinder.length}
-    <div class="baum">
+    <div class="baum" bind:this={baumElement}>
       {#each baum.kinder as kind (kind.san)}
         <BaumZweig knoten={kind} aktiv={aktivSchluessel} jetzt={kartei.jetzt} {waehlen} />
       {/each}

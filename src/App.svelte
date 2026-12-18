@@ -56,7 +56,8 @@
   })
 
   // Ab der Grundstellung zeigt die Zugliste auch die gemerkten Züge nach der Stellung
-  const angezeigt = $derived(startHalbzug === 0 && linie.length > verlauf.length ? linie : verlauf)
+  // Im Training nie, sonst stünde dort womöglich schon die Lösung
+  const angezeigt = $derived(!trainingLaeuft && startHalbzug === 0 && linie.length > verlauf.length ? linie : verlauf)
 
   // Züge paarweise für die Zugliste, jeweils mit ihrem Halbzug ab Listenbeginn
   const zugpaare = $derived.by(() => {
@@ -138,6 +139,25 @@
     brett?.spieleZug(san)
   }
 
+  /**
+   * Im Repertoire-Reiter: zur vorigen oder nächsten Variante wechseln. Gesucht wird
+   * von der Stellung aufwärts die nächste Abzweigung im Baum, dort kommt der
+   * Nachbarzug dran. Gibt zurück, ob es eine Variante gab.
+   */
+  function variante(richtung: 1 | -1): boolean {
+    if (reiter !== 'repertoire' || startHalbzug !== 0) return false
+    const baum = baueBaum(kartei.karten, repertoireFarbe)
+    for (let d = verlauf.length; d >= 1; d--) {
+      const geschwister = findeKnoten(baum, verlauf.slice(0, d - 1))?.kinder ?? []
+      const i = geschwister.findIndex((k) => k.san === verlauf[d - 1])
+      if (i < 0 || geschwister.length < 2) continue
+      const neu = geschwister[(i + richtung + geschwister.length) % geschwister.length]
+      brett?.setzeLinie(neu.pfad)
+      return true
+    }
+    return false
+  }
+
   /** Pfeiltasten auf der ganzen Seite, außer beim Tippen in ein Feld */
   function taste(e: KeyboardEvent) {
     if (zugwahl || e.ctrlKey || e.altKey || e.metaKey) return
@@ -152,7 +172,10 @@
     else if (e.key === 'ArrowRight') vor()
     else if (e.key === 'Home') brett?.zumAnfang()
     else if (e.key === 'End') brett?.zumEnde()
-    else return
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      // Ohne Variante bleibt die Taste beim normalen Scrollen
+      if (!variante(e.key === 'ArrowDown' ? 1 : -1)) return
+    } else return
     e.preventDefault()
   }
 
@@ -247,7 +270,9 @@
         {:else}
           <p class="leise">Ziehe eine Figur, um eine Stellung zu erkunden. Der Explorer rechts zeigt, was dort gespielt wird.</p>
         {/if}
-        <p class="tastenhilfe">← → Zug zurück und vor · Pos1 und Ende springen</p>
+        <p class="tastenhilfe">
+          ← → Zug zurück und vor · Pos1 und Ende springen{#if reiter === 'repertoire'} · ↑ ↓ Variante wechseln{/if}
+        </p>
       </section>
 
       {#if !trainingLaeuft && reiter !== 'repertoire' && verlauf.length && startHalbzug === 0}

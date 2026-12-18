@@ -92,9 +92,11 @@ Mit den Pfeiltasten geht man auf dem Brett Zug für Zug zurück (←) und vor (�
 
 Beim Vorgehen zählen der nächste Zug der gemerkten Linie und die Züge aus dem eigenen Repertoire. Im Reiter „Repertoire“ gilt die dort gezeigte Farbe, sonst beide. Gibt es zwei oder mehr Fortsetzungen, erscheint ein Fenster „Welcher Zug?“. Darin wählt man mit ↑ und ↓ und bestätigt mit Enter, mit → oder per Mausklick. Die Ziffern 1 bis 9 wählen direkt, Esc schließt das Fenster. Ist die Ansicht „Klauen“ mit einer Vorschau offen, zählen auch die geklauten Züge, so lässt sich das fremde Repertoire vor dem Übernehmen Zug für Zug durchgehen. Im Reiter „Explorer“ kommen dessen Züge mit ihrem Anteil dazu, die häufigsten zuerst. Das klappt auch in Stellungen, die nicht ab der Grundstellung entstanden sind. Gibt es dort vier oder mehr Fortsetzungen, erscheint kein Fenster, sondern → spielt gleich den meistgespielten Zug. Hat man zuvor Züge zurückgenommen, folgt → stattdessen der gemerkten Linie.
 
+Im Reiter „Repertoire“ wechseln ↑ und ↓ zwischen den Varianten des Baums: Von der Stellung aufwärts wird die nächste Abzweigung gesucht und dort der vorige oder nächste Zug genommen. Der aktuelle Zug im Baum bleibt dabei im Blick.
+
 Der Knopf „Grundstellung“ vergisst die gemerkte Linie und beginnt frisch, die Taste Pos1 springt nur an den Anfang und behält sie.
 
-Im Training blättert ← in der Linie der Karte zurück, → wieder vor bis zur Frage. Nur in der Frage-Stellung nimmt das Brett einen Zug an, die Antwort bleibt also verborgen. Während die Linie vorgespielt wird, überspringt → das Vorspielen, und bei Karten mit Erklärung ersetzt → den Knopf „Weiter“.
+Im Training blättert ← in der Linie der Karte zurück, → wieder vor bis zur Frage. Nur in der Frage-Stellung nimmt das Brett einen Zug an, die Antwort bleibt also verborgen. Die Zugliste links zeigt im Training nur die Züge auf dem Brett, nie die gemerkten Folgezüge. Während die Linie vorgespielt wird, überspringt → das Vorspielen, und bei Karten mit Erklärung ersetzt → den Knopf „Weiter“.
 
 Im Reiter „Partien“ legt „Auf dem Brett“ eine eigene Partie auf das Brett, an der Stelle, an der sie das Repertoire verlassen hat. Von dort geht man mit den Pfeiltasten durch die ganze Partie.
 
