@@ -99,6 +99,8 @@ export class Brett {
   /** Nimmt den letzten Zug zurück, etwa nach einer falschen Antwort */
   zurueck(): void {
     this.partie.undo()
+    // Pfeile gehörten zur alten Stellung
+    this.pfeile = []
     this.aktualisieren()
   }
 
@@ -136,17 +138,23 @@ export class Brett {
   /**
    * Stellt die Grundstellung auf und spielt eine Linie Zug für Zug vor.
    * Während des Vorspielens ist das Brett gesperrt.
+   * Mit `fortsetzen` bleibt eine Stellung stehen, die schon der Anfang der Linie ist,
+   * dann kommen nur die fehlenden Züge dazu, etwa bei der nächsten Karte derselben Variante.
    * Gibt false zurück, wenn ein neuerer Lauf diesen abgebrochen hat.
    */
-  async spieleLinie(linie: string[], orientierung: 'white' | 'black', pause = 300): Promise<boolean> {
+  async spieleLinie(linie: string[], orientierung: 'white' | 'black', pause = 300, fortsetzen = false): Promise<boolean> {
     const meinLauf = ++this.lauf
     this.gesperrt = true
-    this.partie.reset()
-    this.vomStart = true
+    const bisher = this.partie.history()
+    const passt = fortsetzen && this.vomStart && bisher.length > 0 && bisher.length <= linie.length && bisher.every((san, i) => linie[i] === san)
+    if (!passt) {
+      this.partie.reset()
+      this.vomStart = true
+    }
     this.pfeile = []
     this.setzeOrientierung(orientierung)
     this.aktualisieren()
-    for (const san of linie) {
+    for (const san of linie.slice(passt ? bisher.length : 0)) {
       await warte(pause)
       if (meinLauf !== this.lauf) return false
       this.partie.move(san)

@@ -83,6 +83,24 @@
     brett?.setzeLinie(p.zuege.slice(0, stelle), p.farbe, p.zuege)
   }
 
+  /**
+   * Springt mit Pfeil hoch und runter durch alle Einträge, die aufs Brett können:
+   * erst die Abweichungen, dann die Lücken, dann die Partien.
+   */
+  export function blaettern(richtung: 1 | -1): boolean {
+    if (!abgleich) return false
+    const eintraege: { schluessel: string; zeigen: () => void }[] = [
+      ...abgleich.abweichungen.map((a) => ({ schluessel: `a|${a.karte.id}|${a.gespielt}`, zeigen: () => zeigeAbweichung(a) })),
+      ...abgleich.luecken.map((l) => ({ schluessel: `l|${l.linie.join(' ')}|${l.gegnerzug}`, zeigen: () => zeigeLuecke(l) })),
+      ...sichtbarePartien.map((p) => ({ schluessel: `p|${p.id}`, zeigen: () => zeigePartie(p) })),
+    ]
+    if (!eintraege.length) return false
+    const i = eintraege.findIndex((e) => e.schluessel === gewaehlt)
+    const ziel = i < 0 ? (richtung === 1 ? 0 : eintraege.length - 1) : (i + richtung + eintraege.length) % eintraege.length
+    eintraege[ziel].zeigen()
+    return true
+  }
+
   function zeigeLuecke(l: Lueckengruppe) {
     gewaehlt = `l|${l.linie.join(' ')}|${l.gegnerzug}`
     brett?.setzeLinie([...l.linie, l.gegnerzug], l.farbe)

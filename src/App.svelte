@@ -39,6 +39,8 @@
   let repertoireFarbe = $state<Farbe>('white')
   let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
   let training = $state<ReturnType<typeof Training> | null>(null)
+  let theorieAnalyse = $state<ReturnType<typeof TheorieAnalyse> | null>(null)
+  let repertoireAbgleich = $state<ReturnType<typeof RepertoireAbgleich> | null>(null)
   let trainingLaeuft = $state(false)
 
   // Stockfish rechnet immer die Stellung auf dem Brett, im Training macht sie Pause
@@ -176,8 +178,12 @@
     else if (e.key === 'Home') brett?.zumAnfang()
     else if (e.key === 'End') brett?.zumEnde()
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      // Ohne Variante bleibt die Taste beim normalen Scrollen
-      if (!variante(e.key === 'ArrowDown' ? 1 : -1)) return
+      const richtung = e.key === 'ArrowDown' ? 1 : -1
+      // Im Reiter Partien: zum vorigen oder nächsten Eintrag der Auswertung
+      const analyse = partienGegen === 'theorie' ? theorieAnalyse : repertoireAbgleich
+      const bewirkt = reiter === 'analyse' ? (analyse?.blaettern(richtung) ?? false) : variante(richtung)
+      // Sonst bleibt die Taste beim normalen Scrollen
+      if (!bewirkt) return
     } else return
     e.preventDefault()
   }
@@ -274,7 +280,7 @@
           <p class="leise">Ziehe eine Figur, um eine Stellung zu erkunden. Der Explorer rechts zeigt, was dort gespielt wird.</p>
         {/if}
         <p class="tastenhilfe">
-          ← → Zug zurück und vor · Pos1 und Ende springen{#if reiter === 'repertoire'} · ↑ ↓ Variante wechseln{/if}
+          ← → Zug zurück und vor · Pos1 und Ende springen{#if reiter === 'repertoire'}{' · ↑ ↓ Variante wechseln'}{:else if reiter === 'analyse'}{' · ↑ ↓ nächster Eintrag'}{/if}
         </p>
       </section>
 
@@ -334,6 +340,7 @@
           </div>
           <div hidden={partienGegen !== 'repertoire'}>
             <RepertoireAbgleich
+              bind:this={repertoireAbgleich}
               {brett}
               zumRepertoire={(farbe) => {
                 if (farbe) repertoireFarbe = farbe
@@ -341,7 +348,7 @@
               }}
             />
           </div>
-          <div hidden={partienGegen !== 'theorie'}><TheorieAnalyse {zeigeStellung} /></div>
+          <div hidden={partienGegen !== 'theorie'}><TheorieAnalyse bind:this={theorieAnalyse} {zeigeStellung} {brett} /></div>
         </div>
         <div hidden={reiter !== 'explorer'}><Explorer {fen} zugSpielen={(san) => brett?.spieleZug(san)} gesperrt={trainingLaeuft} bind:zuege={explorerZuege} /></div>
       </div>

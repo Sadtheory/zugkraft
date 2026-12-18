@@ -96,9 +96,9 @@ Im Reiter „Repertoire“ wechseln ↑ und ↓ zwischen den Varianten des Baums
 
 Der Knopf „Grundstellung“ vergisst die gemerkte Linie und beginnt frisch, die Taste Pos1 springt nur an den Anfang und behält sie.
 
-Im Training blättert ← in der Linie der Karte zurück, → wieder vor bis zur Frage. Nur in der Frage-Stellung nimmt das Brett einen Zug an, die Antwort bleibt also verborgen. Die Zugliste links zeigt im Training nur die Züge auf dem Brett, nie die gemerkten Folgezüge. Während die Linie vorgespielt wird, überspringt → das Vorspielen, und bei Karten mit Erklärung ersetzt → den Knopf „Weiter“.
+Im Training blättert ← in der Linie der Karte zurück, → wieder vor bis zur Frage. Nur in der Frage-Stellung nimmt das Brett einen Zug an, die Antwort bleibt also verborgen. Die Zugliste links zeigt im Training nur die Züge auf dem Brett, nie die gemerkten Folgezüge. Die fälligen Karten kommen nach Varianten gebündelt: erst Weiß, dann Schwarz, und innerhalb einer Farbe Zug für Zug nach der Linie. Setzt eine Karte die Variante der vorigen fort, bleibt die Stellung stehen und nur der neue Gegnerzug wird vorgespielt. Während die Linie vorgespielt wird, überspringt → das Vorspielen, und bei Karten mit Erklärung ersetzt → den Knopf „Weiter“.
 
-Im Reiter „Partien“ legt „Auf dem Brett“ eine eigene Partie auf das Brett, an der Stelle, an der sie das Repertoire verlassen hat. Von dort geht man mit den Pfeiltasten durch die ganze Partie.
+Im Reiter „Partien“ legt „Auf dem Brett“ eine eigene Partie auf das Brett, an der Stelle, an der sie das Repertoire verlassen hat. Von dort geht man mit den Pfeiltasten durch die ganze Partie. ↑ und ↓ springen in beiden Auswertungen („Mein Repertoire“ und „Meistertheorie“) zum vorigen oder nächsten Eintrag und legen ihn gleich aufs Brett, mitsamt der Linie ab der Grundstellung.
 
 ## Repertoire klauen
 

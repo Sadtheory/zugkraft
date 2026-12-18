@@ -75,7 +75,8 @@
       return
     }
     phase = 'vorspielen'
-    const fertig = await brett.spieleLinie(karte.linie, karte.farbe)
+    // Setzt die Karte die Variante der vorigen fort, kommt nur der neue Zug dazu
+    const fertig = await brett.spieleLinie(karte.linie, karte.farbe, true)
     if (!fertig) return
     zurFrage()
   }

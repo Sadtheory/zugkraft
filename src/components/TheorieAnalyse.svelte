@@ -9,6 +9,7 @@
   import { analysierePartien, type Fortschritt } from '../analyse/partieAnalyse'
   import { anzahlAnfragen } from '../analyse/theorie'
   import { erstelleRueckmeldung, type Rueckmeldung, type WiederkehrenderFehler } from '../analyse/rueckmeldung'
+  import type Schachbrett from './Schachbrett.svelte'
   import type { Vorgabe } from './Schachbrett.svelte'
   import { kartei } from '../lernen/kartei.svelte'
   import { karteAusAbweichung } from '../repertoire/karten'
@@ -17,9 +18,11 @@
   interface Props {
     /** zeigt eine Stellung mit Pfeilen auf dem großen Brett */
     zeigeStellung: (vorgabe: Vorgabe) => void
+    /** das große Brett, um die Linie bis zur Stellung aufzustellen */
+    brett?: ReturnType<typeof Schachbrett> | null
   }
 
-  let { zeigeStellung }: Props = $props()
+  let { zeigeStellung, brett = null }: Props = $props()
 
   let anzahl = $state(30)
   let laeuft = $state(false)
@@ -61,14 +64,25 @@
 
   function zeigeFehler(f: WiederkehrenderFehler) {
     gewaehlt = f.fen + f.gespielt
-    zeigeStellung({
-      fen: f.fen,
-      orientierung: f.farbe,
-      pfeile: [
-        ...(f.theorie[0] ? [{ san: f.theorie[0], farbe: 'green' as const }] : []),
-        { san: f.gespielt, farbe: 'red' as const },
-      ],
-    })
+    const pfeile = [
+      ...(f.theorie[0] ? [{ san: f.theorie[0], farbe: 'green' as const }] : []),
+      { san: f.gespielt, farbe: 'red' as const },
+    ]
+    // Mit der ganzen Linie ab der Grundstellung gehen danach auch die Pfeiltasten
+    if (brett) {
+      brett.setzeLinie(f.linie, f.farbe, [...f.linie, f.gespielt])
+      brett.zeigePfeile(pfeile)
+    } else zeigeStellung({ fen: f.fen, orientierung: f.farbe, pfeile })
+  }
+
+  /** Springt mit Pfeil hoch und runter zum vorigen oder nächsten Fehler der Liste */
+  export function blaettern(richtung: 1 | -1): boolean {
+    const liste = rueckmeldung?.fehler ?? []
+    if (!liste.length) return false
+    const i = liste.findIndex((f) => f.fen + f.gespielt === gewaehlt)
+    const ziel = i < 0 ? (richtung === 1 ? 0 : liste.length - 1) : (i + richtung + liste.length) % liste.length
+    zeigeFehler(liste[ziel])
+    return true
   }
 
   let kartenMeldung = $state<string | null>(null)

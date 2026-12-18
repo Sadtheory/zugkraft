@@ -12,6 +12,25 @@ export interface Antwort {
 }
 
 /**
+ * Bündelt Karten nach Varianten: erst nach Farbe, dann Zug für Zug nach der Linie.
+ * So folgen Karten einer Variante direkt aufeinander, jede ein Stück tiefer als die
+ * vorige, und das Brett muss nur den neuen Zug vorspielen.
+ */
+export function nachVarianten(karten: Lernkarte[]): Lernkarte[] {
+  const weg = (k: Lernkarte) => [...k.linie, k.san]
+  return [...karten].sort((a, b) => {
+    if (a.farbe !== b.farbe) return a.farbe === 'white' ? -1 : 1
+    const x = weg(a)
+    const y = weg(b)
+    for (let i = 0; i < Math.min(x.length, y.length); i++) {
+      if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1
+    }
+    // Die kürzere Linie ist der Anfang der längeren und kommt zuerst
+    return x.length - y.length
+  })
+}
+
+/**
  * Eine Trainingssitzung hält die fälligen Karten und bewertet Antworten.
  * Falsch beantwortete Karten kommen am Ende der Runde noch einmal dran.
  */
@@ -20,7 +39,7 @@ export class Sitzung {
   readonly verlauf: Antwort[] = []
 
   constructor(karten: Lernkarte[], jetzt = new Date()) {
-    this.warteschlange = faelligeKarten(karten, jetzt)
+    this.warteschlange = nachVarianten(faelligeKarten(karten, jetzt))
   }
 
   get aktuelle(): Lernkarte | undefined {

@@ -83,8 +83,9 @@
   export function zeigePfeile(pfeile: Pfeil[]) {
     brett?.zeigePfeile(pfeile)
   }
-  export function spieleLinie(linie: string[], orientierung: 'white' | 'black'): Promise<boolean> {
-    return brett?.spieleLinie(linie, orientierung) ?? Promise.resolve(false)
+  /** Spielt eine Linie vor, mit `fortsetzen` nur die Züge nach der Stellung auf dem Brett */
+  export function spieleLinie(linie: string[], orientierung: 'white' | 'black', fortsetzen = false): Promise<boolean> {
+    return brett?.spieleLinie(linie, orientierung, 300, fortsetzen) ?? Promise.resolve(false)
   }
   /**
    * Stellt eine Linie auf. `weiter` ist eine längere Linie, etwa die ganze Partie,
