@@ -10,6 +10,7 @@ import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
 // Kein Brett-Thema von chessground, die Farben kommen aus style.css (dunkles Design)
 import 'chessground/assets/chessground.cburnett.css'
+import { zielfelder } from './zielfelder'
 
 export interface BrettOptionen {
   orientierung?: 'white' | 'black'
@@ -38,6 +39,8 @@ export class Brett {
   private engineFen = ''
   /** true, solange die Züge ab der Grundstellung gespielt wurden (nicht nach setzeFen) */
   vomStart = true
+  /** grün markierte Zielfelder als Hinweis, gültig nur in der Stellung `fen` */
+  private hinweis: { fen: string; felder: string[] } | null = null
 
   constructor(element: HTMLElement, optionen: BrettOptionen = {}) {
     this.optionen = optionen
@@ -219,8 +222,20 @@ export class Brett {
     this.formenZeigen()
   }
 
+  /**
+   * Hinweis im Training: markiert nur die Zielfelder des Zugs grün, bei einer
+   * Rochade die von König und Turm. Die Markierung gilt nur für diese Stellung.
+   */
+  zeigeZielfelder(san: string | null): void {
+    this.hinweis = san ? { fen: this.partie.fen(), felder: zielfelder(this.partie.fen(), san) } : null
+    this.formenZeigen()
+  }
+
   private formenZeigen(): void {
     this.cg.setAutoShapes(this.enginePfeil ? [...this.pfeile, this.enginePfeil] : this.pfeile)
+    // Ein Hinweis für eine andere Stellung ist veraltet
+    if (this.hinweis && this.hinweis.fen !== this.partie.fen()) this.hinweis = null
+    this.cg.set({ highlight: { custom: new Map((this.hinweis?.felder ?? []).map((f) => [f as Key, 'hinweis'])) } })
   }
 
   private aktualisieren(): void {
