@@ -13,14 +13,31 @@ import { partieIstAuswertbar } from './partieAnalyse'
 /** Weiter als so viele Halbzüge reicht kaum ein Repertoire */
 const MAX_HALBZUEGE = 40
 
+/** Einstellungen für den Abgleich */
+export interface AbgleichOptionen {
+  /**
+   * Erst ab diesem eigenen Zug zählt ein anderer Zug als Fehler. Davor ist er die Wahl
+   * einer anderen Eröffnung, etwa 1.e4 c6 statt des gelernten 1...c5.
+   */
+  abZug?: number
+  /** Abweichungen, die man als Absicht markiert hat, siehe `absichtSchluessel` */
+  absicht?: ReadonlySet<string>
+}
+
+/** Schlüssel einer Abweichung: Farbe, Stellung und der gespielte Zug */
+export function absichtSchluessel(karte: Lernkarte, gespielt: string): string {
+  return `${karte.farbe}|${karte.stellung}|${gespielt}`
+}
+
 /**
  * Was eine Partie über das Repertoire sagt:
  * - abweichung: Man hat selbst einen anderen Zug gespielt als im Repertoire
  * - luecke: Der Gegner hat einen Zug gespielt, auf den man nicht vorbereitet ist
  * - ende: Das Repertoire war zu Ende oder die Partie war vorher vorbei, alles richtig
  * - fremd: Für diese Farbe gibt es gar kein Repertoire
+ * - andere: Man hat bewusst etwas anderes gespielt, vor der Zuggrenze oder als Absicht markiert
  */
-export type Befund = 'abweichung' | 'luecke' | 'ende' | 'fremd'
+export type Befund = 'abweichung' | 'luecke' | 'ende' | 'fremd' | 'andere'
 
 export interface AbgleichPartie {
   id: string
@@ -38,6 +55,8 @@ export interface AbgleichPartie {
   gespielt?: string
   /** bei einer Abweichung: die Karte mit dem Repertoirezug */
   karte?: Lernkarte
+  /** bei "andere": vor der Zuggrenze oder als Absicht markiert */
+  grund?: 'frueh' | 'absicht'
   /** alle Züge der Partie, zum Durchklicken auf dem Brett */
   zuege: string[]
 }
@@ -65,8 +84,10 @@ export interface Abgleich {
   partien: AbgleichPartie[]
   abweichungen: Abweichungsgruppe[]
   luecken: Lueckengruppe[]
-  /** Partien, für deren Farbe es ein Repertoire gibt */
+  /** Partien, für deren Farbe es ein Repertoire gibt, ohne bewusst andere Eröffnungen */
   geprueft: number
+  /** Partien, in denen man bewusst etwas anderes gespielt hat */
+  andere: number
   /** davon ganz im Repertoire geblieben, bis es zu Ende war */
   sauber: number
   /** durchschnittliche Länge im Repertoire in ganzen Zügen */
@@ -102,6 +123,8 @@ function pruefePartie(
   p: LichessPartie,
   farbe: Farbe,
   { eigene, gegnerStellungen }: ReturnType<typeof verzeichnis>,
+  abZug: number,
+  absicht: ReadonlySet<string>,
 ): AbgleichPartie {
   const zuege = p.moves.split(' ').filter(Boolean)
   const gegnerFarbe = farbe === 'white' ? 'black' : 'white'
@@ -133,7 +156,10 @@ function pruefePartie(
         return ergebnis
       }
       if (!moegliche.some((k) => k.san === zug)) {
-        Object.assign(ergebnis, { befund: 'abweichung', linie: zuege.slice(0, i), gespielt: zug, karte: moegliche[0] })
+        const karte = moegliche[0]
+        const eigenerZug = Math.floor(i / 2) + 1
+        const grund = absicht.has(absichtSchluessel(karte, zug)) ? 'absicht' : eigenerZug < abZug ? 'frueh' : undefined
+        Object.assign(ergebnis, { befund: grund ? 'andere' : 'abweichung', linie: zuege.slice(0, i), gespielt: zug, karte, grund })
         return ergebnis
       }
     } else if (!gegnerStellungen.has(schluessel)) {
@@ -152,13 +178,15 @@ function pruefePartie(
 }
 
 /** Gleicht Partien mit den Lernkarten ab und fasst die Befunde zusammen */
-export function gleicheAb(liste: LichessPartie[], benutzerId: string, karten: Lernkarte[]): Abgleich {
+export function gleicheAb(liste: LichessPartie[], benutzerId: string, karten: Lernkarte[], optionen: AbgleichOptionen = {}): Abgleich {
   const register = verzeichnis(karten)
+  const abZug = optionen.abZug ?? 1
+  const absicht = optionen.absicht ?? new Set<string>()
   const partien: AbgleichPartie[] = []
   for (const p of liste) {
     if (!partieIstAuswertbar(p)) continue
     const farbe = eigeneFarbe(p, benutzerId.toLowerCase())
-    if (farbe) partien.push(pruefePartie(p, farbe, register))
+    if (farbe) partien.push(pruefePartie(p, farbe, register, abZug, absicht))
   }
 
   const abweichungen = new Map<string, Abweichungsgruppe>()
@@ -182,7 +210,7 @@ export function gleicheAb(liste: LichessPartie[], benutzerId: string, karten: Le
     }
   }
 
-  const geprueft = partien.filter((p) => p.befund !== 'fremd')
+  const geprueft = partien.filter((p) => p.befund !== 'fremd' && p.befund !== 'andere')
   const nachHaeufigkeit = <T extends { anzahl: number; linie: string[] }>(a: T, b: T) =>
     b.anzahl - a.anzahl || a.linie.length - b.linie.length
   return {
@@ -190,6 +218,7 @@ export function gleicheAb(liste: LichessPartie[], benutzerId: string, karten: Le
     abweichungen: [...abweichungen.values()].sort(nachHaeufigkeit),
     luecken: [...luecken.values()].sort(nachHaeufigkeit),
     geprueft: geprueft.length,
+    andere: partien.filter((p) => p.befund === 'andere').length,
     sauber: geprueft.filter((p) => p.befund === 'ende').length,
     schnittZuege: geprueft.length ? geprueft.reduce((s, p) => s + p.imBuch, 0) / geprueft.length / 2 : 0,
   }

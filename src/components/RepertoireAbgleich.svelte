@@ -7,7 +7,8 @@
 <script lang="ts">
   import { farbeText, gebiet, mehrzahl, sprache, t } from '../sprache/sprache.svelte'
   import type Schachbrett from './Schachbrett.svelte'
-  import { partien } from '../lichess/api'
+  import { partien, type LichessPartie } from '../lichess/api'
+  import { AB_ZUG_WAHL, abweichungsWahl } from '../analyse/abweichungsWahl.svelte'
   import { anmeldung } from '../lichess/anmeldung.svelte'
   import { kartei } from '../lernen/kartei.svelte'
   import { gleicheAb, type Abgleich, type AbgleichPartie, type Abweichungsgruppe, type Befund, type Lueckengruppe } from '../analyse/repertoireAbgleich'
@@ -25,7 +26,14 @@
   let anzahl = $state(50)
   let laeuft = $state(false)
   let fehler = $state<string | null>(null)
-  let abgleich = $state.raw<Abgleich | null>(null)
+  // Die geladenen Partien bleiben liegen. Ändert sich die Zuggrenze, eine Absicht oder
+  // eine Karte, rechnet der Abgleich ohne neues Laden neu.
+  let geladen = $state.raw<{ liste: LichessPartie[]; benutzerId: string } | null>(null)
+  const abgleich = $derived<Abgleich | null>(
+    geladen
+      ? gleicheAb(geladen.liste, geladen.benutzerId, kartei.karten, { abZug: abweichungsWahl.abZug, absicht: abweichungsWahl.schluessel })
+      : null,
+  )
   let gewaehlt = $state<string | null>(null)
   let meldung = $state<string | null>(null)
   let alleZeigen = $state(false)
@@ -36,6 +44,7 @@
     abweichung: { text: () => t('abgewichen', 'deviated'), klasse: 'schlecht' },
     luecke: { text: () => t('Lücke', 'gap'), klasse: 'warn' },
     fremd: { text: () => t('kein Repertoire', 'no repertoire'), klasse: 'leise' },
+    andere: { text: () => t('bewusst anders', 'on purpose'), klasse: 'leise' },
   }
 
   async function starten() {
@@ -47,7 +56,7 @@
     try {
       if (!kartei.geladen) await kartei.laden()
       const liste = await partien(benutzerId, anzahl, token)
-      abgleich = gleicheAb(liste, benutzerId, kartei.karten)
+      geladen = { liste, benutzerId }
     } catch (f) {
       fehler = t(`Die Partien konnten nicht geladen werden: ${(f as Error).message}`, `Could not load the games: ${(f as Error).message}`)
     } finally {
@@ -126,6 +135,15 @@
       : t('Diese Karten sind schon fällig.', 'These cards are already due.')
   }
 
+  /** "War Absicht": Die Abweichung verschwindet aus der Liste und zählt künftig nicht mehr */
+  function absicht(ab: Abweichungsgruppe) {
+    abweichungsWahl.markieren(ab.karte, ab.linie, ab.gespielt)
+    meldung = t(
+      `${ab.gespielt} zählt künftig nicht mehr als Fehler. Du findest es unter „Bewusst anders gespielt“.`,
+      `${ab.gespielt} no longer counts as a mistake. You find it under “Played differently on purpose”.`,
+    )
+  }
+
   function istFaellig(k: Lernkarte): boolean {
     const aktuell = kartei.karten.find((x) => x.id === k.id)
     return !!aktuell && new Date(aktuell.fsrs.due) <= kartei.jetzt
@@ -196,6 +214,18 @@
     <p class="leise">{t(`Lade deine letzten ${anzahl} Partien …`, `Loading your last ${anzahl} games …`)}</p>
   {:else if abgleich}
     {@const a = abgleich}
+    <label
+      class="grenze"
+      title={t(
+        'Dein erster Zug ist meist die Wahl der Eröffnung. Spielst du oft verschiedene Eröffnungen, stell die Grenze höher.',
+        'Your first move is usually the choice of opening. If you often play different openings, set the limit higher.',
+      )}
+    >
+      <span>{t('Abweichungen zählen ab Zug', 'Deviations count from move')}</span>
+      <select value={abweichungsWahl.abZug} onchange={(e) => abweichungsWahl.abZugSetzen(Number(e.currentTarget.value))}>
+        {#each AB_ZUG_WAHL as n (n)}<option value={n}>{n}</option>{/each}
+      </select>
+    </label>
     {#if !a.geprueft}
       <p class="leise">
         {t(
@@ -213,6 +243,12 @@
       {#if meldung}<p class="meldung gut">{meldung}</p>{/if}
 
       <h3>{t('Hier bist du abgewichen', 'Where you deviated')}</h3>
+      <p class="leise klein hilfe">
+        {t(
+          'War es ein Fehler, übe die Stellung mit „Fehler – üben“. Hast du bewusst etwas anderes gespielt, etwa zum Ausprobieren, tippe auf „War Absicht“.',
+          'If it was a mistake, practice the position with “Mistake – practice”. If you played something else on purpose, for example to try it out, tap “On purpose”.',
+        )}
+      </p>
       {#if a.abweichungen.length}
         <ul class="befunde">
           {#each a.abweichungen as ab (ab.karte.id + ab.gespielt)}
@@ -236,8 +272,19 @@
                 {#if istFaellig(ab.karte)}
                   <span class="leise klein">✓ {t('im Training fällig', 'due in training')}</span>
                 {:else}
-                  <button type="button" onclick={() => wiederholen([ab.karte])}>{t('Jetzt wiederholen', 'Review now')}</button>
+                  <button
+                    type="button"
+                    class="fehler"
+                    onclick={() => wiederholen([ab.karte])}
+                    title={t('Die Karte kommt sofort ins Training', 'The card goes into training right away')}>{t('Fehler – üben', 'Mistake – practice')}</button
+                  >
                 {/if}
+                <button
+                  type="button"
+                  onclick={() => absicht(ab)}
+                  title={t('Du hast das bewusst gespielt. Es zählt künftig nicht mehr als Fehler.', 'You played this on purpose. It will no longer count as a mistake.')}
+                  >{t('War Absicht', 'On purpose')}</button
+                >
                 <span class="leise klein">{punkteText(ab.punkte, ab.anzahl)}</span>
               </div>
             </li>
@@ -247,8 +294,8 @@
         {#if a.abweichungen.length > 1 && offen.length > 1}
           <button type="button" class="primaer breit" onclick={() => wiederholen(offen.map((ab) => ab.karte))}>
             {offen.length === a.abweichungen.length
-              ? t(`Alle ${offen.length} Stellungen jetzt wiederholen`, `Review all ${offen.length} positions now`)
-              : t(`Die übrigen ${offen.length} Stellungen jetzt wiederholen`, `Review the remaining ${offen.length} positions now`)}
+              ? t(`Alle ${offen.length} Fehler üben`, `Practice all ${offen.length} mistakes`)
+              : t(`Die übrigen ${offen.length} Fehler üben`, `Practice the remaining ${offen.length} mistakes`)}
           </button>
         {/if}
       {:else}
@@ -282,6 +329,36 @@
         </ul>
       {:else}
         <p class="leise">{t('Deine Gegner haben dich nie mit einem Zug überrascht, den du nicht vorbereitet hast.', 'Your opponents never surprised you with a move you had not prepared.')}</p>
+      {/if}
+    {/if}
+
+    {#if a.andere || abweichungsWahl.absichten.length}
+      <h3>{t('Bewusst anders gespielt', 'Played differently on purpose')}</h3>
+      {#if a.andere}
+        <p class="leise klein">
+          {t(
+            `${a.andere === 1 ? 'Eine Partie zählt' : `${a.andere} Partien zählen`} nicht als Fehler: Du bist vor Zug ${abweichungsWahl.abZug} abgewichen oder hast es als Absicht markiert.`,
+            `${a.andere === 1 ? 'One game does' : `${a.andere} games do`} not count as a mistake: you deviated before move ${abweichungsWahl.abZug} or marked it as on purpose.`,
+          )}
+        </p>
+      {/if}
+      {#if abweichungsWahl.absichten.length}
+        <ul class="absichten">
+          {#each abweichungsWahl.absichten as ab (ab.schluessel)}
+            <li>
+              <span>
+                {vorZug(ab.linie)}: <strong>{ab.gespielt}</strong>
+                <span class="leise">{t('statt', 'instead of')} {ab.san}</span>
+              </span>
+              <button
+                type="button"
+                class="link"
+                onclick={() => abweichungsWahl.aufheben(ab.schluessel)}
+                title={t('Diese Abweichung zählt wieder als Fehler', 'This deviation counts as a mistake again')}>{t('Doch ein Fehler', 'Mistake after all')}</button
+              >
+            </li>
+          {/each}
+        </ul>
       {/if}
     {/if}
 
@@ -452,6 +529,49 @@
   .aktionen button {
     font-size: 0.8rem;
     padding: 0.25rem 0.6rem;
+  }
+  .aktionen button.fehler {
+    border-color: var(--akzent-dunkel);
+    color: var(--akzent);
+  }
+  .hilfe {
+    margin: -0.3rem 0 0.6rem;
+  }
+  .grenze {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0;
+    font-size: 0.82rem;
+    color: var(--text-leise);
+  }
+  .grenze select {
+    font-size: 0.82rem;
+    padding: 0.15rem 0.3rem;
+  }
+  .absichten {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+  }
+  .absichten li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 0.8rem;
+    color: var(--akzent);
+    text-decoration: underline;
+    white-space: nowrap;
   }
   .partien {
     list-style: none;
