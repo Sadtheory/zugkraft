@@ -1,5 +1,6 @@
 <!--
   Auswahl, in welches Repertoire übernommene Karten kommen: ein neues oder ein vorhandenes derselben Farbe.
+  Ein neues Repertoire kommt in einen Ordner, von Haus aus in den festen Ordner seiner Farbe.
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts" module>
@@ -10,9 +11,11 @@
   export type Zielwahl = string
 
   /** Liefert die ID des Ziel-Repertoires und legt ein neues bei Bedarf an */
-  export async function zielRepertoire(wahl: Zielwahl, name: string, farbe: Farbe): Promise<string> {
+  export async function zielRepertoire(wahl: Zielwahl, name: string, farbe: Farbe, ordner?: string): Promise<string> {
     if (wahl !== 'neu' && bibliothek.repertoires.some((r) => r.id === wahl)) return wahl
-    return (await bibliothek.anlegen(name, farbe)).id
+    // Ohne Angabe kommt ein neues Repertoire in den Ordner seiner Farbe
+    const mappeId = ordner === undefined ? (bibliothek.farbOrdner(farbe)?.id ?? null) : ordner || null
+    return (await bibliothek.anlegen(name, farbe, mappeId)).id
   }
 </script>
 
@@ -22,12 +25,27 @@
     /** Name für ein neues Repertoire */
     name: string
     wahl: Zielwahl
+    /** Ordner für ein neues Repertoire, "" für keinen */
+    ordner?: string
   }
 
-  let { farbe, name = $bindable(), wahl = $bindable() }: Props = $props()
+  let { farbe, name = $bindable(), wahl = $bindable(), ordner = $bindable() }: Props = $props()
 
   const passende = $derived(bibliothek.repertoires.filter((r) => r.farbe === farbe))
-  const ordnerName = (id: string | null) => bibliothek.mappen.find((m) => m.id === id)?.name
+  /** hat man selbst einen Ordner gewählt? Dann bleibt er, sonst folgt er der Farbe */
+  let selbstGewaehlt = $state(false)
+  $effect(() => {
+    const fest = bibliothek.mappen.find((m) => m.id === ordner)
+    const vorschlag = bibliothek.farbOrdner(farbe)?.id ?? ''
+    // Wechselt die Farbe, wechselt auch ein fester Ordner mit
+    if (!selbstGewaehlt || (fest?.farbe && fest.farbe !== farbe)) ordner = vorschlag
+  })
+  /** Vorhandene Repertoires der Farbe, nach Ordnern gruppiert */
+  const gruppen = $derived(
+    [...bibliothek.mappen.map((m) => ({ name: m.name, reps: passende.filter((r) => r.mappeId === m.id) })),
+      { name: 'Ohne Ordner', reps: passende.filter((r) => !bibliothek.mappen.some((m) => m.id === r.mappeId)) }].filter((g) => g.reps.length),
+  )
+
 
   // Gibt es das gewählte Repertoire nicht mehr oder passt die Farbe nicht, gilt wieder "neu"
   $effect(() => {
@@ -40,8 +58,10 @@
     <span>Übernehmen in</span>
     <select bind:value={wahl}>
       <option value="neu">Neues Repertoire</option>
-      {#each passende as r (r.id)}
-        <option value={r.id}>{ordnerName(r.mappeId) ? `${ordnerName(r.mappeId)} / ` : ''}{r.name}</option>
+      {#each gruppen as g (g.name)}
+        <optgroup label={g.name}>
+          {#each g.reps as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+        </optgroup>
       {/each}
     </select>
   </label>
@@ -49,6 +69,13 @@
     <label>
       <span>Name</span>
       <input type="text" bind:value={name} maxlength="80" />
+    </label>
+    <label>
+      <span>Im Ordner</span>
+      <select bind:value={ordner} onchange={() => (selbstGewaehlt = true)}>
+        {#each bibliothek.mappen as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+        <option value="">Kein Ordner</option>
+      </select>
     </label>
   {/if}
 </div>

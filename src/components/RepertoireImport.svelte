@@ -7,10 +7,12 @@
 <script lang="ts">
   import RepertoireZiel, { zielRepertoire } from './RepertoireZiel.svelte'
   import { bibliothek } from '../lernen/bibliothek.svelte'
-  import { gemeinsamerAnfang } from '../repertoire/kapitel'
+  import { kapitelAnfaenge } from '../repertoire/kapitel'
   import { anmeldung } from '../lichess/anmeldung.svelte'
   import { kapitelAlsPgn, LichessFehler, studieAlsPgn, studienLink, studienVon, type StudienInfo } from '../lichess/api'
-  import { anzahlLinien, kartenAusPartie, lesePgn, partieName, vermuteteFarbe, type PgnPartie } from '../repertoire/pgn'
+  import { anzahlLinien, hauptlinie, kapitelNamen, lichessNameDerHauptlinie, kartenAusPartie, lesePgn, vermuteteFarbe, type PgnPartie } from '../repertoire/pgn'
+  import { ladeNamensliste, type Namensliste } from '../lernen/namensbaum'
+  import { dateiAlsText } from '../speicher/textLesen'
   import type { Farbe } from '../repertoire/typen'
   import { vergleicheMitKartei } from '../repertoire/vorschau'
 
@@ -26,6 +28,8 @@
   interface Kapitel {
     partie: PgnPartie
     name: string
+    /** woher der Name kommt: aus der Datei, von Lichess nach der Hauptlinie, oder gar keiner */
+    nameAus: 'datei' | 'lichess' | 'keiner'
     eroeffnung?: string
     aktiv: boolean
     farbe: Farbe
@@ -44,6 +48,11 @@
   let kapitel = $state<Kapitel[]>([])
   let uebersprungen = $state<string[]>([])
   let ergebnis = $state<string | null>(null)
+  /** kommt der Import aus einer Lichess-Studie? Nur für die Texte */
+  let ausStudie = $state(false)
+  /** Lichess-Namen der Stellungen, damit Karten ohne Kapitel nach Eröffnungen sortiert werden */
+  let namen = $state.raw<Namensliste | undefined>(undefined)
+  void ladeNamensliste().then((n) => (namen = n))
 
   // Eigene Studien laden, sobald man angemeldet ist und den Lichess-Weg wählt
   $effect(() => {
@@ -76,11 +85,27 @@
   }
 
   /** Bereitet die gelesenen Partien als Kapitel für die Vorschau auf */
-  function vorbereiten(partien: PgnPartie[], ausStudie: boolean) {
+  async function vorbereiten(partien: PgnPartie[], vonStudie: boolean) {
+    ausStudie = vonStudie
+    // Für Kapitel ohne Namen braucht es die Lichess-Namen schon jetzt
+    namen ??= await ladeNamensliste()
     uebersprungen = []
     const liste: Kapitel[] = []
+    const namensliste = kapitelNamen(partien)
+    /** wie oft ein Lichess-Name schon vergeben ist, damit gleiche Namen eine Nummer bekommen */
+    const vergeben = new Map<string, number>()
     partien.forEach((partie, i) => {
-      const name = partieName(partie, i + 1)
+      const { benannt } = namensliste[i]
+      let { name } = namensliste[i]
+      let nameAus: Kapitel['nameAus'] = benannt ? 'datei' : 'keiner'
+      // Ohne Namen in der Datei, etwa bei "N/A" unter Weiß und Schwarz, benennt Lichess das Kapitel
+      const vonLichess = !benannt && namen ? lichessNameDerHauptlinie(partie, namen) : undefined
+      if (vonLichess) {
+        const n = (vergeben.get(vonLichess) ?? 0) + 1
+        vergeben.set(vonLichess, n)
+        name = n === 1 ? vonLichess : `${vonLichess} (${n})`
+        nameAus = 'lichess'
+      }
       if (partie.eigeneStartstellung) {
         uebersprungen.push(`„${name}“ beginnt nicht in der Grundstellung.`)
         return
@@ -89,12 +114,10 @@
         uebersprungen.push(`„${name}“ enthält keine lesbaren Züge.`)
         return
       }
-      // Studienkapitel heißen meist nach der Linie, bei Partien ist der Opening-Kopf genauer
-      const { Opening, ChapterName, Event } = partie.kopf
-      const benannt = !!ChapterName || (!!Event && Event !== '?')
-      const eroeffnung =
-        ausStudie && benannt ? name : Opening && Opening !== '?' ? Opening : benannt ? name : undefined
-      liste.push({ partie, name, eroeffnung, aktiv: true, farbe: vermuteteFarbe(partie) })
+      // Ersatzname für Karten, falls die Lichess-Namensliste fehlt
+      const { Opening } = partie.kopf
+      const eroeffnung = Opening && Opening !== '?' ? Opening : benannt ? name : undefined
+      liste.push({ partie, name, nameAus, eroeffnung, aktiv: true, farbe: vermuteteFarbe(partie) })
     })
     kapitel = liste
     if (!liste.length && !uebersprungen.length) fehler = 'In diesem Text wurden keine Züge gefunden.'
@@ -121,7 +144,7 @@
         : await studieAlsPgn(ziel.studie, anmeldung.token)
       const partien = lesePgn(text)
       herkunft = partien[0]?.kopf.StudyName ?? studien?.find((s) => s.id === ziel.studie)?.name ?? 'Lichess-Studie'
-      vorbereiten(partien, true)
+      await vorbereiten(partien, true)
     } catch (f) {
       fehler = lichessText(f)
     } finally {
@@ -140,19 +163,22 @@
       fehler = `${zuGross.name} ist größer als 10 MB. Für ein Repertoire reicht meist eine kleinere Datei.`
       return
     }
-    const texte = await Promise.all(dateien.map((d) => d.text()))
+    // Nicht jede PGN ist UTF-8, Dateien aus ChessBase sind oft in Windows-Kodierung
+    const texte = await Promise.all(dateien.map(dateiAlsText))
     herkunft = dateien.map((d) => d.name).join(', ')
-    vorbereiten(lesePgn(texte.join('\n\n')), false)
+    await vorbereiten(lesePgn(texte.join('\n\n')), false)
   }
 
   function textEinlesen() {
     zuruecksetzen()
     herkunft = 'eingefügter Text'
-    vorbereiten(lesePgn(pgnText), false)
+    void vorbereiten(lesePgn(pgnText), false)
   }
 
   // Karten je Kapitel, abhängig von der gewählten Farbe
-  const proKapitel = $derived(kapitel.map((k) => kartenAusPartie(k.partie, k.farbe, k.eroeffnung)))
+  // Jede Karte trägt den Lichess-Namen ihrer Stellung. So zerfällt auch eine Datei ohne
+  // Kapitel in Eröffnungen und Varianten, und in Kapiteln wird darunter weiter sortiert.
+  const proKapitel = $derived(kapitel.map((k) => kartenAusPartie(k.partie, k.farbe, k.eroeffnung, namen)))
 
   /** Vergleich aller gewählten Kapitel mit der Kartei */
   // Ziel-Repertoire: die Farbe der meisten gewählten Kapitel
@@ -163,6 +189,8 @@
   )
   let ziel = $state(bibliothek.aktiv?.id ?? 'neu')
   let zielName = $state('')
+  /** Ordner für ein neues Repertoire, vorgeschlagen wird der Ordner der Farbe */
+  let zielOrdner = $state<string | undefined>(undefined)
   /** Karten des Ziel-Repertoires: Mit ihnen wird der Import verglichen */
   const zielKarten = $derived.by(() => {
     const r = bibliothek.repertoires.find((x) => x.id === ziel)
@@ -177,27 +205,45 @@
   })
 
   /**
-   * Kapitel einer Studie werden Kapitel im Repertoire, wenn jedes mit eigenen Zügen
-   * beginnt, etwa "gegen Sizilianisch" ab 1. e4 c5. Haben zwei denselben Anfang,
-   * bekommt nur das erste ein Kapitel.
+   * Hat die Quelle Kapitel, also mindestens zwei Partien mit eigenem Namen, werden sie
+   * Kapitel im Repertoire. Das gilt für Lichess-Studien und PGN-Dateien gleichermaßen.
+   * Ein Kapitel beginnt mit dem Zug, in dem seine Hauptlinie sich von den anderen
+   * trennt. Der gemeinsame Stamm davor, etwa 1. d4 Nf6 2. c4 g6, gehört zu keinem Kapitel.
+   * Haben zwei Kapitel dieselbe Hauptlinie, bekommt nur das erste eins.
+   * Ohne Kapitel ordnen allein die Lichess-Namen der Karten.
    */
   const studienKapitel = $derived.by(() => {
-    const gewaehlt = kapitel.map((k, i) => ({ k, karten: proKapitel[i] })).filter(({ k }) => k.aktiv && k.farbe === zielFarbe)
+    const gewaehlt = kapitel.filter((k) => k.aktiv && k.nameAus !== 'keiner' && k.farbe === zielFarbe)
     if (gewaehlt.length < 2) return []
-    const belegt = new Set<string>()
-    return gewaehlt.flatMap(({ k, karten }) => {
-      const linie = gemeinsamerAnfang(karten.karten)
-      if (!linie.length || belegt.has(linie.join(' '))) return []
-      belegt.add(linie.join(' '))
-      return [{ name: k.name, linie }]
-    })
+    const anfaenge = kapitelAnfaenge(gewaehlt.map((k) => hauptlinie(k.partie)))
+    return gewaehlt.flatMap((k, i) => (anfaenge[i] ? [{ name: k.name, linie: anfaenge[i] }] : []))
   })
   let kapitelUebernehmen = $state(true)
+
+  // ----- Alle Kapitel auf einmal: an oder aus, als Weiß oder als Schwarz -----
+  const alleAktiv = $derived(kapitel.length > 0 && kapitel.every((k) => k.aktiv))
+  const teilsAktiv = $derived(!alleAktiv && kapitel.some((k) => k.aktiv))
+  /** gemeinsame Farbe der gewählten Kapitel, "gemischt" wenn sie verschieden sind */
+  const alleFarbe = $derived.by(() => {
+    const farben = new Set(kapitel.filter((k) => k.aktiv).map((k) => k.farbe))
+    return farben.size === 1 ? [...farben][0] : 'gemischt'
+  })
+  /** Kapitel, dessen Name gerade bearbeitet wird */
+  let bearbeitet = $state<number | null>(null)
+  const vonLichess = $derived(kapitel.filter((k) => k.nameAus === 'lichess').length)
+
+  function alleWaehlen(an: boolean) {
+    for (const k of kapitel) k.aktiv = an
+  }
+  function alleFaerben(farbe: string) {
+    if (farbe !== 'white' && farbe !== 'black') return
+    for (const k of kapitel) k.farbe = farbe
+  }
 
   async function uebernehmen() {
     fehler = null
     try {
-      const id = await zielRepertoire(ziel, zielName, zielFarbe)
+      const id = await zielRepertoire(ziel, zielName, zielFarbe, zielOrdner)
       const alle = proKapitel.filter((_, i) => kapitel[i].aktiv).flatMap((k) => k.karten)
       const { neu } = await bibliothek.linienAufnehmen(id, alle, vorschau.neu)
       const rep = bibliothek.repertoires.find((r) => r.id === id)
@@ -212,7 +258,7 @@
       bibliothek.waehlen(id)
       ergebnis =
         `${neu} ${neu === 1 ? 'neue Karte' : 'neue Karten'} in „${rep?.name ?? zielName}“ übernommen.` +
-        (angelegt ? ` ${angelegt} ${angelegt === 1 ? 'Kapitel' : 'Kapitel'} aus der Studie angelegt.` : '')
+        (angelegt ? ` ${angelegt} Kapitel aus der ${ausStudie ? 'Studie' : 'PGN'} angelegt.` : '')
       kapitel = []
     } catch (f) {
       fehler = `Die Karten konnten nicht gespeichert werden: ${(f as Error).message}`
@@ -242,14 +288,64 @@
     </div>
   {:else if kapitel.length}
     <!-- Vorschau -->
-    <p class="leise">Quelle: {herkunft}. Wähle die Kapitel und für jedes die Farbe, die du spielst.</p>
+    <p class="leise">Quelle: {herkunft}. Wähle die Kapitel und für jedes die Farbe, die du spielst. Mit ✎ benennst du ein Kapitel um.</p>
+    {#if vonLichess}
+      <p class="aufteilung">
+        {vonLichess === 1 ? 'Ein Kapitel hat' : `${vonLichess} Kapitel haben`} in der Datei keinen Namen. Zugkraft hat
+        {vonLichess === 1 ? 'es' : 'sie'} nach der Hauptlinie von Lichess benannt.
+      </p>
+    {/if}
+    {#if kapitel.length > 1}
+      <div class="alle">
+        <label class="wahl">
+          <input
+            type="checkbox"
+            checked={alleAktiv}
+            indeterminate={teilsAktiv}
+            onchange={(e) => alleWaehlen(e.currentTarget.checked)}
+          />
+          <span>Alle {kapitel.length} Kapitel</span>
+        </label>
+        <select value={alleFarbe} onchange={(e) => alleFaerben(e.currentTarget.value)} aria-label="Farbe für alle Kapitel">
+          {#if alleFarbe === 'gemischt'}<option value="gemischt">gemischt</option>{/if}
+          <option value="white">alle als Weiß</option>
+          <option value="black">alle als Schwarz</option>
+        </select>
+      </div>
+    {/if}
     <ul class="kapitel">
       {#each kapitel as k, i (i)}
         <li class:aus={!k.aktiv}>
-          <label class="wahl">
-            <input type="checkbox" bind:checked={k.aktiv} />
-            <span class="name">{k.name}</span>
-          </label>
+          {#if bearbeitet === i}
+            <form
+              class="umbenennen"
+              onsubmit={(e) => {
+                e.preventDefault()
+                e.currentTarget.querySelector('input')?.blur()
+              }}
+            >
+              <input
+                type="text"
+                bind:value={k.name}
+                maxlength="120"
+                aria-label="Name für Kapitel {i + 1}"
+                oninput={() => (k.nameAus = 'datei')}
+                onblur={() => {
+                  // Ein leerer Name taugt nicht als Kapitel
+                  if (!k.name.trim()) k.name = `Kapitel ${i + 1}`
+                  bearbeitet = null
+                }}
+                {@attach (feld) => feld.select()}
+              />
+            </form>
+          {:else}
+            <span class="wahl">
+              <input type="checkbox" bind:checked={k.aktiv} aria-label={k.name} />
+              <span class="name" title={k.name}>{k.name}</span>
+              {#if k.nameAus === 'lichess'}<span class="herkunft" title="Die Datei hat keinen Namen, Zugkraft hat ihn nach der Hauptlinie von Lichess genommen">Lichess</span>{/if}
+              <button type="button" class="stift" aria-label="{k.name} umbenennen" title="Umbenennen" onclick={() => (bearbeitet = i)}>✎</button>
+            </span>
+          {/if}
           <span class="zahlen">
             {anzahl(anzahlLinien(k.partie.wurzel), 'Linie', 'Linien')} · {anzahl(proKapitel[i].karten.length, 'Karte', 'Karten')}
           </span>
@@ -308,12 +404,19 @@
       </details>
     {/if}
 
-    <RepertoireZiel farbe={zielFarbe} bind:name={zielName} bind:wahl={ziel} />
+    <RepertoireZiel farbe={zielFarbe} bind:name={zielName} bind:wahl={ziel} bind:ordner={zielOrdner} />
     {#if studienKapitel.length}
       <label class="kapitelwahl">
         <input type="checkbox" bind:checked={kapitelUebernehmen} />
-        {studienKapitel.length} Kapitel der Studie als Kapitel im Repertoire anlegen
+        {studienKapitel.length} Kapitel der {ausStudie ? 'Studie' : 'PGN'} als Kapitel im Repertoire anlegen
       </label>
+      <p class="aufteilung">
+        {kapitelUebernehmen
+          ? 'Die Karten werden nach diesen Kapiteln aufgeteilt, innerhalb eines Kapitels nach den Lichess-Namen der Eröffnungen.'
+          : 'Die Karten werden nach den Lichess-Namen der Eröffnungen aufgeteilt.'}
+      </p>
+    {:else}
+      <p class="aufteilung">Die {ausStudie ? 'Studie' : 'PGN'} hat keine Kapitel. Die Karten werden nach den Lichess-Namen der Eröffnungen aufgeteilt, etwa „Grünfeld Defense: Exchange Variation“.</p>
     {/if}
     <div class="knoepfe">
       <button type="button" class="primaer" onclick={uebernehmen} disabled={!vorschau.neu.length && !vorschau.vorhanden}>
@@ -515,6 +618,11 @@
     white-space: nowrap;
     font-size: 0.78rem;
   }
+  .aufteilung {
+    margin: -0.2rem 0 0.75rem;
+    font-size: 0.8rem;
+    color: var(--text-leise);
+  }
   .kapitelwahl {
     display: flex;
     align-items: center;
@@ -526,6 +634,54 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Lange Namen wie "Abtauschvariante: 7.Lc4 & 12.Dd2 Teil 1" brechen in der Kapitelliste um */
+  .kapitel .name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .herkunft {
+    flex: none;
+    font-size: 0.68rem;
+    padding: 0.05rem 0.35rem;
+    border-radius: 999px;
+    background: var(--akzent-dunkel);
+    color: var(--text);
+  }
+  .stift {
+    flex: none;
+    border: none;
+    background: none;
+    padding: 0 0.25rem;
+    color: var(--text-sehr-leise);
+    font-size: 0.85rem;
+  }
+  .stift:hover {
+    color: var(--akzent);
+    background: none;
+  }
+  .umbenennen {
+    min-width: 0;
+  }
+  .umbenennen input {
+    width: 100%;
+    font-size: 0.9rem;
+    padding: 0.2rem 0.4rem;
+  }
+  .alle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.4rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: var(--radius-klein);
+    background: var(--grund);
+    font-weight: 600;
+  }
+  .alle select {
+    font-size: 0.82rem;
+    padding: 0.25rem 0.4rem;
   }
   .kapitel {
     list-style: none;

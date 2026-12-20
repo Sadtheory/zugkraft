@@ -14,8 +14,8 @@ test('Eigenes Repertoire als PGN mit einem Kapitel pro Eröffnung', async ({ pag
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: '↓ PGN' }).click()
   const datei = await download
-  // Vorhandene Karten landen im Repertoire „Weiß“
-  expect(datei.suggestedFilename()).toBe('zugkraft-weiss.pgn')
+  // Vorhandene Karten landen im Repertoire „Eigene Linien“ für Weiß
+  expect(datei.suggestedFilename()).toBe('zugkraft-eigene-linien-weiss.pgn')
   const text = readFileSync(await datei.path(), 'utf-8')
   expect(text).toContain('[ChapterName "Ruy Lopez: Morphy Defense"]')
   expect(text.replace(/\s+/g, ' ')).toContain('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 *')

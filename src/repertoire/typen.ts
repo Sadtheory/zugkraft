@@ -26,6 +26,8 @@ export interface RepertoireZug {
 export interface Mappe {
   id: string
   name: string
+  /** gesetzt bei den festen Ordnern "Weiß" und "Schwarz", die es immer gibt */
+  farbe?: Farbe
 }
 
 /**

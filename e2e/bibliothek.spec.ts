@@ -43,8 +43,8 @@ test('Ordner und ein Experiment mit 1. d4 neben dem e4-Repertoire', async ({ pag
   await kartenImportieren(page, E4)
   await repertoireReiter(page)
 
-  // Vorhandene Karten stehen im Repertoire „Weiß“
-  await expect(page.locator('.repwahl')).toContainText('Weiß')
+  // Vorhandene Karten stehen im Repertoire „Eigene Linien“ im festen Ordner „Weiß“
+  await expect(page.locator('.repwahl')).toContainText('Weiß / Eigene Linien')
   await page.locator('.repwahl').click()
   const bib = page.getByRole('region', { name: 'Bibliothek' })
   await bib.getByRole('button', { name: '+ Ordner' }).click()
@@ -62,9 +62,9 @@ test('Ordner und ein Experiment mit 1. d4 neben dem e4-Repertoire', async ({ pag
   await page.getByRole('button', { name: 'Ins Repertoire übernehmen' }).click()
   await expect(page.locator('.status')).toContainText('2 Züge neu in „London-System“')
 
-  // Zurück zu „Weiß“: Das Brett geht zur Grundstellung, 1. e4 ist unverändert
+  // Zurück zu „Eigene Linien“: Das Brett geht zur Grundstellung, 1. e4 ist unverändert
   await page.locator('.repwahl').click()
-  await bib.locator('button.waehlen', { hasText: 'Weiß' }).click()
+  await bib.locator('button.waehlen', { hasText: 'Eigene Linien' }).click()
   await expect(page.locator('.status')).toContainText('Grundstellung')
   await expect(page.locator('.repwahl')).toContainText(`${E4.length} Karten`)
 })

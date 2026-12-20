@@ -40,7 +40,7 @@ test('Eine Eröffnung im Kartenbaum löschen', async ({ page }) => {
 
   const frage = bestaetigen(page)
   await page.getByRole('button', { name: 'French Defense löschen' }).click()
-  expect(await frage).toContain('„French Defense“ aus „Weiß“ löschen?')
+  expect(await frage).toContain('„French Defense“ aus „Eigene Linien“ löschen?')
   expect(await frage).toContain('2 Karten verschwinden samt Lernstand.')
 
   await expect(kartenZahl(page)).toHaveText('3')
@@ -57,7 +57,7 @@ test('Ein Repertoire löschen, gemeinsame Karten bleiben im anderen', async ({ p
   await oeffnen(page)
   await kartenImportieren(page, E4)
 
-  // Zweites Repertoire mit 1. e4 c5 2. Nf3, das teilt sich zwei Karten mit „Weiß“
+  // Zweites Repertoire mit 1. e4 c5 2. Nf3, das teilt sich zwei Karten mit „Eigene Linien“
   await page.getByRole('button', { name: 'Repertoire', exact: true }).click()
   await page.locator('.repwahl').click()
   const bib = page.getByRole('region', { name: 'Bibliothek' })
@@ -75,8 +75,8 @@ test('Ein Repertoire löschen, gemeinsame Karten bleiben im anderen', async ({ p
 
   await page.getByRole('button', { name: /^Training/ }).click()
   const frage = bestaetigen(page)
-  await page.getByRole('button', { name: 'Weiß löschen', exact: true }).click()
-  expect(await frage).toContain('Repertoire „Weiß“ löschen?')
+  await page.getByRole('button', { name: 'Eigene Linien löschen', exact: true }).click()
+  expect(await frage).toContain('Repertoire „Eigene Linien“ löschen?')
   expect(await frage).toContain('3 Karten verschwinden samt Lernstand.')
   expect(await frage).toContain('2 Karten bleiben, weil sie auch in einem anderen Repertoire stehen.')
 
