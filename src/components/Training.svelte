@@ -14,6 +14,7 @@
   import { istNeu } from '../srs/scheduler'
   import { heuteDran, NEU_PRO_TAG_WAHL, tagesplan } from '../srs/tagesplan'
   import type { Lernkarte } from '../repertoire/typen'
+  import { beispielAnlegen, beispielDa } from '../lernen/beispiel'
 
   /** Was die App während einer Runde direkt am Brett zeigt, damit man am Handy nicht scrollen muss */
   export interface BrettAnzeige {
@@ -419,6 +420,16 @@
     sortiert.find((k) => new Date(k.fsrs.due) > kartei.jetzt),
   )
 
+  /** Wann im gewählten Bereich wieder etwas drankommt, für den leeren Startknopf */
+  const naechsteHier = $derived.by(() => {
+    if (faelligHier.length || !bereichKarten.length) return null
+    // Warten neue Karten nur auf das Tageslimit, geht es morgen weiter
+    if (planHier.wartend) return 'Morgen kommen neue Karten dazu.'
+    let erste: Lernkarte | null = null
+    for (const k of bereichKarten) if (!erste || new Date(k.fsrs.due) < new Date(erste.fsrs.due)) erste = k
+    return erste ? `Die nächste Wiederholung ist ${faelligText(erste)} fällig.` : null
+  })
+
   const repName = (id: string | undefined) => bibliothek.repertoires.find((r) => r.id === id)?.name ?? ''
 
   /** Entfernt eine Karte. Im Repertoire nur dort, die Karte bleibt in anderen Repertoires erhalten. */
@@ -510,9 +521,15 @@
       </div>
     </div>
 
-    <button type="button" class="primaer gross" disabled={!faelligHier.length || !brett} onclick={starten}>
-      {faelligHier.length ? `Training starten (${faelligHier.length})` : gewaehlt ? `In „${gewaehlt.name}“ ist gerade nichts fällig` : 'Gerade nichts fällig'}
-    </button>
+    {#if faelligHier.length}
+      <button type="button" class="primaer gross" disabled={!brett} onclick={starten}>Training starten ({faelligHier.length})</button>
+    {:else}
+      <!-- Kein Knopf, wenn es nichts zu tun gibt: Ein grauer Kasten sagt, wann es weitergeht -->
+      <div class="nichtsfaellig" role="status">
+        <strong>{gewaehlt ? `In „${gewaehlt.name}“ ist gerade nichts fällig` : 'Gerade nichts fällig'}</strong>
+        {#if naechsteHier}<span>{naechsteHier}</span>{:else if !kartei.karten.length}<span>Lege zuerst Lernkarten an, wie unten beschrieben.</span>{/if}
+      </div>
+    {/if}
     <div class="tageslimit">
       <label>
         <span>Neue Karten</span>
@@ -540,9 +557,16 @@
       <div class="leer">
         <p>Du hast noch keine Lernkarten. So bekommst du welche:</p>
         <ol>
-          <li>Spiele auf dem Brett eine Linie aus deinem Repertoire und speichere sie links als Weiß oder Schwarz.</li>
-          <li>Oder übernimm unter <button type="button" class="link" onclick={zurAnalyse}>Partien → Meistertheorie</button> die Stellungen, in denen du die Theorie verlassen hast.</li>
+          <li>Spiele auf dem Brett eine Linie aus deinem Repertoire. Tippe dann unter dem Brett auf „als Weiß“ oder „als Schwarz“.</li>
+          <li>Oder lies unter „Repertoire“ mit „↑ Importieren“ eine PGN-Datei oder eine Lichess-Studie ein.</li>
+          <li>Oder übernimm unter <button type="button" class="link" onclick={zurAnalyse}>Partien → Meistertheorie</button> die Stellungen, in denen du die Theorie verlassen hast. Dafür brauchst du eine Lichess-Anmeldung.</li>
         </ol>
+        {#if !beispielDa()}
+          <div class="beispiel">
+            <p>Erst mal ausprobieren? Das Beispiel legt sieben Karten Italienisch für Weiß an. Mit × unter „Deine Karten“ löschst du es wieder.</p>
+            <button type="button" class="primaer" onclick={() => void beispielAnlegen()}>Beispiel ausprobieren</button>
+          </div>
+        {/if}
       </div>
     {:else}
       <h3>Deine Karten</h3>
@@ -744,6 +768,32 @@
     margin-top: 1.2rem;
     color: var(--text-leise);
     font-size: 0.9rem;
+  }
+  .nichtsfaellig {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.7rem;
+    border: 1px dashed var(--rand);
+    border-radius: var(--radius-klein);
+    text-align: center;
+    color: var(--text-leise);
+    font-size: 0.85rem;
+  }
+  .nichtsfaellig strong {
+    color: var(--text);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .beispiel {
+    margin-top: 1rem;
+    padding: 0.8rem;
+    border: 1px solid var(--rand);
+    border-radius: var(--radius-klein);
+    background: var(--flaeche-hoch);
+  }
+  .beispiel p {
+    margin: 0 0 0.6rem;
   }
   .leer ol {
     padding-left: 1.2rem;

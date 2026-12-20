@@ -24,6 +24,7 @@
   import { kartei } from './lernen/kartei.svelte'
   import { bibliothek } from './lernen/bibliothek.svelte'
   import { kartenAusLinie } from './repertoire/karten'
+  import { beispielAnlegen, beispielDa } from './lernen/beispiel'
   import type { Farbe } from './repertoire/typen'
 
   const STARTSTELLUNG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -254,6 +255,41 @@
           (vorhanden ? `, ${vorhanden} Stellung${vorhanden === 1 ? ' war' : 'en waren'} schon in deiner Kartei.` : '.')
   }
 
+  /** Speichern geht nur mit einer Linie ab der Grundstellung */
+  const kannSpeichern = $derived(verlauf.length > 0 && startHalbzug === 0)
+
+  // ----- Einstieg am Handy, solange es noch keine Karten gibt -----
+  const EINSTIEG_SCHLUESSEL = 'zugkraft-einstieg-zu'
+  let einstiegZu = $state(leseEinstiegZu())
+  function leseEinstiegZu(): boolean {
+    try {
+      return localStorage.getItem(EINSTIEG_SCHLUESSEL) === '1'
+    } catch {
+      return false
+    }
+  }
+  function einstiegSchliessen() {
+    einstiegZu = true
+    try {
+      localStorage.setItem(EINSTIEG_SCHLUESSEL, '1')
+    } catch {
+      // ohne localStorage bleibt der Kasten bis zum Neuladen zu
+    }
+  }
+  const einstiegZeigen = $derived(kartei.geladen && !kartei.karten.length && !trainingLaeuft && !einstiegZu)
+
+  /** Zum Training wechseln und es am Handy in den Blick holen */
+  function zumTraining() {
+    reiter = 'training'
+    document.querySelector('.rechts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  /** Legt das Beispiel-Repertoire an und zeigt danach das Training */
+  async function beispielLaden() {
+    await beispielAnlegen()
+    zumTraining()
+  }
+
   // Meldung verschwindet, sobald sich die Linie ändert
   $effect(() => {
     void verlauf
@@ -321,7 +357,7 @@
             {/each}
           </ol>
         {:else}
-          <p class="leise">Ziehe eine Figur, um eine Stellung zu erkunden. Der Explorer rechts zeigt, was dort gespielt wird.</p>
+          <p class="leise">Ziehe eine Figur, um eine Stellung zu erkunden. Im Reiter „Explorer“ siehst du, was dort gespielt wird.</p>
         {/if}
         <p class="tastenhilfe">
           ← → Zug zurück und vor · Pos1 und Ende springen{#if reiter === 'repertoire'}{' · ↑ ↓ Variante wechseln'}{:else if reiter === 'analyse'}{' · ↑ ↓ nächster Eintrag'}{/if}
@@ -344,23 +380,27 @@
           leerText="Noch keine Linien in diesem Repertoire. Gespeicherte Linien erscheinen hier nach ihren Lichess-Namen geordnet."
           waehle={(pfad) => brett?.setzeLinie(pfad, eroeffnungsFarbe)}
         />
-        <p class="tastenhilfe">Ein neuer Name bei Lichess beginnt ein neues Blatt. Ein Klick stellt die Linie aufs Brett und zeigt ihre Züge rechts im Baum.</p>
+        <p class="tastenhilfe">Ein neuer Name bei Lichess beginnt ein neues Blatt. Ein Klick stellt die Linie aufs Brett und zeigt ihre Züge im Reiter „Repertoire“.</p>
       </section>
-
-      {#if !trainingLaeuft && reiter !== 'repertoire' && verlauf.length && startHalbzug === 0}
-        <section class="karte speichern">
-          <h2>Linie lernen</h2>
-          <p class="leise">Jeder deiner Züge in dieser Linie wird eine Lernkarte.</p>
-          <div class="knoepfe">
-            <button type="button" onclick={() => linieSpeichern('white')}>als Weiß</button>
-            <button type="button" onclick={() => linieSpeichern('black')}>als Schwarz</button>
-          </div>
-          {#if speicherMeldung}<p class="meldung">{speicherMeldung}</p>{/if}
-        </section>
-      {/if}
     </aside>
 
     <section class="mitte">
+      {#if einstiegZeigen}
+        <!-- Nur am Handy: Dort steht das Training ganz unten, neue Nutzer sähen sonst nur ein Brett -->
+        <section class="einstieg" aria-label="So geht's">
+          <button type="button" class="zu" onclick={einstiegSchliessen} aria-label="Hinweis schließen">×</button>
+          <h2>So lernst du mit Zugkraft</h2>
+          <ol>
+            <li>Spiele auf dem Brett die Züge deiner Eröffnung.</li>
+            <li>Tippe unter dem Brett auf „als Weiß“ oder „als Schwarz“. Jeder deiner Züge wird eine Lernkarte.</li>
+            <li>Übe die Karten im Training. Zugkraft fragt sie in wachsenden Abständen ab.</li>
+          </ol>
+          <div class="einstiegknoepfe">
+            {#if !beispielDa()}<button type="button" class="primaer" onclick={beispielLaden}>Beispiel ausprobieren</button>{/if}
+            <button type="button" onclick={zumTraining}>Zum Training ↓</button>
+          </div>
+        </section>
+      {/if}
       {#if trainingAnzeige}
         <!-- Im Training steht der Status direkt über dem Brett, am Handy ohne Scrollen sichtbar -->
         <div class="trainingsstatus {trainingAnzeige.art}" aria-live="polite">{trainingAnzeige.status}</div>
@@ -395,6 +435,18 @@
         <button type="button" onclick={() => brett?.drehen()} title="Brett drehen">⇅ Drehen</button>
         <span class="regler-platz"><EngineRegler /></span>
       </div>
+      <!-- Der Platz bleibt immer frei, damit das Brett beim ersten Zug nicht springt -->
+      <div class="lernplatz">
+        {#if !trainingLaeuft && reiter !== 'repertoire'}
+          <section class="lernleiste" aria-label="Linie lernen">
+            <span class="lerntext" class:meldung={!!speicherMeldung} aria-live="polite">
+              {speicherMeldung ?? (kannSpeichern ? 'Diese Linie lernen:' : 'Spiele Züge, dann lerne sie:')}
+            </span>
+            <button type="button" disabled={!kannSpeichern} onclick={() => linieSpeichern('white')} title="Jeder weiße Zug dieser Linie wird eine Lernkarte">als Weiß</button>
+            <button type="button" disabled={!kannSpeichern} onclick={() => linieSpeichern('black')} title="Jeder schwarze Zug dieser Linie wird eine Lernkarte">als Schwarz</button>
+          </section>
+        {/if}
+      </div>
       <EngineAnzeige {brett} gesperrt={trainingLaeuft} />
     </section>
 
@@ -407,7 +459,12 @@
           {#if kartei.plan.neue.length}<span class="zahl neu" title="{kartei.plan.neue.length} neu heute">+{kartei.plan.neue.length}</span>{/if}
         </button>
         <button type="button" class:aktiv={reiter === 'repertoire'} onclick={() => (reiter = 'repertoire')}>Repertoire</button>
-        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')}>Partien</button>
+        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')} title={anmeldung.benutzer ? undefined : 'Braucht eine Anmeldung bei Lichess'}>
+          Partien
+          {#if !anmeldung.benutzer}
+            <svg class="schloss" viewBox="0 0 16 16" aria-label="braucht Lichess-Anmeldung" role="img"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h.5Zm1.5 0h4V5a2 2 0 0 0-4 0v2Z" fill="currentColor" /></svg>
+          {/if}
+        </button>
         <button type="button" class:aktiv={reiter === 'explorer'} onclick={() => (reiter = 'explorer')}>Explorer</button>
       </nav>
       <div class="inhalt">
@@ -455,12 +512,12 @@
 <style>
   /* Mit Stockfish wird das Brett kleiner, damit die ganze Analyse ohne Scrollen sichtbar bleibt */
   .app.engine-an {
-    --platz-unten: 275px;
+    --platz-unten: 345px;
   }
   .app {
     --kopfhoehe: 64px;
     /* Platz unter dem Brett für Werkzeuge, mit Stockfish zusätzlich für die Analyse */
-    --platz-unten: 120px;
+    --platz-unten: 190px;
     /* Brettgröße: so groß wie die Höhe erlaubt, aber nicht breiter als nötig */
     --brett: min(calc(100vh - var(--kopfhoehe) - var(--platz-unten)), 760px, 50vw);
     min-height: 100vh;
@@ -650,7 +707,7 @@
     justify-content: center;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.25rem;
   }
   .regler-platz {
     display: inline-flex;
@@ -659,6 +716,7 @@
     border-left: 1px solid var(--rand);
   }
   .werkzeuge button {
+    padding-inline: 0.55rem;
     background: transparent;
     border-color: transparent;
     color: var(--text-leise);
@@ -832,22 +890,47 @@
     margin-left: 0.2rem;
     background: var(--gut);
   }
-  .speichern {
-    margin-top: 0;
+  .schloss {
+    width: 0.8rem;
+    height: 0.8rem;
+    margin-left: 0.3rem;
+    opacity: 0.7;
   }
-  .knoepfe {
+
+  /* ---------- Linie lernen, direkt unter dem Brett ---------- */
+  .lernplatz {
+    min-height: 3.2rem;
+  }
+  .lernleiste {
     display: flex;
-    gap: 0.4rem;
-    margin-top: 0.7rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--rand);
+    border-radius: var(--radius-klein);
+    background: var(--flaeche);
   }
-  .knoepfe button {
+  .lerntext {
     flex: 1;
-    padding: 0.4rem 0.5rem;
-  }
-  .meldung {
-    margin: 0.7rem 0 0;
+    min-width: 0;
     font-size: 0.85rem;
+    color: var(--text-leise);
+  }
+  .lerntext.meldung {
     color: var(--gut);
+  }
+  .lernleiste button {
+    flex: none;
+    padding: 0.4rem 0.8rem;
+  }
+  .lernleiste button:not(:disabled) {
+    border-color: var(--akzent);
+    color: var(--akzent);
+  }
+
+  /* ---------- Einstieg, nur am Handy ---------- */
+  .einstieg {
+    display: none;
   }
   .reiter button.aktiv {
     background: var(--flaeche-hoch);
@@ -958,6 +1041,52 @@
     }
     .unterzeile {
       display: none;
+    }
+    .einstieg {
+      display: block;
+      position: relative;
+      padding: 0.8rem 1rem;
+      border: 1px solid var(--akzent);
+      border-radius: var(--radius-klein);
+      background: var(--flaeche);
+      font-size: 0.88rem;
+    }
+    .einstieg h2 {
+      margin: 0 1.5rem 0.4rem 0;
+      font-size: 0.95rem;
+    }
+    .einstieg ol {
+      margin: 0;
+      padding-left: 1.2rem;
+      color: var(--text-leise);
+    }
+    .einstieg li {
+      margin-bottom: 0.25rem;
+    }
+    .einstieg .zu {
+      position: absolute;
+      top: 0.3rem;
+      right: 0.3rem;
+      padding: 0.1rem 0.5rem;
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-leise);
+      font-size: 1.1rem;
+    }
+    .einstiegknoepfe {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.6rem;
+    }
+    .lernleiste {
+      flex-wrap: wrap;
+    }
+    .lerntext {
+      flex-basis: 100%;
+    }
+    .lernleiste button {
+      flex: 1;
     }
     /* Im Training zählt am Handy nur Brett und Frage: Zugliste, Eröffnungen und die
        pausierte Engine weichen, damit Fortschritt und Hinweis ohne Scrollen sichtbar sind */

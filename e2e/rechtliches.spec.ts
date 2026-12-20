@@ -2,7 +2,7 @@
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
 import { expect, test } from '@playwright/test'
-import { lichessNachstellen, oeffnen } from './hilfen'
+import { lichessNachstellen, oeffnen, trainingsReiter } from './hilfen'
 
 test('Fußzeile öffnet die Seiten, Escape führt zurück zur App', async ({ page }) => {
   await lichessNachstellen(page)
@@ -23,7 +23,7 @@ test('Fußzeile öffnet die Seiten, Escape führt zurück zur App', async ({ pag
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page).not.toHaveURL(/#/)
-  await expect(page.getByRole('button', { name: 'Training' })).toBeVisible()
+  await expect(trainingsReiter(page)).toBeVisible()
 })
 
 test('Lizenzen sind direkt erreichbar und nennen Quellcode und Lizenztexte', async ({ page }) => {
