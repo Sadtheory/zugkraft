@@ -3,6 +3,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { mehrzahl, t } from '../sprache/sprache.svelte'
   import { kartei } from '../lernen/kartei.svelte'
   import { einlesen, exportieren } from '../lernen/austausch'
   import { bibliothek } from '../lernen/bibliothek.svelte'
@@ -14,7 +15,7 @@
 
   function sichern() {
     exportieren(kartei.karten, { mappen: bibliothek.mappen, repertoires: bibliothek.repertoires })
-    meldung = { text: `${kartei.karten.length} Karten und ${bibliothek.repertoires.length} Repertoires als Datei gespeichert.`, art: 'gut' }
+    meldung = { text: t(`${kartei.karten.length} Karten und ${bibliothek.repertoires.length} Repertoires als Datei gespeichert.`, `${kartei.karten.length} cards and ${bibliothek.repertoires.length} repertoires saved to a file.`), art: 'gut' }
     details = []
   }
 
@@ -37,20 +38,28 @@
       if (daten) await bibliothek.zusammenfuehren(daten.mappen, daten.repertoires)
       const e = await kartei.importieren(karten, new Set(daten?.repertoires.flatMap((r) => r.kartenIds)))
       const teile = [
-        anzahl(e.neu, 'neue Karte', 'neue Karten'),
-        e.aktualisiert ? `${e.aktualisiert} mit neuerem Lernstand` : '',
-        e.unveraendert ? `${e.unveraendert} schon aktuell` : '',
+        mehrzahl(e.neu, 'neue Karte', 'neue Karten', 'new card', 'new cards'),
+        e.aktualisiert ? t(`${e.aktualisiert} mit neuerem Lernstand`, `${e.aktualisiert} with newer progress`) : '',
+        e.unveraendert ? t(`${e.unveraendert} schon aktuell`, `${e.unveraendert} already up to date`) : '',
       ].filter(Boolean)
-      meldung = { text: `Import fertig: ${teile.join(', ')}.`, art: 'gut' }
+      meldung = { text: t(`Import fertig: ${teile.join(', ')}.`, `Import done: ${teile.join(', ')}.`), art: 'gut' }
       if (e.abweichend) {
         details.push(
-          `${anzahl(e.abweichend, 'Karte wurde', 'Karten wurden')} übersprungen, weil du in derselben Stellung schon einen anderen Zug lernst.`,
+          t(
+            `${anzahl(e.abweichend, 'Karte wurde', 'Karten wurden')} übersprungen, weil du in derselben Stellung schon einen anderen Zug lernst.`,
+            `${mehrzahl(e.abweichend, '', '', 'card was', 'cards were')} skipped because you already learn a different move in the same position.`,
+          ),
         )
       }
       if (fehlerhaft.length) {
-        details.push(`${anzahl(fehlerhaft.length, 'Karte war', 'Karten waren')} fehlerhaft und wurde${fehlerhaft.length === 1 ? '' : 'n'} nicht übernommen:`)
+        details.push(
+          t(
+            `${anzahl(fehlerhaft.length, 'Karte war', 'Karten waren')} fehlerhaft und wurde${fehlerhaft.length === 1 ? '' : 'n'} nicht übernommen:`,
+            `${mehrzahl(fehlerhaft.length, '', '', 'card was', 'cards were')} invalid and not imported:`,
+          ),
+        )
         details.push(...fehlerhaft.slice(0, 5))
-        if (fehlerhaft.length > 5) details.push(`und ${fehlerhaft.length - 5} weitere`)
+        if (fehlerhaft.length > 5) details.push(t(`und ${fehlerhaft.length - 5} weitere`, `and ${fehlerhaft.length - 5} more`))
       }
     } catch (f) {
       meldung = { text: (f as Error).message, art: 'schlecht' }
@@ -61,11 +70,11 @@
 </script>
 
 <section class="austausch">
-  <h3>Sichern und übertragen</h3>
-  <p class="leise">Speichere deine Karten samt Lernstand als Datei und lies sie auf einem anderen Gerät oder in einem anderen Browser wieder ein.</p>
+  <h3>{t('Sichern und übertragen', 'Back up and transfer')}</h3>
+  <p class="leise">{t('Speichere deine Karten samt Lernstand als Datei und lies sie auf einem anderen Gerät oder in einem anderen Browser wieder ein.', 'Save your cards with their progress to a file and load them on another device or in another browser.')}</p>
   <div class="knoepfe">
-    <button type="button" onclick={sichern} disabled={!kartei.karten.length}>↓ Exportieren</button>
-    <button type="button" onclick={() => dateiwahl?.click()} disabled={laeuft}>↑ Importieren</button>
+    <button type="button" onclick={sichern} disabled={!kartei.karten.length}>↓ {t('Exportieren', 'Export')}</button>
+    <button type="button" onclick={() => dateiwahl?.click()} disabled={laeuft}>↑ {t('Importieren', 'Import')}</button>
     <input bind:this={dateiwahl} type="file" accept="application/json,.json" onchange={dateiGewaehlt} hidden />
   </div>
   {#if meldung}

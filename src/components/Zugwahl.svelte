@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+  import { t } from '../sprache/sprache.svelte'
   interface Props {
     zuege: Fortsetzung[]
     waehlen: (san: string) => void
@@ -68,8 +69,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="hintergrund" onclick={schliessen}>
   <div class="fenster" role="dialog" aria-modal="true" aria-labelledby="zugwahl-titel" tabindex="-1" onclick={(e) => e.stopPropagation()}>
-    <h3 id="zugwahl-titel">Welcher Zug?</h3>
-    <ul bind:this={liste} role="listbox" aria-label="Fortsetzungen">
+    <h3 id="zugwahl-titel">{t('Welcher Zug?', 'Which move?')}</h3>
+    <ul bind:this={liste} role="listbox" aria-label={t('Fortsetzungen', 'Continuations')}>
       {#each zuege as z, i (z.san)}
         <li role="option" aria-selected={i === index}>
           <button type="button" class:aktiv={i === index} onclick={() => waehlen(z.san)} onmousemove={(e) => maus(e, i)}>
@@ -80,7 +81,7 @@
         </li>
       {/each}
     </ul>
-    <p class="hilfe">↑ ↓ wählen · Enter bestätigen · Esc abbrechen</p>
+    <p class="hilfe">{t('↑ ↓ wählen · Enter bestätigen · Esc abbrechen', '↑ ↓ choose · Enter confirm · Esc cancel')}</p>
   </div>
 </div>
 

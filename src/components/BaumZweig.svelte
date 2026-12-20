@@ -4,6 +4,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { t } from '../sprache/sprache.svelte'
   import BaumZweig from './BaumZweig.svelte'
   import type { Knoten } from '../repertoire/baum'
 
@@ -50,10 +51,10 @@
       class:eigen={k.eigener}
       class:aktiv={schluessel === aktiv}
       class:imPfad={aktiv.startsWith(schluessel + ' ')}
-      title={k.eigener ? 'Dein Zug, als Lernkarte gespeichert' : 'Zug des Gegners'}
+      title={k.eigener ? t('Dein Zug, als Lernkarte gespeichert', 'Your move, saved as a card') : t('Zug des Gegners', 'Opponent move')}
       onclick={() => waehlen(k.pfad)}
     >
-      {#if nummer(k, j === 0)}<span class="nr">{nummer(k, j === 0)}</span>{/if}{k.san}{#if faellig(k)}<span class="punkt" title="fällig"></span>{/if}
+      {#if nummer(k, j === 0)}<span class="nr">{nummer(k, j === 0)}</span>{/if}{k.san}{#if faellig(k)}<span class="punkt" title={t('fällig', 'due')}></span>{/if}
     </button>
   {/each}
 </div>

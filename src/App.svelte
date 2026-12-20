@@ -3,6 +3,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { farbeText, nameAnzeige, sprache, t } from './sprache/sprache.svelte'
   import { untrack } from 'svelte'
   import Schachbrett from './components/Schachbrett.svelte'
   import Explorer from './components/Explorer.svelte'
@@ -124,16 +125,16 @@
     // Gemerkte Linie, Klau-Vorschau und Repertoire gelten nur ab der Grundstellung
     if (startHalbzug === 0) {
       const gemerkt = brett?.gemerkterZug()
-      if (gemerkt) dazu(gemerkt, 'gemerkte Linie')
+      if (gemerkt) dazu(gemerkt, t('gemerkte Linie', 'remembered line'))
       // Eine offene Klau-Vorschau zählt wie ein Repertoire
-      if (diebVorschau.name) diebVorschau.folgezuege(verlauf).forEach((san) => dazu(san, `geklaut von ${diebVorschau.name}`))
+      if (diebVorschau.name) diebVorschau.folgezuege(verlauf).forEach((san) => dazu(san, t(`geklaut von ${diebVorschau.name}`, `stolen from ${diebVorschau.name}`)))
       if (reiter === 'repertoire') {
         const knoten = findeKnoten(baueBaum(bibliothek.aktivKarten, repertoireFarbe), verlauf)
-        knoten?.kinder.forEach((k) => dazu(k.san, bibliothek.aktiv?.name ?? 'Repertoire'))
+        knoten?.kinder.forEach((k) => dazu(k.san, bibliothek.aktiv ? nameAnzeige(bibliothek.aktiv.name) : 'Repertoire'))
       } else {
         for (const f of ['white', 'black'] as Farbe[]) {
           const knoten = findeKnoten(baueBaum(kartei.karten, f), verlauf)
-          knoten?.kinder.forEach((k) => dazu(k.san, `Repertoire ${f === 'white' ? 'Weiß' : 'Schwarz'}`))
+          knoten?.kinder.forEach((k) => dazu(k.san, t(`Repertoire ${farbeText(f)}`, `${farbeText(f)} repertoire`)))
         }
       }
     }
@@ -250,9 +251,13 @@
     const { neu, vorhanden } = await bibliothek.linienAufnehmen(ziel.id, kartenAusLinie(verlauf, farbe))
     speicherMeldung =
       neu === 0 && vorhanden === 0
-        ? `In dieser Linie hat ${farbe === 'white' ? 'Weiß' : 'Schwarz'} noch keinen Zug gespielt.`
-        : `${neu} neue Karte${neu === 1 ? '' : 'n'} in „${ziel.name}“ gespeichert` +
-          (vorhanden ? `, ${vorhanden} Stellung${vorhanden === 1 ? ' war' : 'en waren'} schon in deiner Kartei.` : '.')
+        ? t(`In dieser Linie hat ${farbeText(farbe)} noch keinen Zug gespielt.`, `${farbeText(farbe)} has not made a move in this line yet.`)
+        : t(
+            `${neu} neue Karte${neu === 1 ? '' : 'n'} in „${ziel.name}“ gespeichert` +
+              (vorhanden ? `, ${vorhanden} Stellung${vorhanden === 1 ? ' war' : 'en waren'} schon in deiner Kartei.` : '.'),
+            `${neu} new card${neu === 1 ? '' : 's'} saved in “${nameAnzeige(ziel.name)}”` +
+              (vorhanden ? `, ${vorhanden} position${vorhanden === 1 ? ' was' : 's were'} already in your cards.` : '.'),
+          )
   }
 
   /** Speichern geht nur mit einer Linie ab der Grundstellung */
@@ -313,15 +318,23 @@
       <span class="logo" aria-hidden="true">♞</span>
       <div>
         <div class="name">Zugkraft</div>
-        <div class="unterzeile">Eröffnungstraining mit Lichess</div>
+        <div class="unterzeile">{t('Eröffnungstraining mit Lichess', 'Opening training with Lichess')}</div>
       </div>
     </div>
     <div class="konto">
+      <!-- Sprachwahl: Deutsch bleibt Standard, die Wahl merkt sich der Browser -->
+      <div class="sprachwahl" role="group" aria-label={t('Sprache', 'Language')}>
+        <button type="button" lang="de" aria-pressed={sprache.aktuell === 'de'} title="Deutsch" onclick={() => sprache.setzen('de')}>DE</button>
+        <button type="button" lang="en" aria-pressed={sprache.aktuell === 'en'} title="English" onclick={() => sprache.setzen('en')}>EN</button>
+      </div>
       {#if anmeldung.benutzer}
         <span class="chip"><span class="punkt"></span>{anmeldung.benutzer}</span>
-        <button type="button" onclick={() => anmeldung.abmelden()}>Abmelden</button>
+        <button type="button" onclick={() => anmeldung.abmelden()}>{t('Abmelden', 'Sign out')}</button>
       {:else}
-        <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>Mit Lichess anmelden</button>
+        <!-- Auf dem Handy reicht der Platz nur für das kurze Wort, der volle Name bleibt für Screenreader -->
+        <button type="button" class="primaer anmelden" aria-label={t('Mit Lichess anmelden', 'Sign in with Lichess')} onclick={() => anmeldung.anmelden()}>
+          <span class="voll">{t('Mit Lichess anmelden', 'Sign in with Lichess')}</span><span class="kurz">{t('Anmelden', 'Sign in')}</span>
+        </button>
       {/if}
     </div>
   </header>
@@ -333,7 +346,7 @@
   <main class="buehne" class:trainiert={trainingLaeuft}>
     <aside class="links">
       <section class="karte">
-        <h2>Züge</h2>
+        <h2>{t('Züge', 'Moves')}</h2>
         {#if zugpaare.length}
           <ol class="zugliste">
             {#each zugpaare as paar (paar.nummer)}
@@ -357,47 +370,47 @@
             {/each}
           </ol>
         {:else}
-          <p class="leise">Ziehe eine Figur, um eine Stellung zu erkunden. Im Reiter „Explorer“ siehst du, was dort gespielt wird.</p>
+          <p class="leise">{t('Ziehe eine Figur, um eine Stellung zu erkunden. Im Reiter „Explorer“ siehst du, was dort gespielt wird.', 'Move a piece to explore a position. The “Explorer” tab shows what is played there.')}</p>
         {/if}
         <p class="tastenhilfe">
-          ← → Zug zurück und vor · Pos1 und Ende springen{#if reiter === 'repertoire'}{' · ↑ ↓ Variante wechseln'}{:else if reiter === 'analyse'}{' · ↑ ↓ nächster Eintrag'}{/if}
+          {t('← → Zug zurück und vor · Pos1 und Ende springen', '← → move back and forward · Home and End jump')}{#if reiter === 'repertoire'}{t(' · ↑ ↓ Variante wechseln', ' · ↑ ↓ switch variation')}{:else if reiter === 'analyse'}{t(' · ↑ ↓ nächster Eintrag', ' · ↑ ↓ next entry')}{/if}
         </p>
       </section>
 
       <section class="karte eroeffnungen">
         <div class="kopfzeile">
-          <h2>{diebVorschau.wurzel ? `Eröffnungen von ${diebVorschau.name}` : 'Eröffnungen'}</h2>
+          <h2>{diebVorschau.wurzel ? t(`Eröffnungen von ${diebVorschau.name}`, `Openings of ${diebVorschau.name}`) : t('Eröffnungen', 'Openings')}</h2>
         </div>
         {#if !diebVorschau.wurzel && bibliothek.aktiv}
-          <button type="button" class="repname" title="Repertoire wechseln" onclick={() => (reiter = 'repertoire')}>
-            <span class="farbpunkt" class:schwarz={repertoireFarbe === 'black'}></span>{bibliothek.aktiv.name}
+          <button type="button" class="repname" title={t('Repertoire wechseln', 'Switch repertoire')} onclick={() => (reiter = 'repertoire')}>
+            <span class="farbpunkt" class:schwarz={repertoireFarbe === 'black'}></span>{nameAnzeige(bibliothek.aktiv.name)}
           </button>
         {/if}
         <EroeffnungsBaum
           wurzel={eroeffnungsWurzel}
           linie={angezeigt.slice(0, startHalbzug === 0 ? verlauf.length : 0)}
           gesperrt={trainingLaeuft}
-          leerText="Noch keine Linien in diesem Repertoire. Gespeicherte Linien erscheinen hier nach ihren Lichess-Namen geordnet."
+          leerText={t('Noch keine Linien in diesem Repertoire. Gespeicherte Linien erscheinen hier nach ihren Lichess-Namen geordnet.', 'No lines in this repertoire yet. Saved lines appear here, sorted by their Lichess names.')}
           waehle={(pfad) => brett?.setzeLinie(pfad, eroeffnungsFarbe)}
         />
-        <p class="tastenhilfe">Ein neuer Name bei Lichess beginnt ein neues Blatt. Ein Klick stellt die Linie aufs Brett und zeigt ihre Züge im Reiter „Repertoire“.</p>
+        <p class="tastenhilfe">{t('Ein neuer Name bei Lichess beginnt ein neues Blatt. Ein Klick stellt die Linie aufs Brett und zeigt ihre Züge im Reiter „Repertoire“.', 'A new Lichess name starts a new leaf. A click puts the line on the board and shows its moves in the “Repertoire” tab.')}</p>
       </section>
     </aside>
 
     <section class="mitte">
       {#if einstiegZeigen}
         <!-- Nur am Handy: Dort steht das Training ganz unten, neue Nutzer sähen sonst nur ein Brett -->
-        <section class="einstieg" aria-label="So geht's">
-          <button type="button" class="zu" onclick={einstiegSchliessen} aria-label="Hinweis schließen">×</button>
-          <h2>So lernst du mit Zugkraft</h2>
+        <section class="einstieg" aria-label={t("So geht's", 'How it works')}>
+          <button type="button" class="zu" onclick={einstiegSchliessen} aria-label={t('Hinweis schließen', 'Close hint')}>×</button>
+          <h2>{t('So lernst du mit Zugkraft', 'How to learn with Zugkraft')}</h2>
           <ol>
-            <li>Spiele auf dem Brett die Züge deiner Eröffnung.</li>
-            <li>Tippe unter dem Brett auf „als Weiß“ oder „als Schwarz“. Jeder deiner Züge wird eine Lernkarte.</li>
-            <li>Übe die Karten im Training. Zugkraft fragt sie in wachsenden Abständen ab.</li>
+            <li>{t('Spiele auf dem Brett die Züge deiner Eröffnung.', 'Play the moves of your opening on the board.')}</li>
+            <li>{t('Tippe unter dem Brett auf „als Weiß“ oder „als Schwarz“. Jeder deiner Züge wird eine Lernkarte.', 'Tap “as White” or “as Black” below the board. Each of your moves becomes a card.')}</li>
+            <li>{t('Übe die Karten im Training. Zugkraft fragt sie in wachsenden Abständen ab.', 'Practice the cards in Training. Zugkraft asks them at growing intervals.')}</li>
           </ol>
           <div class="einstiegknoepfe">
-            {#if !beispielDa()}<button type="button" class="primaer" onclick={beispielLaden}>Beispiel ausprobieren</button>{/if}
-            <button type="button" onclick={zumTraining}>Zum Training ↓</button>
+            {#if !beispielDa()}<button type="button" class="primaer" onclick={beispielLaden}>{t('Beispiel ausprobieren', 'Try an example')}</button>{/if}
+            <button type="button" onclick={zumTraining}>{t('Zum Training ↓', 'To training ↓')}</button>
           </div>
         </section>
       {/if}
@@ -418,32 +431,32 @@
         {/if}
         {#if trainingAnzeige?.weiter}
           <!-- Weiter-Karte: ein Tipp irgendwo, Enter, Leertaste oder Pfeil rechts -->
-          <button type="button" class="weiterschleier" onclick={() => training?.weiter()} aria-label="Weiter zur nächsten Karte">
+          <button type="button" class="weiterschleier" onclick={() => training?.weiter()} aria-label={t('Weiter zur nächsten Karte', 'Continue to the next card')}>
             <span class="weiterkarte">
               <span class="weitertitel">{trainingAnzeige.weiter.titel}</span>
               {#if trainingAnzeige.weiter.text}<span class="weitertext">{trainingAnzeige.weiter.text}</span>{/if}
-              <span class="weiterknopf">Weiter</span>
-              <span class="weitertipp">oder Enter · Leertaste · → · irgendwo tippen</span>
+              <span class="weiterknopf">{t('Weiter', 'Continue')}</span>
+              <span class="weitertipp">{t('oder Enter · Leertaste · → · irgendwo tippen', 'or Enter · Space · → · tap anywhere')}</span>
             </span>
           </button>
         {/if}
       </div>
       <div class="werkzeuge">
-        <button type="button" disabled={trainingLaeuft} onclick={() => brett?.zurueck()} title="Letzten Zug zurücknehmen (Pfeil links)">↶ Zurück</button>
-        <button type="button" disabled={trainingLaeuft} onclick={vor} title="Einen Zug vor, bei mehreren Fortsetzungen mit Auswahl (Pfeil rechts)">Vor ↷</button>
-        <button type="button" disabled={trainingLaeuft} onclick={() => brett?.neu()} title="Zur Grundstellung">⟲ Grundstellung</button>
-        <button type="button" onclick={() => brett?.drehen()} title="Brett drehen">⇅ Drehen</button>
+        <button type="button" disabled={trainingLaeuft} onclick={() => brett?.zurueck()} title={t('Letzten Zug zurücknehmen (Pfeil links)', 'Take back the last move (left arrow)')}>↶ {t('Zurück', 'Back')}</button>
+        <button type="button" disabled={trainingLaeuft} onclick={vor} title={t('Einen Zug vor, bei mehreren Fortsetzungen mit Auswahl (Pfeil rechts)', 'One move forward, with a choice if there are several (right arrow)')}>{t('Vor', 'Forward')} ↷</button>
+        <button type="button" disabled={trainingLaeuft} onclick={() => brett?.neu()} title={t('Zur Grundstellung', 'To the starting position')}>⟲ {t('Grundstellung', 'Start')}</button>
+        <button type="button" onclick={() => brett?.drehen()} title={t('Brett drehen', 'Flip board')}>⇅ {t('Drehen', 'Flip')}</button>
         <span class="regler-platz"><EngineRegler /></span>
       </div>
       <!-- Der Platz bleibt immer frei, damit das Brett beim ersten Zug nicht springt -->
       <div class="lernplatz">
         {#if !trainingLaeuft && reiter !== 'repertoire'}
-          <section class="lernleiste" aria-label="Linie lernen">
+          <section class="lernleiste" aria-label={t('Linie lernen', 'Learn line')}>
             <span class="lerntext" class:meldung={!!speicherMeldung} aria-live="polite">
-              {speicherMeldung ?? (kannSpeichern ? 'Diese Linie lernen:' : 'Spiele Züge, dann lerne sie:')}
+              {speicherMeldung ?? (kannSpeichern ? t('Diese Linie lernen:', 'Learn this line:') : t('Spiele Züge, dann lerne sie:', 'Play moves, then learn them:'))}
             </span>
-            <button type="button" disabled={!kannSpeichern} onclick={() => linieSpeichern('white')} title="Jeder weiße Zug dieser Linie wird eine Lernkarte">als Weiß</button>
-            <button type="button" disabled={!kannSpeichern} onclick={() => linieSpeichern('black')} title="Jeder schwarze Zug dieser Linie wird eine Lernkarte">als Schwarz</button>
+            <button type="button" disabled={!kannSpeichern} onclick={() => linieSpeichern('white')} title={t('Jeder weiße Zug dieser Linie wird eine Lernkarte', 'Each White move of this line becomes a card')}>{t('als Weiß', 'as White')}</button>
+            <button type="button" disabled={!kannSpeichern} onclick={() => linieSpeichern('black')} title={t('Jeder schwarze Zug dieser Linie wird eine Lernkarte', 'Each Black move of this line becomes a card')}>{t('als Schwarz', 'as Black')}</button>
           </section>
         {/if}
       </div>
@@ -451,18 +464,18 @@
     </section>
 
     <aside class="rechts">
-      <nav class="reiter" aria-label="Ansicht wählen">
+      <nav class="reiter" aria-label={t('Ansicht wählen', 'Choose view')}>
         <button type="button" class:aktiv={reiter === 'training'} onclick={() => (reiter = 'training')}>
           Training
           <!-- Blau die fälligen Wiederholungen, grün die neuen Karten für heute -->
-          {#if kartei.plan.wiederholungen.length}<span class="zahl" title="{kartei.plan.wiederholungen.length} zum Wiederholen">{kartei.plan.wiederholungen.length}</span>{/if}
-          {#if kartei.plan.neue.length}<span class="zahl neu" title="{kartei.plan.neue.length} neu heute">+{kartei.plan.neue.length}</span>{/if}
+          {#if kartei.plan.wiederholungen.length}<span class="zahl" title={t(`${kartei.plan.wiederholungen.length} zum Wiederholen`, `${kartei.plan.wiederholungen.length} to review`)}>{kartei.plan.wiederholungen.length}</span>{/if}
+          {#if kartei.plan.neue.length}<span class="zahl neu" title={t(`${kartei.plan.neue.length} neu heute`, `${kartei.plan.neue.length} new today`)}>+{kartei.plan.neue.length}</span>{/if}
         </button>
         <button type="button" class:aktiv={reiter === 'repertoire'} onclick={() => (reiter = 'repertoire')}>Repertoire</button>
-        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')} title={anmeldung.benutzer ? undefined : 'Braucht eine Anmeldung bei Lichess'}>
-          Partien
+        <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')} title={anmeldung.benutzer ? undefined : t('Braucht eine Anmeldung bei Lichess', 'Needs a Lichess sign-in')}>
+          {t('Partien', 'Games')}
           {#if !anmeldung.benutzer}
-            <svg class="schloss" viewBox="0 0 16 16" aria-label="braucht Lichess-Anmeldung" role="img"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h.5Zm1.5 0h4V5a2 2 0 0 0-4 0v2Z" fill="currentColor" /></svg>
+            <svg class="schloss" viewBox="0 0 16 16" aria-label={t('braucht Lichess-Anmeldung', 'needs Lichess sign-in')} role="img"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h.5Zm1.5 0h4V5a2 2 0 0 0-4 0v2Z" fill="currentColor" /></svg>
           {/if}
         </button>
         <button type="button" class:aktiv={reiter === 'explorer'} onclick={() => (reiter = 'explorer')}>Explorer</button>
@@ -476,9 +489,9 @@
           <RepertoireEditor {brett} {verlauf} vomStart={startHalbzug === 0} />
         </div>
         <div hidden={reiter !== 'analyse'}>
-          <div class="partien-wahl" role="group" aria-label="Partien vergleichen mit">
-            <button type="button" class:aktiv={partienGegen === 'repertoire'} onclick={() => (partienGegen = 'repertoire')}>Mein Repertoire</button>
-            <button type="button" class:aktiv={partienGegen === 'theorie'} onclick={() => (partienGegen = 'theorie')}>Meistertheorie</button>
+          <div class="partien-wahl" role="group" aria-label={t('Partien vergleichen mit', 'Compare games with')}>
+            <button type="button" class:aktiv={partienGegen === 'repertoire'} onclick={() => (partienGegen = 'repertoire')}>{t('Mein Repertoire', 'My repertoire')}</button>
+            <button type="button" class:aktiv={partienGegen === 'theorie'} onclick={() => (partienGegen = 'theorie')}>{t('Meistertheorie', 'Master theory')}</button>
           </div>
           <div hidden={partienGegen !== 'repertoire'}>
             <RepertoireAbgleich
@@ -500,8 +513,8 @@
   </main>
 
   <footer class="fuss">
-    <a href="#datenschutz">Datenschutz</a>
-    <a href="#lizenzen">Lizenzen</a>
+    <a href="#datenschutz">{t('Datenschutz', 'Privacy')}</a>
+    <a href="#lizenzen">{t('Lizenzen', 'Licenses')}</a>
   </footer>
 </div>
 
@@ -565,6 +578,32 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
+  }
+  .anmelden {
+    white-space: nowrap;
+  }
+  .anmelden .kurz {
+    display: none;
+  }
+  .sprachwahl {
+    display: inline-flex;
+    border: 1px solid var(--rand);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .sprachwahl button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-leise);
+    min-height: 0;
+  }
+  .sprachwahl button[aria-pressed='true'] {
+    background: var(--flaeche-hoch);
+    color: inherit;
   }
   .chip {
     display: inline-flex;
@@ -1041,6 +1080,15 @@
     }
     .unterzeile {
       display: none;
+    }
+    .konto {
+      gap: 0.5rem;
+    }
+    .anmelden .voll {
+      display: none;
+    }
+    .anmelden .kurz {
+      display: inline;
     }
     .einstieg {
       display: block;

@@ -3,6 +3,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { mehrzahl, t } from '../sprache/sprache.svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import {
     aktuellerName,
@@ -68,17 +69,17 @@
               type="button"
               class="klapp"
               aria-expanded={auf}
-              aria-label={auf ? `${k.kurz} zuklappen` : `${k.kurz} aufklappen`}
+              aria-label={auf ? t(`${k.kurz} zuklappen`, `Collapse ${k.kurz}`) : t(`${k.kurz} aufklappen`, `Expand ${k.kurz}`)}
               onclick={() => umschalten(k)}>{auf ? '▾' : '▸'}</button
             >
           {:else}
             <span class="klapp blatt" aria-hidden="true">•</span>
           {/if}
           <!-- Nur der Name, die Züge stehen rechts im Zugbaum. Der Tooltip nennt den Zug. -->
-          <button type="button" class="name" title="{k.name} · ab {zugMitNummer(k.pfad)}" disabled={gesperrt} onclick={() => waehle(k.pfad)}>
+          <button type="button" class="name" title="{k.name} · {t('ab', 'from')} {zugMitNummer(k.pfad)}" disabled={gesperrt} onclick={() => waehle(k.pfad)}>
             <span class="text">{k.kurz}</span>
           </button>
-          <span class="zahl" title="{k.linien} {k.linien === 1 ? 'Linie' : 'Linien'}">{k.linien}</span>
+          <span class="zahl" title={mehrzahl(k.linien, 'Linie', 'Linien', 'line', 'lines')}>{k.linien}</span>
         </div>
         {#if auf}{@render zweig(k.kinder, tiefe + 1)}{/if}
       </li>
@@ -89,9 +90,9 @@
 {#if !wurzel || (baum && !baum.kinder.length)}
   <p class="leise">{leerText}</p>
 {:else if !baum}
-  <p class="leise">Lade Eröffnungsnamen …</p>
+  <p class="leise">{t('Lade Eröffnungsnamen …', 'Loading opening names …')}</p>
 {:else}
-  <nav class="baum" aria-label="Eröffnungen">{@render zweig(baum.kinder, 0)}</nav>
+  <nav class="baum" aria-label={t('Eröffnungen', 'Openings')}>{@render zweig(baum.kinder, 0)}</nav>
 {/if}
 
 <style>

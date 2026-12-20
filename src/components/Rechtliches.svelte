@@ -12,6 +12,7 @@
 
 <script lang="ts">
   import { ANGABEN, QUELLCODE } from '../rechtliches/angaben'
+  import { sprache, t } from '../sprache/sprache.svelte'
   import chessjsLizenz from '../../node_modules/chess.js/LICENSE?raw'
   import fsrsLizenz from '../../node_modules/ts-fsrs/LICENSE?raw'
   import svelteLizenz from '../../node_modules/svelte/LICENSE.md?raw'
@@ -23,9 +24,9 @@
 
   let { bereich, schliessen }: Props = $props()
 
-  const TITEL: Record<RechtsBereich, string> = {
-    datenschutz: 'Datenschutz',
-    lizenzen: 'Lizenzen',
+  const TITEL: Record<RechtsBereich, () => string> = {
+    datenschutz: () => t('Datenschutz', 'Privacy'),
+    lizenzen: () => t('Lizenzen', 'Licenses'),
   }
 
   let seite = $state<HTMLElement | null>(null)
@@ -45,23 +46,87 @@
 <svelte:window onkeydown={taste} />
 
 {#snippet mail()}
-  {#if ANGABEN.email}<a href={`mailto:${ANGABEN.email}`}>{ANGABEN.email}</a>{:else}<span class="fehlt">[E-Mail-Adresse fehlt]</span>{/if}
+  {#if ANGABEN.email}<a href={`mailto:${ANGABEN.email}`}>{ANGABEN.email}</a>{:else}<span class="fehlt">{t('[E-Mail-Adresse fehlt]', '[email address missing]')}</span>{/if}
 {/snippet}
 
 <div class="rechtliches" role="dialog" aria-modal="true" aria-labelledby="rechtliches-titel" tabindex="-1" bind:this={seite}>
   <div class="spalte">
     <div class="oben">
-      <button type="button" class="zurueck" onclick={schliessen}>← Zurück zur App</button>
-      <nav class="wahl" aria-label="Rechtliches">
+      <button type="button" class="zurueck" onclick={schliessen}>← {t('Zurück zur App', 'Back to the app')}</button>
+      <nav class="wahl" aria-label={t('Rechtliches', 'Legal')}>
         {#each RECHTS_BEREICHE as b (b)}
-          <a href={`#${b}`} class:aktiv={b === bereich} aria-current={b === bereich ? 'page' : undefined}>{TITEL[b]}</a>
+          <a href={`#${b}`} class:aktiv={b === bereich} aria-current={b === bereich ? 'page' : undefined}>{TITEL[b]()}</a>
         {/each}
       </nav>
     </div>
 
-    <h1 id="rechtliches-titel">{TITEL[bereich]}</h1>
+    <h1 id="rechtliches-titel">{TITEL[bereich]()}</h1>
 
-    {#if bereich === 'datenschutz'}
+    {#if bereich === 'datenschutz' && sprache.aktuell === 'en'}
+      <p class="hinweis-sprache" lang="en">
+        This English text is a courtesy translation. Only the German version is legally binding.
+      </p>
+      <p class="kurz">
+        In short: Zugkraft has no user accounts of its own, sets no cookies, uses no trackers and shows no ads. Your cards
+        and repertoires stay in your browser.
+      </p>
+
+      <h2>Controller</h2>
+      <p>
+        {#if ANGABEN.name}{ANGABEN.name}, reachable{:else}Reachable{/if} by email at
+        {@render mail()}.
+      </p>
+
+      <h2>Hosting at Railway</h2>
+      <p>
+        The site is hosted by Railway Corporation in the USA. When you open it, the server stores technically necessary
+        data in logs, such as your IP address, time, requested file and browser identifier. This serves the secure
+        operation of the site. The legal basis is Art. 6(1)(f) GDPR. Because Railway is based in the USA, this data may be
+        transferred there. This is based on the EU Commission's standard contractual clauses in the data processing
+        agreement with Railway. More in
+        <a href="https://railway.com/legal/privacy" target="_blank" rel="noopener">Railway's privacy policy</a>.
+      </p>
+
+      <h2>Storage in your browser</h2>
+      <p>Zugkraft only stores what it needs to work, and only on your device:</p>
+      <ul>
+        <li><b>IndexedDB:</b> cards with their progress, repertoires, folders and chapters.</li>
+        <li>
+          <b>localStorage:</b> the Lichess access token after sign-in, the last chosen repertoire, the training range,
+          whether Stockfish is on, the chosen language and whether the welcome hint is closed.
+        </li>
+        <li><b>sessionStorage:</b> a check value that is only needed briefly during the Lichess sign-in.</li>
+      </ul>
+      <p>
+        This data goes to nobody unless you export it yourself or send a repertoire to Lichess. Because the storage is
+        needed for the functions you request, it needs no consent under § 25(2) no. 2 TDDDG. You can delete everything by
+        signing out and clearing the site data in your browser.
+      </p>
+
+      <h2>Lichess</h2>
+      <p>
+        Some functions fetch data directly from Lichess in your browser: the Explorer and master theory from
+        explorer.lichess.ovh, your games and studies, and creating a study on lichess.org. Lichess receives your IP address
+        and, if you are signed in, your access token. The provider is Association Lichess, France. The
+        <a href="https://lichess.org/privacy" target="_blank" rel="noopener">Lichess privacy policy</a> applies.
+      </p>
+      <p>
+        Sign-in happens on the Lichess site. Zugkraft never sees your password and only asks for two permissions: read
+        studies and write studies. The legal basis is Art. 6(1)(b) GDPR, because you use these functions yourself. You can
+        revoke access at any time with “Sign out” or in your Lichess settings.
+      </p>
+
+      <h2>Stockfish</h2>
+      <p>The engine runs entirely in your browser. No data is sent for it.</p>
+
+      <h2>Your rights</h2>
+      <p>
+        You have the right of access, rectification, erasure, restriction of processing, data portability and objection
+        under Art. 15 to 21 GDPR. Write to {@render mail()}. You can also complain to a data protection supervisory
+        authority, for example the one in your state.
+      </p>
+      <p class="leise">As of: {ANGABEN.stand}</p>
+    {:else if bereich === 'datenschutz'}
       <p class="kurz">
         Kurz gesagt: Zugkraft hat keine eigenen Benutzerkonten, setzt keine Cookies, nutzt keine Tracker und zeigt keine
         Werbung. Deine Karten und Repertoires bleiben in deinem Browser.
@@ -89,7 +154,7 @@
         <li><b>IndexedDB:</b> Lernkarten mit Lernstand, Repertoires, Ordner und Kapitel.</li>
         <li>
           <b>localStorage:</b> der Zugangsschlüssel von Lichess nach der Anmeldung, das zuletzt gewählte Repertoire, der
-          Trainingsbereich und ob Stockfish an ist.
+          Trainingsbereich, ob Stockfish an ist, die gewählte Sprache und ob der Einstiegshinweis geschlossen ist.
         </li>
         <li><b>sessionStorage:</b> ein Prüfwert, der nur während der Anmeldung bei Lichess kurz gebraucht wird.</li>
       </ul>
@@ -122,6 +187,52 @@
         kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa bei der in deinem Bundesland.
       </p>
       <p class="leise">Stand: {ANGABEN.stand}</p>
+    {:else if sprache.aktuell === 'en'}
+      <h2>Zugkraft</h2>
+      <p>
+        Zugkraft is free software under the GNU General Public License version 3 or later. The full source code is on
+        <a href={QUELLCODE} target="_blank" rel="noopener">GitHub</a>, the license text
+        <a href="/engine/COPYING.txt" target="_blank" rel="noopener">here</a>.
+      </p>
+      <p>
+        Zugkraft is a private project. It uses the public API of
+        <a href="https://lichess.org" target="_blank" rel="noopener">Lichess</a>, but it is not part of Lichess and is
+        neither run nor reviewed by Lichess.
+      </p>
+
+      <h2>Software and data used</h2>
+      <ul class="liste">
+        <li>
+          <b><a href="https://github.com/lichess-org/chessground" target="_blank" rel="noopener">chessground</a></b>
+          by Lichess, the chessboard. GPL-3.0 or later.
+        </li>
+        <li>
+          <b>cburnett piece set</b> by Colin M. L. Burnett, via chessground. GPL-2.0 or later.
+        </li>
+        <li>
+          <b><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a></b>
+          by Nathan Rugg, based on <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a>,
+          the engine. GPL-3.0.
+        </li>
+        <li>
+          <b><a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">chess-openings</a></b>
+          by Lichess, the opening names. CC0, public domain.
+        </li>
+        <li>
+          <b><a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a></b>, the chess rules.
+          BSD-2-Clause.
+          <details><summary>License text</summary><pre>{chessjsLizenz}</pre></details>
+        </li>
+        <li>
+          <b><a href="https://github.com/open-spaced-repetition/ts-fsrs" target="_blank" rel="noopener">ts-fsrs</a></b>,
+          the review schedule. MIT.
+          <details><summary>License text</summary><pre>{fsrsLizenz}</pre></details>
+        </li>
+        <li>
+          <b><a href="https://svelte.dev" target="_blank" rel="noopener">Svelte</a></b>, the interface. MIT.
+          <details><summary>License text</summary><pre>{svelteLizenz}</pre></details>
+        </li>
+      </ul>
     {:else}
       <h2>Zugkraft</h2>
       <p>
@@ -237,7 +348,8 @@
     border-radius: 10px;
     background: var(--flaeche-hoch);
   }
-  .leise {
+  .leise,
+  .hinweis-sprache {
     color: var(--text-leise);
     font-size: 0.9rem;
   }

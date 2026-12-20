@@ -175,6 +175,16 @@ Unter dem Brett schaltet ein Regler **Stockfish 19** ein und aus. Die Engine lä
 
 Genutzt wird die Variante „lite single-threaded“ aus Stockfish.js (etwa 1,8 MB). Sie braucht keine besonderen Server-Header und läuft in jedem aktuellen Browser, auch auf dem Handy. Sie ist schwächer als die volle Engine mit ihrem 94-MB-Netz, aber immer noch weit stärker als jeder Mensch. Die Engine-Dateien liegen unverändert in `public/engine/`, Herkunft, Prüfsummen und Lizenz stehen dort in `HERKUNFT.md` und `COPYING.txt`. Der Code dazu liegt in `src/engine/stockfish.svelte.ts`, `src/components/EngineRegler.svelte` und `src/components/EngineAnzeige.svelte`.
 
+## Sprache
+
+Die Oberfläche ist auf Deutsch. Oben rechts in der Kopfzeile stellt der Schalter „DE | EN“ auf Englisch um, ohne Neuladen. Die Wahl merkt sich der Browser.
+
+- Jeder Text steht direkt im Code als Paar `t('Deutsch', 'English')` aus `src/sprache/sprache.svelte.ts`. Svelte zeichnet bei einem Wechsel alles neu.
+- Gespeicherte Daten bleiben unverändert. Feste Namen wie die Ordner „Weiß“ und „Schwarz“ oder „Eigene Linien“ werden nur in der Anzeige übersetzt.
+- Was Zugkraft beim Anlegen selbst benennt, etwa ein neues Repertoire, bekommt den Namen in der gerade gewählten Sprache.
+- Die Datenschutzerklärung gibt es auch auf Englisch. Dort steht, dass nur die deutsche Fassung verbindlich ist.
+- Eröffnungsnamen kommen von Lichess und sind immer englisch.
+
 ## Tech-Stack
 
 | Bereich | Wahl | Zweck |
@@ -215,6 +225,7 @@ src/
   lichess/auth.ts         OAuth mit PKCE
   lichess/api.ts          Studien, Partien und Opening Explorer
   lichess/anmeldung.svelte.ts  gemeinsamer Anmeldezustand
+  sprache/sprache.svelte.ts  Sprachwahl Deutsch oder Englisch
   speicher/db.ts          IndexedDB-Zugriff
 ```
 

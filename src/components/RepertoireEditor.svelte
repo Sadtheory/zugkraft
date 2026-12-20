@@ -4,6 +4,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { farbeText, mehrzahl, nameAnzeige, sprache, t } from '../sprache/sprache.svelte'
   import { untrack } from 'svelte'
   import type Schachbrett from './Schachbrett.svelte'
   import BaumZweig from './BaumZweig.svelte'
@@ -11,7 +12,7 @@
   import RepertoireImport from './RepertoireImport.svelte'
   import RepertoireDieb from './RepertoireDieb.svelte'
   import { kartei } from '../lernen/kartei.svelte'
-  import { bibliothek, FARBNAME } from '../lernen/bibliothek.svelte'
+  import { bibliothek } from '../lernen/bibliothek.svelte'
   import { baueNamensbaum, ladeNamensliste, type Namensliste } from '../lernen/namensbaum'
   import { kartenAusLinie, linieText } from '../repertoire/karten'
   import { beginntMit, kapitelVorschlaege } from '../repertoire/kapitel'
@@ -119,7 +120,7 @@
 
   async function kapitelLoeschen() {
     if (!rep || !kapitel) return
-    if (!confirm(`Kapitel „${kapitel.name}“ auflösen? Die Karten bleiben im Repertoire, nur die Einteilung fällt weg.`)) return
+    if (!confirm(t(`Kapitel „${kapitel.name}“ auflösen? Die Karten bleiben im Repertoire, nur die Einteilung fällt weg.`, `Dissolve chapter “${kapitel.name}”? The cards stay in the repertoire, only the grouping goes away.`))) return
     await bibliothek.kapitelLoeschen(rep.id, kapitel.id)
     kapitelId = null
   }
@@ -132,10 +133,15 @@
     const weg = bibliothek.nurHier(rep.id, ids).length
     const bleiben = ids.length - weg
     const teile = [
-      `Kapitel „${kapitel.name}“ mit allen Zügen löschen?`,
-      unter.length ? `Auch ${unter.length === 1 ? 'das Unterkapitel' : `die ${unter.length} Unterkapitel`} ${unter.map((k) => `„${k.name}“`).join(', ')} ${unter.length === 1 ? 'fällt' : 'fallen'} weg.` : '',
-      weg ? `${weg} ${weg === 1 ? 'Karte verschwindet' : 'Karten verschwinden'} samt Lernstand.` : '',
-      bleiben ? `${bleiben} ${bleiben === 1 ? 'Karte bleibt' : 'Karten bleiben'} in einem anderen Repertoire erhalten.` : '',
+      t(`Kapitel „${kapitel.name}“ mit allen Zügen löschen?`, `Delete chapter “${kapitel.name}” with all its moves?`),
+      unter.length
+        ? t(
+            `Auch ${unter.length === 1 ? 'das Unterkapitel' : `die ${unter.length} Unterkapitel`} ${unter.map((k) => `„${k.name}“`).join(', ')} ${unter.length === 1 ? 'fällt' : 'fallen'} weg.`,
+            `The ${unter.length === 1 ? 'subchapter' : `${unter.length} subchapters`} ${unter.map((k) => `“${k.name}”`).join(', ')} ${unter.length === 1 ? 'goes' : 'go'} too.`,
+          )
+        : '',
+      weg ? t(`${weg} ${weg === 1 ? 'Karte verschwindet' : 'Karten verschwinden'} samt Lernstand.`, `${weg} ${weg === 1 ? 'card disappears' : 'cards disappear'} with their progress.`) : '',
+      bleiben ? t(`${bleiben} ${bleiben === 1 ? 'Karte bleibt' : 'Karten bleiben'} in einem anderen Repertoire erhalten.`, `${bleiben} ${bleiben === 1 ? 'card stays' : 'cards stay'} in another repertoire.`) : '',
     ]
     if (!confirm(teile.filter(Boolean).join('\n\n'))) return
     for (const k of unter) await bibliothek.kapitelLoeschen(rep.id, k.id)
@@ -194,33 +200,44 @@
   async function uebernehmen() {
     const ziel = await zielRep()
     const { neu, vorhanden } = await bibliothek.linienAufnehmen(ziel.id, kartenAusLinie(verlauf, farbe))
-    meldung =
+    meldung = t(
       `${neu} ${neu === 1 ? 'Zug' : 'Züge'} neu in „${ziel.name}“.` +
-      (vorhanden ? ` ${vorhanden} ${vorhanden === 1 ? 'kannte' : 'kannten'} du schon, der Lernstand bleibt.` : '')
+        (vorhanden ? ` ${vorhanden} ${vorhanden === 1 ? 'kannte' : 'kannten'} du schon, der Lernstand bleibt.` : ''),
+      `${neu} new ${neu === 1 ? 'move' : 'moves'} in “${nameAnzeige(ziel.name)}”.` +
+        (vorhanden ? ` You already knew ${vorhanden}, their progress stays.` : ''),
+    )
   }
 
   async function ersetzen(k: Konflikt) {
     const ziel = await zielRep()
     const ids = kartenImZweig(bibliothek.kartenVon(ziel), farbe, [...verlauf.slice(0, k.index), k.alt]).map((karte) => karte.id)
     const weg = bibliothek.nurHier(ziel.id, ids).length
-    const frage =
+    const frage = t(
       `Statt ${k.alt} spielst du in „${ziel.name}“ künftig ${k.neu}. ` +
-      `Der alte Zweig mit ${ids.length} Karte${ids.length === 1 ? '' : 'n'} verlässt dieses Repertoire.` +
-      (weg ? ` ${weg} davon ${weg === 1 ? 'steht' : 'stehen'} in keinem anderen Repertoire und ${weg === 1 ? 'wird' : 'werden'} samt Lernstand gelöscht.` : ' In deinen anderen Repertoires bleibt er erhalten.') +
-      ' Fortfahren?'
+        `Der alte Zweig mit ${ids.length} Karte${ids.length === 1 ? '' : 'n'} verlässt dieses Repertoire.` +
+        (weg ? ` ${weg} davon ${weg === 1 ? 'steht' : 'stehen'} in keinem anderen Repertoire und ${weg === 1 ? 'wird' : 'werden'} samt Lernstand gelöscht.` : ' In deinen anderen Repertoires bleibt er erhalten.') +
+        ' Fortfahren?',
+      `Instead of ${k.alt} you will play ${k.neu} in “${nameAnzeige(ziel.name)}”. ` +
+        `The old branch with ${ids.length} card${ids.length === 1 ? '' : 's'} leaves this repertoire.` +
+        (weg ? ` ${weg} of them ${weg === 1 ? 'is' : 'are'} in no other repertoire and will be deleted with their progress.` : ' It stays in your other repertoires.') +
+        ' Continue?',
+    )
     if (!confirm(frage)) return
     await bibliothek.herausnehmen(ziel.id, ids)
     const { neu } = await bibliothek.linienAufnehmen(ziel.id, kartenAusLinie(verlauf, farbe))
-    meldung = `${k.neu} steht jetzt im Repertoire. ${neu} neue Karte${neu === 1 ? '' : 'n'}.`
+    meldung = t(`${k.neu} steht jetzt im Repertoire. ${neu} neue Karte${neu === 1 ? '' : 'n'}.`, `${k.neu} is now in the repertoire. ${neu} new card${neu === 1 ? '' : 's'}.`)
   }
 
   async function zweigLoeschen() {
     if (!rep) return
     const ids = kartenHier.map((k) => k.id)
     const weg = bibliothek.nurHier(rep.id, ids).length
-    const frage =
+    const frage = t(
       `Den Zweig ab ${zugMitNummer(verlauf)} mit ${ids.length} Karte${ids.length === 1 ? '' : 'n'} aus „${rep.name}“ entfernen?` +
-      (weg ? ` ${weg} davon ${weg === 1 ? 'steht' : 'stehen'} in keinem anderen Repertoire und ${weg === 1 ? 'wird' : 'werden'} samt Lernstand gelöscht.` : ' Die Karten bleiben in deinen anderen Repertoires erhalten.')
+        (weg ? ` ${weg} davon ${weg === 1 ? 'steht' : 'stehen'} in keinem anderen Repertoire und ${weg === 1 ? 'wird' : 'werden'} samt Lernstand gelöscht.` : ' Die Karten bleiben in deinen anderen Repertoires erhalten.'),
+      `Remove the branch from ${zugMitNummer(verlauf)} with ${ids.length} card${ids.length === 1 ? '' : 's'} from “${nameAnzeige(rep.name)}”?` +
+        (weg ? ` ${weg} of them ${weg === 1 ? 'is' : 'are'} in no other repertoire and will be deleted with their progress.` : ' The cards stay in your other repertoires.'),
+    )
     if (!ids.length || !confirm(frage)) return
     await bibliothek.herausnehmen(rep.id, ids)
     brett?.setzeLinie(verlauf.slice(0, -1), farbe)
@@ -233,7 +250,7 @@
     const kapitelListe = await repertoireExportieren(ausRepertoireBaum(baum), { titel: titel(), farbe })
     exportMeldung = kapitelMeldung(kapitelListe)
   }
-  const titel = () => (kapitel ? `${rep?.name}: ${kapitel.name}` : (rep?.name ?? 'Mein Repertoire'))
+  const titel = () => (kapitel ? `${rep?.name}: ${kapitel.name}` : (rep?.name ?? t('Mein Repertoire', 'My repertoire')))
 </script>
 
 <section>
@@ -241,10 +258,10 @@
   <button type="button" class="repwahl" aria-expanded={bibliothekOffen} onclick={() => (bibliothekOffen = !bibliothekOffen)}>
     <span class="stein" class:schwarz={farbe === 'black'}></span>
     <span class="repname">
-      {#if ordnerName}<span class="pfad">{ordnerName} /</span>{/if}
-      <strong>{rep?.name ?? 'Kein Repertoire'}</strong>
+      {#if ordnerName}<span class="pfad">{nameAnzeige(ordnerName)} /</span>{/if}
+      <strong>{rep ? nameAnzeige(rep.name) : t('Kein Repertoire', 'No repertoire')}</strong>
     </span>
-    <span class="anzahl">{bibliothek.aktivKarten.length} Karten</span>
+    <span class="anzahl">{mehrzahl(bibliothek.aktivKarten.length, 'Karte', 'Karten', 'card', 'cards')}</span>
     <span class="pfeil" aria-hidden="true">{bibliothekOffen ? '▴' : '▾'}</span>
   </button>
   {#if bibliothekOffen || (bibliothek.geladen && !bibliothek.repertoires.length)}
@@ -253,12 +270,12 @@
 
   {#if rep}
     <!-- Kapitel teilen ein großes Repertoire auf, etwa "gegen Sizilianisch" -->
-    <div class="kapitelleiste" role="group" aria-label="Kapitel">
+    <div class="kapitelleiste" role="group" aria-label={t('Kapitel', 'Chapters')}>
       <button type="button" class="kapitel" class:aktiv={!kapitel} onclick={() => kapitelWaehlen(null)}>
-        Alle <span class="anzahl">{bibliothek.aktivKarten.length}</span>
+        {t('Alle', 'All')} <span class="anzahl">{bibliothek.aktivKarten.length}</span>
       </button>
       {#each rep.kapitel as k (k.id)}
-        <button type="button" class="kapitel" class:aktiv={kapitel?.id === k.id} title="ab {linieText(k.linie)}" onclick={() => kapitelWaehlen(k)}>
+        <button type="button" class="kapitel" class:aktiv={kapitel?.id === k.id} title="{t('ab', 'from')} {linieText(k.linie)}" onclick={() => kapitelWaehlen(k)}>
           {k.name} <span class="anzahl">{imKapitel(k).length}</span>
         </button>
       {/each}
@@ -266,15 +283,15 @@
         type="button"
         class="kapitel neu"
         disabled={!vomStart || !verlauf.length}
-        title={vomStart && verlauf.length ? `Neues Kapitel ab ${linieText(verlauf)}` : 'Spiele zuerst die Züge bis zum Beginn des Kapitels'}
+        title={vomStart && verlauf.length ? t(`Neues Kapitel ab ${linieText(verlauf)}`, `New chapter from ${linieText(verlauf)}`) : t('Spiele zuerst die Züge bis zum Beginn des Kapitels', 'First play the moves up to the start of the chapter')}
         onclick={() => {
           kapitelForm = kapitelForm === 'neu' ? null : 'neu'
           kapitelName = nameHier()
-        }}>+ Kapitel ab hier</button
+        }}>+ {t('Kapitel ab hier', 'Chapter from here')}</button
       >
       {#if vorschlaege.length}
         <button type="button" class="kapitel neu" aria-expanded={vorschlaegeOffen} onclick={() => (vorschlaegeOffen = !vorschlaegeOffen)}>
-          Vorschläge ({vorschlaege.length})
+          {t('Vorschläge', 'Suggestions')} ({vorschlaege.length})
         </button>
       {/if}
     </div>
@@ -282,28 +299,28 @@
     {#if kapitelForm}
       <form class="kapitelform" onsubmit={kapitelSpeichern}>
         <label>
-          <span>{kapitelForm === 'neu' ? `Neues Kapitel ab ${linieText(verlauf)}` : 'Neuer Name'}</span>
+          <span>{kapitelForm === 'neu' ? t(`Neues Kapitel ab ${linieText(verlauf)}`, `New chapter from ${linieText(verlauf)}`) : t('Neuer Name', 'New name')}</span>
           <!-- svelte-ignore a11y_autofocus -->
-          <input type="text" bind:value={kapitelName} maxlength="80" autofocus placeholder="etwa gegen Sizilianisch" />
+          <input type="text" bind:value={kapitelName} maxlength="80" autofocus placeholder={t('etwa gegen Sizilianisch', 'e.g. against the Sicilian')} />
         </label>
-        <button type="submit" class="primaer">{kapitelForm === 'neu' ? 'Anlegen' : 'Speichern'}</button>
-        <button type="button" onclick={() => (kapitelForm = null)}>Abbrechen</button>
+        <button type="submit" class="primaer">{kapitelForm === 'neu' ? t('Anlegen', 'Create') : t('Speichern', 'Save')}</button>
+        <button type="button" onclick={() => (kapitelForm = null)}>{t('Abbrechen', 'Cancel')}</button>
       </form>
     {:else if vorschlaegeOffen && vorschlaege.length}
       <div class="kapitelform vorschlaege">
-        <p>Nach den Lichess-Namen deiner Linien passen diese Kapitel:</p>
+        <p>{t('Nach den Lichess-Namen deiner Linien passen diese Kapitel:', 'Based on the Lichess names of your lines, these chapters fit:')}</p>
         <ul>
-          {#each vorschlaege as v (v.linie.join(' '))}<li><strong>{v.name}</strong> ab {linieText(v.linie)}</li>{/each}
+          {#each vorschlaege as v (v.linie.join(' '))}<li><strong>{v.name}</strong> {t('ab', 'from')} {linieText(v.linie)}</li>{/each}
         </ul>
-        <button type="button" class="primaer" onclick={vorschlaegeAnlegen}>Alle anlegen</button>
-        <button type="button" onclick={() => (vorschlaegeOffen = false)}>Abbrechen</button>
+        <button type="button" class="primaer" onclick={vorschlaegeAnlegen}>{t('Alle anlegen', 'Create all')}</button>
+        <button type="button" onclick={() => (vorschlaegeOffen = false)}>{t('Abbrechen', 'Cancel')}</button>
       </div>
     {:else if kapitel}
       <p class="kapitelinfo">
-        Kapitel ab {linieText(kapitel.linie)}.
-        <button type="button" class="link" onclick={() => ((kapitelForm = 'umbenennen'), (kapitelName = kapitel.name))}>Umbenennen</button>
-        <button type="button" class="link" onclick={kapitelLoeschen} title="Das Kapitel verschwindet, seine Züge bleiben im Repertoire">Auflösen</button>
-        <button type="button" class="link gefahr" onclick={kapitelMitKartenLoeschen} title="Das Kapitel und alle seine Züge verschwinden">Mit Zügen löschen</button>
+        {t('Kapitel ab', 'Chapter from')} {linieText(kapitel.linie)}.
+        <button type="button" class="link" onclick={() => ((kapitelForm = 'umbenennen'), (kapitelName = kapitel.name))}>{t('Umbenennen', 'Rename')}</button>
+        <button type="button" class="link" onclick={kapitelLoeschen} title={t('Das Kapitel verschwindet, seine Züge bleiben im Repertoire', 'The chapter goes away, its moves stay in the repertoire')}>{t('Auflösen', 'Dissolve')}</button>
+        <button type="button" class="link gefahr" onclick={kapitelMitKartenLoeschen} title={t('Das Kapitel und alle seine Züge verschwinden', 'The chapter and all its moves go away')}>{t('Mit Zügen löschen', 'Delete with moves')}</button>
       </p>
     {/if}
   {/if}
@@ -311,15 +328,15 @@
   <div class="leiste">
     <p class="kennzahlen">
       {#if baum.kinder.length}
-        {baum.karten} Karten · {anzahlLinien(baum)} Linien · bis Zug {tiefe(baum)}
+        {mehrzahl(baum.karten, 'Karte', 'Karten', 'card', 'cards')} · {mehrzahl(anzahlLinien(baum), 'Linie', 'Linien', 'line', 'lines')} · {t('bis Zug', 'to move')} {tiefe(baum)}
       {/if}
     </p>
     {#if !importOffen && !diebOffen}
       <span class="knopfreihe">
-        <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title="Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen">Klauen</button>
-        <button type="button" class="importknopf" onclick={() => (importOffen = true)}>↥ Importieren</button>
-        <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={pgnExport} title="Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung">↓ PGN</button>
-        <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen} title="Direkt als Lichess-Studie anlegen, ein Kapitel pro Eröffnung">→ Studie</button>
+        <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title={t('Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen', 'Take over another person’s repertoire from their Lichess games')}>{t('Klauen', 'Steal')}</button>
+        <button type="button" class="importknopf" onclick={() => (importOffen = true)}>↥ {t('Importieren', 'Import')}</button>
+        <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ PGN</button>
+        <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen} title={t('Direkt als Lichess-Studie anlegen, ein Kapitel pro Eröffnung', 'Create directly as a Lichess study, one chapter per opening')}>→ {t('Studie', 'Study')}</button>
       </span>
     {/if}
   </div>
@@ -339,51 +356,60 @@
   <!-- Abgleich der Brett-Linie mit dem Repertoire -->
   <div class="status">
     {#if !vomStart}
-      <p>Diese Stellung stammt nicht aus einer Linie ab der Grundstellung. Klick auf einen Zug im Baum oder auf „Grundstellung“.</p>
+      <p>{t('Diese Stellung stammt nicht aus einer Linie ab der Grundstellung. Klick auf einen Zug im Baum oder auf „Grundstellung“.', 'This position does not come from a line starting at the initial position. Click a move in the tree or “Start position”.')}</p>
     {:else if pruefung?.konflikt}
       {@const k = pruefung.konflikt}
       <p class="warnung">
-        Bei deinem {Math.floor(k.index / 2) + 1}. Zug steht in deinem Repertoire
-        <strong>{k.alt}</strong>. Du hast <strong>{k.neu}</strong> gespielt.
+        {#if sprache.aktuell === 'en'}
+          On your move {Math.floor(k.index / 2) + 1} your repertoire has <strong>{k.alt}</strong>. You played <strong>{k.neu}</strong>.
+        {:else}
+          Bei deinem {Math.floor(k.index / 2) + 1}. Zug steht in deinem Repertoire
+          <strong>{k.alt}</strong>. Du hast <strong>{k.neu}</strong> gespielt.
+        {/if}
       </p>
       <div class="knoepfe">
-        <button type="button" class="primaer" onclick={() => ersetzen(k)}>{k.neu} übernehmen</button>
-        <button type="button" onclick={() => waehlen([...verlauf.slice(0, k.index), k.alt])}>Zurück zu {k.alt}</button>
+        <button type="button" class="primaer" onclick={() => ersetzen(k)}>{t(`${k.neu} übernehmen`, `Use ${k.neu}`)}</button>
+        <button type="button" onclick={() => waehlen([...verlauf.slice(0, k.index), k.alt])}>{t('Zurück zu', 'Back to')} {k.alt}</button>
       </div>
     {:else if pruefung && (pruefung.neueZuege > 0 || ausAnderen > 0)}
       <p>
         {#if pruefung.neueZuege}
-          Diese Linie enthält <strong>{pruefung.neueZuege}</strong>
-          {pruefung.neueZuege === 1 ? 'neuen Zug' : 'neue Züge'} für {FARBNAME[farbe]}.
+          {t('Diese Linie enthält', 'This line has')} <strong>{pruefung.neueZuege}</strong>
+          {pruefung.neueZuege === 1 ? t('neuen Zug', 'new move') : t('neue Züge', 'new moves')} {t('für', 'for')} {farbeText(farbe)}.
         {/if}
         {#if ausAnderen}
-          {ausAnderen === 1 ? 'Einen Zug' : `${ausAnderen} Züge`} davon kennst du schon aus einem anderen Repertoire, der Lernstand bleibt.
+          {t(
+            `${ausAnderen === 1 ? 'Einen Zug' : `${ausAnderen} Züge`} davon kennst du schon aus einem anderen Repertoire, der Lernstand bleibt.`,
+            `You already know ${ausAnderen === 1 ? 'one move' : `${ausAnderen} moves`} of it from another repertoire, the progress stays.`,
+          )}
         {/if}
       </p>
       <div class="knoepfe">
-        <button type="button" class="primaer" onclick={uebernehmen}>Ins Repertoire übernehmen</button>
+        <button type="button" class="primaer" onclick={uebernehmen}>{t('Ins Repertoire übernehmen', 'Add to repertoire')}</button>
       </div>
     {:else if verlauf.length === 0}
-      <p>Grundstellung. Klick auf einen Zug im Baum oder spiele auf dem Brett, um eine Linie anzulegen.</p>
+      <p>{t('Grundstellung. Klick auf einen Zug im Baum oder spiele auf dem Brett, um eine Linie anzulegen.', 'Starting position. Click a move in the tree or play on the board to create a line.')}</p>
     {:else if aktuell}
       {@const antwort = aktuell.kinder.find((k) => k.eigener)}
       <p>
         {#if amZug === farbe && antwort}
-          Nach {zugMitNummer(verlauf)} spielst du {zugMitNummer(antwort.pfad)}.
+          {t(`Nach ${zugMitNummer(verlauf)} spielst du ${zugMitNummer(antwort.pfad)}.`, `After ${zugMitNummer(verlauf)} you play ${zugMitNummer(antwort.pfad)}.`)}
         {:else}
-          {zugMitNummer(verlauf)} ist in deinem Repertoire.
-          Spiele mögliche Antworten des Gegners, um weitere Linien anzulegen. Der Explorer zeigt, welche häufig sind.
+          {t(
+            `${zugMitNummer(verlauf)} ist in deinem Repertoire. Spiele mögliche Antworten des Gegners, um weitere Linien anzulegen. Der Explorer zeigt, welche häufig sind.`,
+            `${zugMitNummer(verlauf)} is in your repertoire. Play possible replies of the opponent to add more lines. The Explorer shows which are common.`,
+          )}
         {/if}
       </p>
       {#if kartenHier.length}
         <div class="knoepfe">
           <button type="button" class="gefahr" onclick={zweigLoeschen}>
-            Zweig löschen ({kartenHier.length} Karte{kartenHier.length === 1 ? '' : 'n'})
+            {t('Zweig löschen', 'Delete branch')} ({mehrzahl(kartenHier.length, 'Karte', 'Karten', 'card', 'cards')})
           </button>
         </div>
       {/if}
     {:else}
-      <p>Der Gegner hat {zugMitNummer(verlauf)} gespielt. Spiele deine Antwort, damit die Linie ins Repertoire kommt.</p>
+      <p>{t(`Der Gegner hat ${zugMitNummer(verlauf)} gespielt. Spiele deine Antwort, damit die Linie ins Repertoire kommt.`, `Your opponent played ${zugMitNummer(verlauf)}. Play your answer to add the line to the repertoire.`)}</p>
     {/if}
     {#if meldung}<p class="meldung">{meldung}</p>{/if}
   </div>
@@ -395,13 +421,19 @@
       {/each}
     </div>
     <p class="legende">
-      <strong>Fett</strong> sind deine Züge, grau die des Gegners. Ein blauer Punkt heißt: Die Karte ist fällig.
+      {#if sprache.aktuell === 'en'}<strong>Bold</strong> are your moves, grey your opponent’s. A blue dot means the card is due.{:else}<strong>Fett</strong> sind deine Züge, grau die des Gegners. Ein blauer Punkt heißt: Die Karte ist fällig.{/if}
     </p>
   {:else}
     <div class="leer">
-      <p>{kapitel ? `Das Kapitel „${kapitel.name}“ ist noch leer.` : rep ? `„${rep.name}“ ist noch leer.` : 'Noch kein Repertoire.'}</p>
-      <p>Spiele auf dem Brett eine Linie ab der Grundstellung und übernimm sie hier. Jeder deiner Züge wird eine Lernkarte, die Züge des Gegners bilden die Verzweigungen.</p>
-      <p>Oder importiere eine Lichess-Studie oder eine PGN-Datei mit allen Varianten über „Importieren“.</p>
+      <p>
+        {kapitel
+          ? t(`Das Kapitel „${kapitel.name}“ ist noch leer.`, `The chapter “${kapitel.name}” is still empty.`)
+          : rep
+            ? t(`„${rep.name}“ ist noch leer.`, `“${nameAnzeige(rep.name)}” is still empty.`)
+            : t('Noch kein Repertoire.', 'No repertoire yet.')}
+      </p>
+      <p>{t('Spiele auf dem Brett eine Linie ab der Grundstellung und übernimm sie hier. Jeder deiner Züge wird eine Lernkarte, die Züge des Gegners bilden die Verzweigungen.', 'Play a line from the starting position on the board and add it here. Each of your moves becomes a card, the opponent’s moves form the branches.')}</p>
+      <p>{t('Oder importiere eine Lichess-Studie oder eine PGN-Datei mit allen Varianten über „Importieren“.', 'Or import a Lichess study or a PGN file with all variations via “Import”.')}</p>
     </div>
   {/if}
 </section>

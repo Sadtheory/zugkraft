@@ -5,6 +5,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { farbeText, gebiet, mehrzahl, sprache, t } from '../sprache/sprache.svelte'
   import type Schachbrett from './Schachbrett.svelte'
   import { partien } from '../lichess/api'
   import { anmeldung } from '../lichess/anmeldung.svelte'
@@ -30,12 +31,11 @@
   let alleZeigen = $state(false)
   let automatischGestartet = false
 
-  const FARBNAME = { white: 'Weiß', black: 'Schwarz' } as const
-  const BEFUND: Record<Befund, { text: string; klasse: string }> = {
-    ende: { text: 'im Repertoire', klasse: 'gut' },
-    abweichung: { text: 'abgewichen', klasse: 'schlecht' },
-    luecke: { text: 'Lücke', klasse: 'warn' },
-    fremd: { text: 'kein Repertoire', klasse: 'leise' },
+  const BEFUND: Record<Befund, { text: () => string; klasse: string }> = {
+    ende: { text: () => t('im Repertoire', 'in repertoire'), klasse: 'gut' },
+    abweichung: { text: () => t('abgewichen', 'deviated'), klasse: 'schlecht' },
+    luecke: { text: () => t('Lücke', 'gap'), klasse: 'warn' },
+    fremd: { text: () => t('kein Repertoire', 'no repertoire'), klasse: 'leise' },
   }
 
   async function starten() {
@@ -49,7 +49,7 @@
       const liste = await partien(benutzerId, anzahl, token)
       abgleich = gleicheAb(liste, benutzerId, kartei.karten)
     } catch (f) {
-      fehler = `Die Partien konnten nicht geladen werden: ${(f as Error).message}`
+      fehler = t(`Die Partien konnten nicht geladen werden: ${(f as Error).message}`, `Could not load the games: ${(f as Error).message}`)
     } finally {
       laeuft = false
     }
@@ -119,8 +119,11 @@
       .filter((k): k is Lernkarte => !!k && new Date(k.fsrs.due) > jetzt)
     for (const k of aktuelle) await kartei.aktualisieren({ ...k, fsrs: { ...k.fsrs, due: jetzt } })
     meldung = aktuelle.length
-      ? `${aktuelle.length} ${aktuelle.length === 1 ? 'Karte ist' : 'Karten sind'} jetzt im Training fällig.`
-      : 'Diese Karten sind schon fällig.'
+      ? t(
+          `${aktuelle.length} ${aktuelle.length === 1 ? 'Karte ist' : 'Karten sind'} jetzt im Training fällig.`,
+          `${mehrzahl(aktuelle.length, '', '', 'card is', 'cards are')} now due in training.`,
+        )
+      : t('Diese Karten sind schon fällig.', 'These cards are already due.')
   }
 
   function istFaellig(k: Lernkarte): boolean {
@@ -134,7 +137,7 @@
   }
 
   function vorZug(linie: string[]): string {
-    return linie.length ? `Nach ${zugTextKurz(linie, 6)}` : 'Im ersten Zug'
+    return linie.length ? t(`Nach ${zugTextKurz(linie, 6)}`, `After ${zugTextKurz(linie, 6)}`) : t('Im ersten Zug', 'On the first move')
   }
 
   function prozent(teil: number, ganz: number): string {
@@ -142,22 +145,25 @@
   }
 
   function punkteText(punkte: number, anzahl: number): string {
-    const p = punkte.toLocaleString('de-DE')
-    return `${p} ${punkte === 1 ? 'Punkt' : 'Punkte'} aus ${anzahl} ${anzahl === 1 ? 'Partie' : 'Partien'}`
+    const p = punkte.toLocaleString(gebiet())
+    return t(
+      `${p} ${punkte === 1 ? 'Punkt' : 'Punkte'} aus ${anzahl} ${anzahl === 1 ? 'Partie' : 'Partien'}`,
+      `${p} ${punkte === 1 ? 'point' : 'points'} from ${anzahl} ${anzahl === 1 ? 'game' : 'games'}`,
+    )
   }
 
   /** Kurzinfo zu einer Partie, etwa "bis Zug 5 · Sieg · 15. Dez." */
   function partieZeile(p: AbgleichPartie): string {
     const teile: string[] = []
-    if (p.befund === 'ende') teile.push(`bis Zug ${Math.max(1, Math.ceil(p.imBuch / 2))}`)
-    else if (p.befund !== 'fremd') teile.push(`bei Zug ${Math.floor(p.linie.length / 2) + 1}`)
-    teile.push(p.punkte === 1 ? 'Sieg' : p.punkte === 0 ? 'Niederlage' : 'Remis')
+    if (p.befund === 'ende') teile.push(`${t('bis Zug', 'to move')} ${Math.max(1, Math.ceil(p.imBuch / 2))}`)
+    else if (p.befund !== 'fremd') teile.push(`${t('bei Zug', 'at move')} ${Math.floor(p.linie.length / 2) + 1}`)
+    teile.push(p.punkte === 1 ? t('Sieg', 'win') : p.punkte === 0 ? t('Niederlage', 'loss') : t('Remis', 'draw'))
     if (p.datum) teile.push(datum(p.datum))
     return teile.join(' · ')
   }
 
   function datum(ms?: number): string {
-    return ms ? new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : ''
+    return ms ? new Date(ms).toLocaleDateString(gebiet(), { day: 'numeric', month: 'short' }) : ''
   }
 
   const sichtbarePartien = $derived(abgleich ? (alleZeigen ? abgleich.partien : abgleich.partien.slice(0, 12)) : [])
@@ -165,48 +171,48 @@
 
 <section>
   <div class="kopf">
-    <h2>Gegen dein Repertoire</h2>
+    <h2>{t('Gegen dein Repertoire', 'Against your repertoire')}</h2>
     {#if anmeldung.benutzerId}
       <div class="steuerung">
-        <select bind:value={anzahl} disabled={laeuft} aria-label="Anzahl Partien">
-          <option value={20}>20 Partien</option>
-          <option value={50}>50 Partien</option>
-          <option value={100}>100 Partien</option>
-          <option value={200}>200 Partien</option>
+        <select bind:value={anzahl} disabled={laeuft} aria-label={t('Anzahl Partien', 'Number of games')}>
+          {#each [20, 50, 100, 200] as n (n)}<option value={n}>{n} {t('Partien', 'games')}</option>{/each}
         </select>
         <button type="button" onclick={starten} disabled={laeuft || !kartei.karten.length}>
-          {laeuft ? 'Lade …' : abgleich ? 'Neu' : 'Abgleichen'}
+          {laeuft ? t('Lade …', 'Loading …') : abgleich ? t('Neu', 'Again') : t('Abgleichen', 'Compare')}
         </button>
       </div>
     {/if}
   </div>
 
   {#if !anmeldung.benutzerId}
-    <p class="leise">Melde dich mit Lichess an. Zugkraft prüft dann deine letzten Partien gegen dein Repertoire und zeigt dir, wo du abgewichen bist und wo dir eine Antwort fehlt.</p>
-    <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>Mit Lichess anmelden</button>
+    <p class="leise">{t('Melde dich mit Lichess an. Zugkraft prüft dann deine letzten Partien gegen dein Repertoire und zeigt dir, wo du abgewichen bist und wo dir eine Antwort fehlt.', 'Sign in with Lichess. Zugkraft then checks your recent games against your repertoire and shows where you deviated and where you are missing an answer.')}</p>
+    <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>{t('Mit Lichess anmelden', 'Sign in with Lichess')}</button>
   {:else if !kartei.karten.length}
-    <p class="leise">Du hast noch kein Repertoire. Lege im Reiter „Repertoire“ Linien an oder importiere eine Lichess-Studie, dann kann Zugkraft deine Partien damit vergleichen.</p>
-    <button type="button" onclick={() => zumRepertoire()}>Zum Repertoire</button>
+    <p class="leise">{t('Du hast noch kein Repertoire. Lege im Reiter „Repertoire“ Linien an oder importiere eine Lichess-Studie, dann kann Zugkraft deine Partien damit vergleichen.', 'You have no repertoire yet. Add lines in the “Repertoire” tab or import a Lichess study, then Zugkraft can compare your games with it.')}</p>
+    <button type="button" onclick={() => zumRepertoire()}>{t('Zum Repertoire', 'Go to repertoire')}</button>
   {:else if fehler}
     <p class="meldung schlecht">{fehler}</p>
   {:else if laeuft && !abgleich}
-    <p class="leise">Lade deine letzten {anzahl} Partien …</p>
+    <p class="leise">{t(`Lade deine letzten ${anzahl} Partien …`, `Loading your last ${anzahl} games …`)}</p>
   {:else if abgleich}
     {@const a = abgleich}
     {#if !a.geprueft}
       <p class="leise">
-        In deinen letzten {a.partien.length} Partien kam keine Eröffnung aus deinem Repertoire vor. Prüfe, ob du die Karten für die richtige Farbe angelegt hast.
+        {t(
+          `In deinen letzten ${a.partien.length} Partien kam keine Eröffnung aus deinem Repertoire vor. Prüfe, ob du die Karten für die richtige Farbe angelegt hast.`,
+          `None of your last ${a.partien.length} games reached an opening from your repertoire. Check that you created the cards for the right color.`,
+        )}
       </p>
     {:else}
       <div class="kacheln">
-        <div><strong>{a.geprueft}</strong><span>Partien mit Repertoire</span></div>
-        <div class="gut"><strong>{prozent(a.sauber, a.geprueft)}</strong><span>sauber gespielt</span></div>
-        <div><strong>{a.schnittZuege.toLocaleString('de-DE', { maximumFractionDigits: 1 })}</strong><span>Züge im Repertoire</span></div>
+        <div><strong>{a.geprueft}</strong><span>{t('Partien mit Repertoire', 'Games in repertoire')}</span></div>
+        <div class="gut"><strong>{prozent(a.sauber, a.geprueft)}</strong><span>{t('sauber gespielt', 'played cleanly')}</span></div>
+        <div><strong>{a.schnittZuege.toLocaleString(gebiet(), { maximumFractionDigits: 1 })}</strong><span>{t('Züge im Repertoire', 'moves in repertoire')}</span></div>
       </div>
 
       {#if meldung}<p class="meldung gut">{meldung}</p>{/if}
 
-      <h3>Hier bist du abgewichen</h3>
+      <h3>{t('Hier bist du abgewichen', 'Where you deviated')}</h3>
       {#if a.abweichungen.length}
         <ul class="befunde">
           {#each a.abweichungen as ab (ab.karte.id + ab.gespielt)}
@@ -215,17 +221,22 @@
               <div class="zeile">
                 <span class="punkt schlecht"></span>
                 <span class="text">
-                  {vorZug(ab.linie)}: Bei deinem {zugnummer(ab.linie)}. Zug als {FARBNAME[ab.karte.farbe]} hast du
-                  <strong class="rot">{ab.gespielt}</strong> gespielt, dein Repertoire sagt <strong class="gruen">{ab.karte.san}</strong>.
+                  {#if sprache.aktuell === 'en'}
+                    {vorZug(ab.linie)}: On your move {zugnummer(ab.linie)} as {farbeText(ab.karte.farbe)} you played
+                    <strong class="rot">{ab.gespielt}</strong>, your repertoire says <strong class="gruen">{ab.karte.san}</strong>.
+                  {:else}
+                    {vorZug(ab.linie)}: Bei deinem {zugnummer(ab.linie)}. Zug als {farbeText(ab.karte.farbe)} hast du
+                    <strong class="rot">{ab.gespielt}</strong> gespielt, dein Repertoire sagt <strong class="gruen">{ab.karte.san}</strong>.
+                  {/if}
                 </span>
-                <span class="anzahl" title="so oft in deinen Partien">{ab.anzahl}×</span>
+                <span class="anzahl" title={t('so oft in deinen Partien', 'this often in your games')}>{ab.anzahl}×</span>
               </div>
               <div class="aktionen">
-                <button type="button" onclick={() => zeigeAbweichung(ab)}>Auf dem Brett</button>
+                <button type="button" onclick={() => zeigeAbweichung(ab)}>{t('Auf dem Brett', 'On the board')}</button>
                 {#if istFaellig(ab.karte)}
-                  <span class="leise klein">✓ im Training fällig</span>
+                  <span class="leise klein">✓ {t('im Training fällig', 'due in training')}</span>
                 {:else}
-                  <button type="button" onclick={() => wiederholen([ab.karte])}>Jetzt wiederholen</button>
+                  <button type="button" onclick={() => wiederholen([ab.karte])}>{t('Jetzt wiederholen', 'Review now')}</button>
                 {/if}
                 <span class="leise klein">{punkteText(ab.punkte, ab.anzahl)}</span>
               </div>
@@ -235,14 +246,16 @@
         {@const offen = a.abweichungen.filter((ab) => !istFaellig(ab.karte))}
         {#if a.abweichungen.length > 1 && offen.length > 1}
           <button type="button" class="primaer breit" onclick={() => wiederholen(offen.map((ab) => ab.karte))}>
-            {offen.length === a.abweichungen.length ? 'Alle' : 'Die übrigen'} {offen.length} Stellungen jetzt wiederholen
+            {offen.length === a.abweichungen.length
+              ? t(`Alle ${offen.length} Stellungen jetzt wiederholen`, `Review all ${offen.length} positions now`)
+              : t(`Die übrigen ${offen.length} Stellungen jetzt wiederholen`, `Review the remaining ${offen.length} positions now`)}
           </button>
         {/if}
       {:else}
-        <p class="leise">Keine einzige Abweichung. Wo dein Repertoire etwas vorgibt, hast du es auch gespielt.</p>
+        <p class="leise">{t('Keine einzige Abweichung. Wo dein Repertoire etwas vorgibt, hast du es auch gespielt.', 'Not a single deviation. Wherever your repertoire has a move, you played it.')}</p>
       {/if}
 
-      <h3>Hier fehlt dir eine Antwort</h3>
+      <h3>{t('Hier fehlt dir eine Antwort', 'Where you lack an answer')}</h3>
       {#if a.luecken.length}
         <ul class="befunde">
           {#each a.luecken as l (l.farbe + l.linie.join(' ') + l.gegnerzug)}
@@ -251,30 +264,34 @@
               <div class="zeile">
                 <span class="punkt warn"></span>
                 <span class="text">
-                  {vorZug(l.linie)} spielte dein Gegner <strong>{l.gegnerzug}</strong>. Darauf hast du als {FARBNAME[l.farbe]} noch nichts vorbereitet.
+                  {#if sprache.aktuell === 'en'}
+                    {vorZug(l.linie)} your opponent played <strong>{l.gegnerzug}</strong>. As {farbeText(l.farbe)} you have nothing prepared for it yet.
+                  {:else}
+                    {vorZug(l.linie)} spielte dein Gegner <strong>{l.gegnerzug}</strong>. Darauf hast du als {farbeText(l.farbe)} noch nichts vorbereitet.
+                  {/if}
                 </span>
-                <span class="anzahl" title="so oft in deinen Partien">{l.anzahl}×</span>
+                <span class="anzahl" title={t('so oft in deinen Partien', 'this often in your games')}>{l.anzahl}×</span>
               </div>
               <div class="aktionen">
-                <button type="button" onclick={() => zeigeLuecke(l)}>Auf dem Brett</button>
-                <button type="button" onclick={() => antwortErgaenzen(l)}>Antwort ergänzen</button>
+                <button type="button" onclick={() => zeigeLuecke(l)}>{t('Auf dem Brett', 'On the board')}</button>
+                <button type="button" onclick={() => antwortErgaenzen(l)}>{t('Antwort ergänzen', 'Add an answer')}</button>
                 <span class="leise klein">{punkteText(l.punkte, l.anzahl)}</span>
               </div>
             </li>
           {/each}
         </ul>
       {:else}
-        <p class="leise">Deine Gegner haben dich nie mit einem Zug überrascht, den du nicht vorbereitet hast.</p>
+        <p class="leise">{t('Deine Gegner haben dich nie mit einem Zug überrascht, den du nicht vorbereitet hast.', 'Your opponents never surprised you with a move you had not prepared.')}</p>
       {/if}
     {/if}
 
-    <h3>Deine letzten Partien</h3>
+    <h3>{t('Deine letzten Partien', 'Your recent games')}</h3>
     <ul class="partien">
       {#each sichtbarePartien as p (p.id)}
         <li>
-          <span class="stein" class:schwarz={p.farbe === 'black'} title="du spielst {FARBNAME[p.farbe]}"></span>
+          <span class="stein" class:schwarz={p.farbe === 'black'} title={t(`du spielst ${farbeText(p.farbe)}`, `you play ${farbeText(p.farbe)}`)}></span>
           <span class="mitte">
-            <a href="https://lichess.org/{p.id}{p.farbe === 'black' ? '/black' : ''}" target="_blank" rel="noopener">gegen {p.gegner}</a>
+            <a href="https://lichess.org/{p.id}{p.farbe === 'black' ? '/black' : ''}" target="_blank" rel="noopener">{t('gegen', 'vs')} {p.gegner}</a>
             <span class="leise klein">{p.eroeffnung}</span>
           </span>
           <span class="rechts">
@@ -283,9 +300,9 @@
               class="aufbrett"
               class:gewaehlt={gewaehlt === `p|${p.id}`}
               onclick={() => zeigePartie(p)}
-              title="Partie auf dem Brett zeigen, mit den Pfeiltasten durchgehen">Auf dem Brett</button
+              title={t('Partie auf dem Brett zeigen, mit den Pfeiltasten durchgehen', 'Show the game on the board, step through with the arrow keys')}>{t('Auf dem Brett', 'On the board')}</button
             >
-            <span class="marke {BEFUND[p.befund].klasse}">{BEFUND[p.befund].text}</span>
+            <span class="marke {BEFUND[p.befund].klasse}">{BEFUND[p.befund].text()}</span>
             <span class="leise klein">{partieZeile(p)}</span>
           </span>
         </li>
@@ -293,7 +310,7 @@
     </ul>
     {#if a.partien.length > 12}
       <button type="button" class="breit" onclick={() => (alleZeigen = !alleZeigen)}>
-        {alleZeigen ? 'Weniger zeigen' : `Alle ${a.partien.length} Partien zeigen`}
+        {alleZeigen ? t('Weniger zeigen', 'Show fewer') : t(`Alle ${a.partien.length} Partien zeigen`, `Show all ${a.partien.length} games`)}
       </button>
     {/if}
   {/if}

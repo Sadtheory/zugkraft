@@ -10,6 +10,7 @@ import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { LichessPartie } from '../lichess/api'
 import type { PgnKnoten, PgnPartie } from '../repertoire/pgn'
 import type { Farbe } from '../repertoire/typen'
+import { gebiet, t } from '../sprache/sprache.svelte'
 import { partieIstAuswertbar } from './partieAnalyse'
 
 /** So tief wird der Baum höchstens aufgebaut, in Halbzügen */
@@ -164,7 +165,7 @@ export function klaue(baum: SpielerBaum, auswahl: DiebAuswahl): Beute | null {
 }
 
 function datum(ms: number): string {
-  return new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(ms).toLocaleDateString(gebiet(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 /** Erklärung für eine Karte, erscheint im Training nach der Antwort */
@@ -172,7 +173,10 @@ function kommentar(name: string, z: { knoten: SpielerKnoten; vorher: SpielerKnot
   const { knoten: k, vorher } = z
   const anteil = Math.round((100 * k.n) / Math.max(1, vorher.n))
   const punkte = Math.round((100 * k.punkte) / Math.max(1, k.n))
-  return `${name} spielte hier ${k.san} in ${k.n} von ${vorher.n} Partien (${anteil} %), holte damit ${punkte} % der Punkte, zuletzt am ${datum(k.zuletzt)}.`
+  return t(
+    `${name} spielte hier ${k.san} in ${k.n} von ${vorher.n} Partien (${anteil} %), holte damit ${punkte} % der Punkte, zuletzt am ${datum(k.zuletzt)}.`,
+    `${name} played ${k.san} here in ${k.n} of ${vorher.n} games (${anteil} %), scoring ${punkte} %, last on ${datum(k.zuletzt)}.`,
+  )
 }
 
 /**
@@ -193,5 +197,5 @@ export function beuteAlsPgn(beute: Beute, name: string): PgnPartie {
   // Erst die Startzüge als Kette, darunter der geklaute Baum
   const anker = beute.startKette.reduce(anhaengen, wurzel)
   haenge(anker, beute.zuege)
-  return { kopf: { Event: `Repertoire von ${name}` }, wurzel, fehler: [], eigeneStartstellung: false }
+  return { kopf: { Event: t(`Repertoire von ${name}`, `Repertoire of ${name}`) }, wurzel, fehler: [], eigeneStartstellung: false }
 }

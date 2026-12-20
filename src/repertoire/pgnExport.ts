@@ -7,6 +7,7 @@
 import { baueNamensbaum, ladeNamensliste, type Namensknoten, type Namensliste, type Zugknoten } from '../lernen/namensbaum'
 import type { Knoten } from './baum'
 import type { Farbe } from './typen'
+import { t } from '../sprache/sprache.svelte'
 
 /** Ein Zug im Export, mit optionalem Kommentar */
 export interface ExportKnoten extends Zugknoten {
@@ -38,7 +39,7 @@ export function kapitelBilden(wurzel: ExportKnoten, namen: Namensliste): Kapitel
   const kapitel: Kapitel[] = []
   const nimm = (k: Namensknoten) => {
     const eigene = linien.get(k)
-    if (eigene) kapitel.push({ name: k.name || 'Weitere Linien', wurzel: zusammenlegen(eigene) })
+    if (eigene) kapitel.push({ name: k.name || t('Weitere Linien', 'Other lines'), wurzel: zusammenlegen(eigene) })
     k.kinder.forEach(nimm)
   }
   nimm(baum)
@@ -154,10 +155,19 @@ export async function repertoireExportieren(wurzel: ExportKnoten, angaben: Expor
 
 /** Rückmeldung nach dem Export, mit Hinweis auf die Grenze einer Lichess-Studie */
 export function kapitelMeldung(kapitel: number): string {
-  const text = `PGN mit ${kapitel} ${kapitel === 1 ? 'Kapitel' : 'Kapiteln'} heruntergeladen.`
+  const text = t(
+    `PGN mit ${kapitel} ${kapitel === 1 ? 'Kapitel' : 'Kapiteln'} heruntergeladen.`,
+    `PGN with ${kapitel} ${kapitel === 1 ? 'chapter' : 'chapters'} downloaded.`,
+  )
   return kapitel > KAPITEL_JE_STUDIE
-    ? `${text} Eine Lichess-Studie fasst höchstens ${KAPITEL_JE_STUDIE} Kapitel, der Rest braucht eine zweite Studie.`
-    : `${text} In Lichess: Studie öffnen, „Kapitel hinzufügen“, PGN einfügen. In ChessBase: Datei öffnen.`
+    ? t(
+        `${text} Eine Lichess-Studie fasst höchstens ${KAPITEL_JE_STUDIE} Kapitel, der Rest braucht eine zweite Studie.`,
+        `${text} A Lichess study holds at most ${KAPITEL_JE_STUDIE} chapters, the rest needs a second study.`,
+      )
+    : t(
+        `${text} In Lichess: Studie öffnen, „Kapitel hinzufügen“, PGN einfügen. In ChessBase: Datei öffnen.`,
+        `${text} In Lichess: open a study, “Add chapter”, paste the PGN. In ChessBase: open the file.`,
+      )
 }
 
 /** Startet den Download einer PGN-Datei im Browser */
