@@ -33,6 +33,37 @@ export interface Namensknoten {
 
 let geladen: Promise<Namensliste> | null = null
 
+const GRUNDSTELLUNG = new Chess().fen()
+const brett = new Chess()
+
+/**
+ * Merkt sich, welche Stellung ein Zug ergibt. Einen Zug mit chess.js zu spielen ist
+ * teuer, und der Baum wird nach jeder Antwort im Training neu gebaut. Mit dem Speicher
+ * rechnet chess.js jede Stellung nur einmal, danach ist der Baum sofort da.
+ * Ein leerer Eintrag steht für einen ungültigen Zug.
+ */
+const zugSpeicher = new Map<string, string>()
+const MAX_ZUEGE = 200_000
+
+/** Die volle FEN nach dem Zug, oder null, wenn der Zug in der Stellung nicht geht */
+function fenNach(fen: string, san: string): string | null {
+  const schluessel = `${fen}|${san}`
+  let ergebnis = zugSpeicher.get(schluessel)
+  if (ergebnis === undefined) {
+    try {
+      brett.load(fen)
+      brett.move(san)
+      ergebnis = brett.fen()
+    } catch {
+      ergebnis = ''
+    }
+    // Damit der Speicher nicht endlos wächst, fängt er bei sehr vielen Stellungen neu an
+    if (zugSpeicher.size >= MAX_ZUEGE) zugSpeicher.clear()
+    zugSpeicher.set(schluessel, ergebnis)
+  }
+  return ergebnis || null
+}
+
 /** Lädt die Lichess-Namensliste erst, wenn sie gebraucht wird */
 export function ladeNamensliste(): Promise<Namensliste> {
   geladen ??= import('../daten/eroeffnungen.json').then((m) => m.default as Namensliste)
@@ -64,18 +95,13 @@ export function baueNamensbaum<K extends Zugknoten>(
   beiLinie?: (linie: K[], name: Namensknoten) => void,
 ): Namensknoten {
   const oben: Namensknoten = { name: '', kurz: '', pfad: [], linien: 0, kinder: [] }
-  const brett = new Chess()
 
-  const besuche = (knoten: K, pfad: string[], aktuell: Namensknoten, kette: Namensknoten[], linie: K[]) => {
+  const besuche = (knoten: K, fen: string, pfad: string[], aktuell: Namensknoten, kette: Namensknoten[], linie: K[]) => {
     for (const kind of knoten.kinder as K[]) {
-      let zug
-      try {
-        zug = brett.move(kind.san)
-      } catch {
-        continue
-      }
+      const neueFen = fenNach(fen, kind.san)
+      if (!neueFen) continue
       const neuerPfad = [...pfad, kind.san]
-      const name = namen[kurzeFen(brett.fen())]
+      const name = namen[kurzeFen(neueFen)]
       let ziel = aktuell
       let neueKette = kette
       // Springt Lichess auf einen Namen von weiter oben zurück, etwa nach 3. d4 wieder
@@ -85,12 +111,11 @@ export function baueNamensbaum<K extends Zugknoten>(
         ziel = aktuell.kinder.find((k) => k.name === name) ?? neu(aktuell, name, neuerPfad)
         neueKette = [...kette, ziel]
       }
-      if (kind.kinder.length) besuche(kind, neuerPfad, ziel, neueKette, [...linie, kind])
+      if (kind.kinder.length) besuche(kind, neueFen, neuerPfad, ziel, neueKette, [...linie, kind])
       else {
         neueKette.forEach((k) => k.linien++)
         beiLinie?.([...linie, kind], ziel)
       }
-      if (zug) brett.undo()
     }
   }
 
@@ -100,7 +125,7 @@ export function baueNamensbaum<K extends Zugknoten>(
     return knoten
   }
 
-  besuche(wurzel, [], oben, [oben], [])
+  besuche(wurzel, GRUNDSTELLUNG, [], oben, [oben], [])
   const sortiere = (k: Namensknoten) => {
     k.kinder.sort((a, b) => b.linien - a.linien)
     k.kinder.forEach(sortiere)

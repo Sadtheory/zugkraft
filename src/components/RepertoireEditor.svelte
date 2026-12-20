@@ -145,7 +145,7 @@
 
   async function vorschlaegeAnlegen() {
     if (!rep) return
-    for (const v of vorschlaege) await bibliothek.kapitelAnlegen(rep.id, v.name, v.linie)
+    await bibliothek.kapitelAnlegenMehrere(rep.id, vorschlaege)
     vorschlaegeOffen = false
   }
 

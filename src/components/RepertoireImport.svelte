@@ -247,14 +247,8 @@
       const alle = proKapitel.filter((_, i) => kapitel[i].aktiv).flatMap((k) => k.karten)
       const { neu } = await bibliothek.linienAufnehmen(id, alle, vorschau.neu)
       const rep = bibliothek.repertoires.find((r) => r.id === id)
-      let angelegt = 0
-      if (kapitelUebernehmen && rep) {
-        for (const k of studienKapitel) {
-          if (rep.kapitel.some((x) => x.linie.join(' ') === k.linie.join(' '))) continue
-          await bibliothek.kapitelAnlegen(id, k.name, k.linie)
-          angelegt++
-        }
-      }
+      // Alle Kapitel in einem Schritt, sonst rechnet die Oberfläche nach jedem einzelnen neu
+      const angelegt = kapitelUebernehmen && rep ? await bibliothek.kapitelAnlegenMehrere(id, studienKapitel) : 0
       bibliothek.waehlen(id)
       ergebnis =
         `${neu} ${neu === 1 ? 'neue Karte' : 'neue Karten'} in „${rep?.name ?? zielName}“ übernommen.` +

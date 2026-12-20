@@ -248,6 +248,26 @@ class Bibliothek {
     return kapitel
   }
 
+  /**
+   * Legt viele Kapitel in einem Schritt an, etwa aus einer PGN mit 30 Kapiteln.
+   * Einzeln angelegt würde die Oberfläche nach jedem Kapitel alles neu berechnen.
+   * Kapitel, deren Startlinie es schon gibt, werden übersprungen.
+   */
+  async kapitelAnlegenMehrere(id: string, liste: { name: string; linie: string[] }[]): Promise<number> {
+    const rep = this.repertoires.find((r) => r.id === id)
+    if (!rep) return 0
+    const belegt = new Set(rep.kapitel.map((k) => k.linie.join(' ')))
+    const neue: Kapitel[] = []
+    for (const { name, linie } of liste) {
+      const schluessel = linie.join(' ')
+      if (belegt.has(schluessel)) continue
+      belegt.add(schluessel)
+      neue.push({ id: neueId(), name: name.trim() || 'Neues Kapitel', linie: [...linie] })
+    }
+    if (neue.length) await this.aendern(id, (r) => ({ ...r, kapitel: [...r.kapitel, ...neue] }))
+    return neue.length
+  }
+
   kapitelUmbenennen(id: string, kapitelId: string, name: string): Promise<void> {
     return this.aendern(id, (r) => ({
       ...r,

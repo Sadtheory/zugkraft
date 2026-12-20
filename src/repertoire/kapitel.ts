@@ -19,8 +19,10 @@ const weg = (k: Lernkarte) => [...k.linie, k.san]
  */
 export function kapitelVon(karte: Lernkarte, kapitel: Kapitel[]): Kapitel | null {
   let bestes: Kapitel | null = null
+  // Den Weg nur einmal bauen, bei vielen Kapiteln zählt das
+  const w = weg(karte)
   for (const k of kapitel) {
-    if (beginntMit(weg(karte), k.linie) && (!bestes || k.linie.length > bestes.linie.length)) bestes = k
+    if ((!bestes || k.linie.length > bestes.linie.length) && beginntMit(w, k.linie)) bestes = k
   }
   return bestes
 }
