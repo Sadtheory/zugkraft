@@ -294,7 +294,7 @@
     <p class="banner">{anmeldung.fehler}</p>
   {/if}
 
-  <main class="buehne">
+  <main class="buehne" class:trainiert={trainingLaeuft}>
     <aside class="links">
       <section class="karte">
         <h2>Züge</h2>
@@ -374,7 +374,7 @@
           nachZug={(san) => trainingLaeuft && training?.zugGespielt(san)}
         />
         {#if trainingAnzeige?.banner}
-          <div class="fehlerbanner">{trainingAnzeige.banner}</div>
+          <div class="fehlerbanner" class:neu={trainingAnzeige.bannerNeu}>{trainingAnzeige.banner}</div>
         {/if}
         {#if trainingAnzeige?.weiter}
           <!-- Weiter-Karte: ein Tipp irgendwo, Enter, Leertaste oder Pfeil rechts -->
@@ -402,7 +402,9 @@
       <nav class="reiter" aria-label="Ansicht wählen">
         <button type="button" class:aktiv={reiter === 'training'} onclick={() => (reiter = 'training')}>
           Training
-          {#if kartei.faellig.length}<span class="zahl">{kartei.faellig.length}</span>{/if}
+          <!-- Blau die fälligen Wiederholungen, grün die neuen Karten für heute -->
+          {#if kartei.plan.wiederholungen.length}<span class="zahl" title="{kartei.plan.wiederholungen.length} zum Wiederholen">{kartei.plan.wiederholungen.length}</span>{/if}
+          {#if kartei.plan.neue.length}<span class="zahl neu" title="{kartei.plan.neue.length} neu heute">+{kartei.plan.neue.length}</span>{/if}
         </button>
         <button type="button" class:aktiv={reiter === 'repertoire'} onclick={() => (reiter = 'repertoire')}>Repertoire</button>
         <button type="button" class:aktiv={reiter === 'analyse'} onclick={() => (reiter = 'analyse')}>Partien</button>
@@ -583,6 +585,12 @@
     font-weight: 600;
     white-space: nowrap;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+  /* Ein neuer Zug ist kein Fehler: grün statt rot */
+  .fehlerbanner.neu {
+    background: rgba(12, 36, 22, 0.92);
+    border-color: rgba(74, 222, 128, 0.6);
+    color: #bbf7d0;
   }
   .weiterschleier {
     position: absolute;
@@ -820,6 +828,10 @@
     font-size: 0.75rem;
     font-weight: 700;
   }
+  .zahl.neu {
+    margin-left: 0.2rem;
+    background: var(--gut);
+  }
   .speichern {
     margin-top: 0;
   }
@@ -945,6 +957,14 @@
       order: -1;
     }
     .unterzeile {
+      display: none;
+    }
+    /* Im Training zählt am Handy nur Brett und Frage: Zugliste, Eröffnungen und die
+       pausierte Engine weichen, damit Fortschritt und Hinweis ohne Scrollen sichtbar sind */
+    .buehne.trainiert .links,
+    .buehne.trainiert .mitte :global(.engine),
+    .buehne.trainiert .werkzeuge,
+    .buehne.trainiert .reiter {
       display: none;
     }
   }

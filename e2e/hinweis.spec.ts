@@ -27,7 +27,7 @@ async function markierteFelder(page: import('@playwright/test').Page) {
 }
 
 test('Hinweis zeigt nur das Zielfeld, keinen Pfeil', async ({ page }) => {
-  await kartenImportieren(page, [{ farbe: 'white', linie: ['e4', 'e5'], san: 'Nf3' }])
+  await kartenImportieren(page, [{ farbe: 'white', linie: ['e4', 'e5'], san: 'Nf3', gelernt: true }])
   await page.getByRole('button', { name: /Training starten/ }).click()
   await warteAufFrage(page, '1. e4 e5 2. ?')
 
@@ -42,7 +42,7 @@ test('Hinweis zeigt nur das Zielfeld, keinen Pfeil', async ({ page }) => {
 })
 
 test('Hinweis per Taste H markiert bei der Rochade König und Turm', async ({ page }) => {
-  await kartenImportieren(page, [{ farbe: 'white', linie: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'], san: 'O-O' }])
+  await kartenImportieren(page, [{ farbe: 'white', linie: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'], san: 'O-O', gelernt: true }])
   await page.getByRole('button', { name: /Training starten/ }).click()
   await warteAufFrage(page, '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. ?')
 
