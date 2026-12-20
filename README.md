@@ -57,7 +57,9 @@ Am Reiter „Training“ zeigt die blaue Zahl die fälligen Wiederholungen, die 
 
 **Rückblick nach der Runde.** Am Ende einer Runde listet „Das hattest du falsch“ jede falsch beantwortete Karte mit dem richtigen Zug und dem, was man stattdessen gespielt hat. Ein Klick legt die Stellung aufs Brett und zeigt den richtigen Zug als grünen Pfeil, mit „Vor“ lässt er sich nachspielen.
 
-Am Handy blendet das Training Zugliste, Eröffnungen, Engine, Brettknöpfe und Reiter aus. So stehen Brett, Fortschritt, Frage und „Hinweis“ ohne Scrollen auf dem Bildschirm. Beenden geht über den Knopf „Beenden“.
+**Schwierige Karten.** FSRS zählt in `lapses`, wie oft eine gelernte Karte falsch beantwortet wurde. Fehler beim ersten Lernen zählen nicht. Ab dreimal Vergessen gilt eine Karte als schwierig. Unter „Deine Karten“ trägt sie ein ⚑ mit der Zahl, etwa „⚑ 3×“, und jede Gruppe zeigt, wie viele schwierige Karten sie hat. Gibt es im gewählten Bereich schwierige Karten, steht unter dem Tageslimit ein Kasten mit „▶ Üben“. Er übt genau diese Karten, auch wenn sie noch nicht fällig sind, wie „▶ Üben“ bei einem Ordner.
+
+Am Handy scrollt die Kopfzeile mit, damit sie nie die oberste Brettreihe verdeckt. Das Training blendet dort Zugliste, Eröffnungen, Engine, Brettknöpfe und Reiter aus. So stehen Brett, Fortschritt, Frage und „Hinweis“ ohne Scrollen auf dem Bildschirm. Beenden geht über den Knopf „Beenden“.
 
 Der Code dazu liegt in `src/components/Training.svelte`, `src/training/sitzung.ts`, `src/srs/tagesplan.ts`, `src/lernen/kartei.svelte.ts` und `src/repertoire/karten.ts`.
 

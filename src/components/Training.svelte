@@ -4,7 +4,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
-  import { farbeText, nameAnzeige, sprache, t } from '../sprache/sprache.svelte'
+  import { farbeText, mehrzahl, nameAnzeige, sprache, t } from '../sprache/sprache.svelte'
   import type Schachbrett from './Schachbrett.svelte'
   import KartenAustausch from './KartenAustausch.svelte'
   import { kartei } from '../lernen/kartei.svelte'
@@ -12,7 +12,7 @@
   import { frageText } from '../repertoire/karten'
   import { bibliotheksOrdner, type Ordner } from '../lernen/ordner'
   import { bibliothek } from '../lernen/bibliothek.svelte'
-  import { istNeu } from '../srs/scheduler'
+  import { istNeu, istSchwer, SCHWER_AB_VERGESSEN } from '../srs/scheduler'
   import { heuteDran, NEU_PRO_TAG_WAHL, tagesplan } from '../srs/tagesplan'
   import type { Lernkarte } from '../repertoire/typen'
   import { beispielAnlegen, beispielDa } from '../lernen/beispiel'
@@ -165,6 +165,15 @@
     if (!brett) return
     vorbereitung = ordner.name
     sitzung = new Sitzung(ordner.karten, kartei.jetzt, true)
+    standAktualisieren()
+    await naechste()
+  }
+
+  /** Übt alle schwierigen Karten im gewählten Bereich, wie einen Ordner */
+  async function schwereUeben() {
+    if (!brett) return
+    vorbereitung = t('Schwierige Karten', 'Difficult cards')
+    sitzung = new Sitzung(schwereHier, kartei.jetzt, true)
     standAktualisieren()
     await naechste()
   }
@@ -442,6 +451,8 @@
   /** Der gewählte Bereich, null für alle Karten. Gibt es ihn nicht mehr, gilt wieder "alle". */
   const gewaehlt = $derived(bereiche.find((b) => b.schluessel === bereich) ?? null)
   const bereichKarten = $derived(gewaehlt ? gewaehlt.karten : kartei.karten)
+  /** Karten im gewählten Bereich, die man schon mehrmals vergessen hat */
+  const schwereHier = $derived(bereichKarten.filter(istSchwer))
   /** Wiederholungen und neue Karten für heute im gewählten Bereich */
   const planHier = $derived(gewaehlt ? tagesplan(gewaehlt.karten, kartei.jetzt, kartei.neuFrei) : kartei.plan)
   const faelligHier = $derived(heuteDran(planHier))
@@ -649,6 +660,16 @@
       </span>
     </div>
 
+    {#if schwereHier.length}
+      <div class="schwierige">
+        <span>
+          <strong>⚑ {mehrzahl(schwereHier.length, 'schwierige Karte', 'schwierige Karten', 'difficult card', 'difficult cards')}</strong>
+          {t(`Diese Züge hast du schon mindestens ${SCHWER_AB_VERGESSEN}-mal vergessen.`, `You have forgotten these moves at least ${SCHWER_AB_VERGESSEN} times.`)}
+        </span>
+        <button type="button" disabled={!brett} onclick={schwereUeben}>▶ {t('Üben', 'Practice')}</button>
+      </div>
+    {/if}
+
     {#if gewaehlt}
       <p class="bereichhilfe">
         {t(`Nur Karten aus „${gewaehlt.name}“.`, `Only cards from “${nameAnzeige(gewaehlt.name)}”.`)}
@@ -680,16 +701,17 @@
       </div>
     {:else}
       <h3>{t('Deine Karten', 'Your cards')}</h3>
-      <p class="ordnerhilfe">{t('Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor. Mit × löschst du eine ganze Gruppe samt Karten, Zugkraft fragt vorher nach.', 'With ▶ you practice all cards of a folder, repertoire or chapter, including those not yet due. This way you prepare for a specific opponent. With × you delete a whole group with its cards, Zugkraft asks first.')}</p>
+      <p class="ordnerhilfe">{t('Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor. Mit × löschst du eine ganze Gruppe samt Karten, Zugkraft fragt vorher nach. ⚑ markiert Züge, die du oft vergisst.', 'With ▶ you practice all cards of a folder, repertoire or chapter, including those not yet due. This way you prepare for a specific opponent. With × you delete a whole group with its cards, Zugkraft asks first. ⚑ marks moves you often forget.')}</p>
       {#snippet ordnerAnzeigen(o: Ordner, oben = false, imOrdner = false)}
         {@const faellige = o.karten.filter(istWiederholung).length}
         {@const neue = o.karten.filter(istNeu).length}
+        {@const schwere = o.karten.filter(istSchwer).length}
         <details class="ordner {o.ebene}" class:oben open={o.ebene === 'mappe' || oben || imOrdner}>
           <summary>
             {#if o.ebene === 'mappe'}<span class="mappensymbol" aria-hidden="true">▤</span>{/if}
             {#if o.ebene === 'repertoire'}<span class="farbpunkt" class:schwarz={o.farbe === 'black'}></span>{/if}
             <span class="ordnername">{nameAnzeige(o.name)}</span>
-            <span class="anzahl">{o.karten.length}{#if faellige}{' · '}<span class="jetzt">{faellige} {t('fällig', 'due')}</span>{/if}{#if neue}{' · '}<span class="neu">{neue} {t('neu', 'new')}</span>{/if}</span>
+            <span class="anzahl">{o.karten.length}{#if faellige}{' · '}<span class="jetzt">{faellige} {t('fällig', 'due')}</span>{/if}{#if neue}{' · '}<span class="neu">{neue} {t('neu', 'new')}</span>{/if}{#if schwere}{' · '}<span class="schwer">⚑ {schwere}</span>{/if}</span>
             <button
               type="button"
               class="ueben"
@@ -721,7 +743,14 @@
             <ul class="kartenliste">
               {#each o.karten as k (k.id)}
                 <li>
-                  <span class="linie">{frageText(k)}</span>
+                  <span class="linie">
+                    {frageText(k)}
+                    {#if istSchwer(k)}<span
+                        class="schwer"
+                        title={t(`${k.fsrs.lapses}-mal vergessen`, `forgotten ${k.fsrs.lapses} times`)}
+                        aria-label={t(`schwierig, ${k.fsrs.lapses}-mal vergessen`, `difficult, forgotten ${k.fsrs.lapses} times`)}>⚑ {k.fsrs.lapses}×</span
+                      >{/if}
+                  </span>
                   <span class="faellig" class:jetzt={istFaellig(k)}>{faelligText(k)}</span>
                   <button type="button" class="entfernen" title={t('Karte entfernen', 'Remove card')} aria-label={t(`Karte ${frageText(k)} → ${k.san} entfernen`, `Remove card ${frageText(k)} → ${k.san}`)} onclick={() => entfernen(k, o.repertoireId)}>×</button>
                 </li>
@@ -828,6 +857,33 @@
   }
   .anzahl .neu {
     font-weight: 600;
+  }
+  /* Schwierige Karten: oft vergessene Züge in Bernstein */
+  .schwer {
+    color: #fbbf24;
+    font-weight: 600;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .schwierige {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0.6rem 0 0;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    border-radius: var(--radius-klein);
+    background: rgba(251, 191, 36, 0.06);
+    font-size: 0.82rem;
+    color: var(--text-leise);
+  }
+  .schwierige strong {
+    display: block;
+    color: #fbbf24;
+  }
+  .schwierige button {
+    flex-shrink: 0;
   }
   /* Tageslimit für neue Karten, direkt unter den Kacheln */
   .tageslimit {

@@ -38,6 +38,17 @@ export function faelligeKarten(karten: Lernkarte[], jetzt = new Date()): Lernkar
     .sort((a, b) => new Date(a.fsrs.due).getTime() - new Date(b.fsrs.due).getTime())
 }
 
+/** Ab so oft vergessen gilt eine Karte als schwierig */
+export const SCHWER_AB_VERGESSEN = 3
+
+/**
+ * Hat man den Zug schon mehrmals vergessen? FSRS zählt in `lapses`, wie oft eine
+ * gelernte Karte falsch beantwortet wurde. Fehler beim ersten Lernen zählen nicht.
+ */
+export function istSchwer(karte: Lernkarte): boolean {
+  return karte.fsrs.lapses >= SCHWER_AB_VERGESSEN
+}
+
 /** Wurde die Karte noch nie geübt? */
 export function istNeu(karte: Lernkarte): boolean {
   return karte.fsrs.state === State.New

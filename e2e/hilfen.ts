@@ -16,6 +16,8 @@ export interface Testkarte {
   faellig?: Date
   /** schon einmal geübt: kommt als Wiederholung und wird sofort abgefragt, ohne Vorstellen */
   gelernt?: boolean
+  /** so oft schon vergessen, ab 3 gilt die Karte als schwierig */
+  vergessen?: number
 }
 
 /** Macht aus einer Linie alle Karten einer Farbe, wie beim Speichern auf dem Brett */
@@ -95,7 +97,7 @@ export async function kartenImportieren(page: Page, karten: Testkarte[]) {
         scheduled_days: k.gelernt ? 3 : 0,
         learning_steps: 0,
         reps: k.gelernt ? 1 : 0,
-        lapses: 0,
+        lapses: k.vergessen ?? 0,
         // 2 ist "Review" in ts-fsrs, 0 eine neue Karte
         state: k.gelernt ? 2 : 0,
         ...(k.gelernt ? { last_review: new Date(Date.now() - 3 * 86_400_000).toISOString() } : {}),
