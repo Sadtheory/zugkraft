@@ -2,7 +2,7 @@
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
 import { describe, expect, it } from 'vitest'
-import { gleicheAb } from '../src/analyse/repertoireAbgleich'
+import { absichtSchluessel, gleicheAb } from '../src/analyse/repertoireAbgleich'
 import { kartenAusLinie } from '../src/repertoire/karten'
 import { spiel } from './hilfen'
 
@@ -26,6 +26,38 @@ describe('Abgleich mit dem Repertoire', () => {
     const abgleich = gleicheAb([spiel('d', 'e4 e5 Nf3 Nc6 Bb5 a6', 'white')], 'testerin', karten)
     expect(abgleich.partien[0].befund).toBe('ende')
     expect(abgleich.sauber).toBe(1)
+  })
+
+  it('zählt Abweichungen vor der Zuggrenze als andere Eröffnung', () => {
+    // Bei Zug 2 abgewichen: ab Zug 2 ein Fehler, ab Zug 3 eine bewusste Wahl
+    const partie = [spiel('f', 'e4 e5 Bc4 Nc6', 'white')]
+    expect(gleicheAb(partie, 'testerin', karten, { abZug: 2 }).partien[0].befund).toBe('abweichung')
+    const spaeter = gleicheAb(partie, 'testerin', karten, { abZug: 3 })
+    expect(spaeter.partien[0]).toMatchObject({ befund: 'andere', grund: 'frueh', gespielt: 'Bc4' })
+    expect(spaeter.abweichungen).toHaveLength(0)
+    expect(spaeter.andere).toBe(1)
+    expect(spaeter.geprueft).toBe(0)
+  })
+
+  it('der erste eigene Zug ist ab Zug 2 eine Wahl, kein Fehler', () => {
+    const abgleich = gleicheAb([spiel('g', 'd4 d5', 'white')], 'testerin', karten, { abZug: 2 })
+    expect(abgleich.partien[0]).toMatchObject({ befund: 'andere', grund: 'frueh' })
+  })
+
+  it('als Absicht markierte Abweichungen zählen nicht als Fehler', () => {
+    const nf3 = karten.find((k) => k.san === 'Nf3')!
+    const absicht = new Set([absichtSchluessel(nf3, 'Bc4')])
+    const abgleich = gleicheAb([spiel('h', 'e4 e5 Bc4 Nc6', 'white'), spiel('i', 'e4 e5 Nc3', 'white')], 'testerin', karten, { absicht })
+    expect(abgleich.partien.map((p) => p.befund)).toEqual(['andere', 'abweichung'])
+    expect(abgleich.partien[0].grund).toBe('absicht')
+    expect(abgleich.abweichungen).toHaveLength(1)
+    expect(abgleich.abweichungen[0].gespielt).toBe('Nc3')
+  })
+
+  it('mehrere Repertoires in derselben Stellung: jeder ihrer Züge ist richtig', () => {
+    const beide = [...kartenAusLinie(['e4', 'c5'], 'black'), ...kartenAusLinie(['e4', 'e6'], 'black')]
+    const abgleich = gleicheAb([spiel('j', 'e4 e6 d4', 'black'), spiel('k', 'e4 c5 Nf3', 'black')], 'testerin', beide)
+    expect(abgleich.abweichungen).toHaveLength(0)
   })
 
   it('markiert Partien mit der Farbe ohne Repertoire als fremd', () => {

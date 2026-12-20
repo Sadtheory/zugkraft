@@ -13,14 +13,22 @@ Der Name verbindet die Zugkraft der Züge auf dem Brett mit dem Nachnamen Kraft.
 
 ## Abgleich mit dem eigenen Repertoire
 
-Im Reiter „Partien“ unter „Mein Repertoire“ lädt Zugkraft die letzten Lichess-Partien (20 bis 200) und prüft sie Zug für Zug gegen die eigenen Lernkarten. Stellungen werden über die gekürzte FEN verglichen, Zugumstellungen zählen also mit. Jede Partie bekommt einen von vier Befunden:
+Im Reiter „Partien“ unter „Mein Repertoire“ lädt Zugkraft die letzten Lichess-Partien (20 bis 200) und prüft sie Zug für Zug gegen die eigenen Lernkarten. Stellungen werden über die gekürzte FEN verglichen, Zugumstellungen zählen also mit. Jede Partie bekommt einen von fünf Befunden:
 
 - **im Repertoire:** Man hat alle Repertoirezüge gespielt, bis das Repertoire oder die Partie zu Ende war.
 - **abgewichen:** Man hat selbst einen anderen Zug gespielt als die Karte vorgibt.
 - **Lücke:** Der Gegner hat einen Zug gespielt, auf den das Repertoire keine Antwort hat.
 - **kein Repertoire:** Für diese Farbe gibt es keine Karten.
+- **bewusst anders:** Man ist vor der Zuggrenze abgewichen oder hat die Abweichung als Absicht markiert.
 
-Gleiche Abweichungen und Lücken aus mehreren Partien werden zusammengefasst und nach Häufigkeit sortiert, jeweils mit den geholten Punkten. Eine Abweichung zeigt das Brett mit grünem Pfeil für den Repertoirezug und rotem für den gespielten. „Jetzt wiederholen“ setzt die Karte sofort auf fällig. Bei einer Lücke springt „Antwort ergänzen“ mit der Stellung in den Repertoire-Editor, wo man die eigene Antwort spielt und übernimmt.
+Gleiche Abweichungen und Lücken aus mehreren Partien werden zusammengefasst und nach Häufigkeit sortiert, jeweils mit den geholten Punkten. Eine Abweichung zeigt das Brett mit grünem Pfeil für den Repertoirezug und rotem für den gespielten. „Fehler – üben“ setzt die Karte sofort auf fällig.
+
+Nicht jede Abweichung ist ein Fehler. Wer neben Sizilianisch auch mal zum Ausprobieren 1...c6 spielt, hat bewusst entschieden. Dafür gibt es zwei Wege:
+
+- **Zuggrenze:** „Abweichungen zählen ab Zug …“ legt fest, ab welchem eigenen Zug ein anderer Zug als Fehler gilt. Standard ist Zug 2, denn der erste Zug ist fast immer die Wahl der Eröffnung. Wer oft verschiedene Eröffnungen spielt, stellt die Grenze höher.
+- **War Absicht:** Der Knopf nimmt eine einzelne Abweichung aus der Liste. Sie steht dann unter „Bewusst anders gespielt“, wo „Doch ein Fehler“ sie zurückholt.
+
+Hat man in derselben Stellung Karten aus mehreren Repertoires, etwa 1...c5 und 1...e6, gelten alle diese Züge als richtig. Grenze und Absichten merkt sich der Browser, der Abgleich rechnet ohne neues Laden sofort neu. Bei einer Lücke springt „Antwort ergänzen“ mit der Stellung in den Repertoire-Editor, wo man die eigene Antwort spielt und übernimmt.
 
 Der Abgleich braucht nur den Partienabruf und keine Explorer-Anfragen, er ist deshalb in Sekunden fertig. Der Code dazu liegt in `src/analyse/repertoireAbgleich.ts` und `src/components/RepertoireAbgleich.svelte`.
 

@@ -93,8 +93,9 @@
         <li><b>IndexedDB:</b> cards with their progress, repertoires, folders and chapters.</li>
         <li>
           <b>localStorage:</b> the Lichess access token after sign-in, the last chosen repertoire, the training range,
-          whether Stockfish is on, the chosen language, whether the welcome hint is closed and when you last saved a
-          backup or postponed the reminder.
+          whether Stockfish is on, the chosen language, whether the welcome hint is closed, when you last saved a
+          backup or postponed the reminder, from which move deviations count and which deviations you marked as on
+          purpose.
         </li>
         <li><b>sessionStorage:</b> a check value that is only needed briefly during the Lichess sign-in.</li>
         <li>
@@ -161,8 +162,9 @@
         <li><b>IndexedDB:</b> Lernkarten mit Lernstand, Repertoires, Ordner und Kapitel.</li>
         <li>
           <b>localStorage:</b> der Zugangsschlüssel von Lichess nach der Anmeldung, das zuletzt gewählte Repertoire, der
-          Trainingsbereich, ob Stockfish an ist, die gewählte Sprache, ob der Einstiegshinweis geschlossen ist und wann
-          du zuletzt eine Sicherung gespeichert oder die Erinnerung verschoben hast.
+          Trainingsbereich, ob Stockfish an ist, die gewählte Sprache, ob der Einstiegshinweis geschlossen ist, wann
+          du zuletzt eine Sicherung gespeichert oder die Erinnerung verschoben hast, ab welchem Zug Abweichungen zählen
+          und welche Abweichungen du als Absicht markiert hast.
         </li>
         <li><b>sessionStorage:</b> ein Prüfwert, der nur während der Anmeldung bei Lichess kurz gebraucht wird.</li>
         <li>
