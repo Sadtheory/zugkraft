@@ -155,7 +155,9 @@ export function bibliotheksOrdner(mappen: Mappe[], repertoires: Repertoire[], al
       const nachKapitel = new Map<string, Lernkarte[]>()
       for (const k of karten) {
         const id = kapitelVon(k, kapitel)?.id ?? ''
-        nachKapitel.set(id, [...(nachKapitel.get(id) ?? []), k])
+        const liste = nachKapitel.get(id)
+        if (liste) liste.push(k)
+        else nachKapitel.set(id, [k])
       }
       unterordner = [...kapitel.map((k) => ({ id: k.id, name: k.name })), { id: '', name: 'Ohne Kapitel' }]
         .filter((k) => nachKapitel.get(k.id)?.length)
