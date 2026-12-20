@@ -63,6 +63,18 @@ test('Neue Karten erst zeigen, dann abfragen, mit Fehler und Pfeilen', async ({ 
   await expect(page.getByRole('heading', { name: 'Runde geschafft' })).toBeVisible()
   await expect(page.locator('.ergebnis')).toContainText('2 neue Züge gelernt.')
   await expect(page.locator('.tageslimit')).toContainText('Heute 2 neu gelernt.')
+
+  // Rückblick: Die falsch beantwortete Karte steht in einer Liste, ein Klick zeigt sie mit Pfeil
+  const fehler = page.locator('.rundenfehler li')
+  await expect(page.locator('.rundenfehler h3')).toHaveText('Das hattest du falsch')
+  await expect(fehler).toHaveCount(1)
+  await expect(fehler).toContainText('1. ?')
+  await expect(fehler.locator('.richtig')).toHaveText('e4')
+  await expect(fehler.locator('.gespielt')).toHaveText('statt d4')
+  await fehler.getByRole('button').click()
+  // Die Stellung vor dem Zug steht auf dem Brett, der richtige Zug wartet hinter „Vor“
+  await expect(page.locator('.zugliste button.zug.zukunft')).toHaveText('e4')
+  await expect(page.locator('svg.cg-shapes line')).toHaveCount(1)
 })
 
 test('Weiter-Karte mit Erklärung mitten auf dem Brett', async ({ page }) => {

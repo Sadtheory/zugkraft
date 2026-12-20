@@ -26,6 +26,8 @@
   import { bibliothek } from './lernen/bibliothek.svelte'
   import { kartenAusLinie } from './repertoire/karten'
   import { beispielAnlegen, beispielDa } from './lernen/beispiel'
+  import { sicherung } from './lernen/sicherung.svelte'
+  import { installation } from './pwa/installation.svelte'
   import type { Farbe } from './repertoire/typen'
 
   const STARTSTELLUNG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -64,6 +66,11 @@
   $effect(() => {
     const karten = kartei.karten
     if (kartei.geladen && bibliothek.geladen) untrack(() => void bibliothek.abgleichen(karten))
+  })
+
+  // Sobald es Karten gibt, bittet Zugkraft den Browser, sie nicht von selbst zu löschen
+  $effect(() => {
+    if (kartei.karten.length) untrack(() => void sicherung.dauerhaftAnfordern())
   })
 
   // Stockfish rechnet immer die Stellung auf dem Brett, im Training macht sie Pause
@@ -515,6 +522,9 @@
   <footer class="fuss">
     <a href="#datenschutz">{t('Datenschutz', 'Privacy')}</a>
     <a href="#lizenzen">{t('Lizenzen', 'Licenses')}</a>
+    {#if installation.moeglich}
+      <button type="button" class="link installieren" onclick={() => void installation.installieren()}>{t('Als App installieren', 'Install as app')}</button>
+    {/if}
   </footer>
 </div>
 
@@ -1017,6 +1027,15 @@
   .fuss a:hover {
     color: var(--text-leise);
     text-decoration: underline;
+  }
+  .fuss .installieren {
+    background: none;
+    border: none;
+    padding: 0;
+    min-height: 0;
+    font-size: inherit;
+    color: var(--akzent);
+    cursor: pointer;
   }
 
   /* ---------- Kleinere Bildschirme ---------- */

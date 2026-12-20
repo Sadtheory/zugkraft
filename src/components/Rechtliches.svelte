@@ -93,14 +93,21 @@
         <li><b>IndexedDB:</b> cards with their progress, repertoires, folders and chapters.</li>
         <li>
           <b>localStorage:</b> the Lichess access token after sign-in, the last chosen repertoire, the training range,
-          whether Stockfish is on, the chosen language and whether the welcome hint is closed.
+          whether Stockfish is on, the chosen language, whether the welcome hint is closed and when you last saved a
+          backup or postponed the reminder.
         </li>
         <li><b>sessionStorage:</b> a check value that is only needed briefly during the Lichess sign-in.</li>
+        <li>
+          <b>Cache Storage:</b> the files of the app itself, so that it also starts without internet. It contains no
+          personal data.
+        </li>
       </ul>
       <p>
         This data goes to nobody unless you export it yourself or send a repertoire to Lichess. Because the storage is
         needed for the functions you request, it needs no consent under § 25(2) no. 2 TDDDG. You can delete everything by
         signing out and clearing the site data in your browser.
+        Once you have cards, Zugkraft asks the browser not to delete the data on its own. Some browsers such as Firefox
+        ask for your permission.
       </p>
 
       <h2>Lichess</h2>
@@ -154,14 +161,21 @@
         <li><b>IndexedDB:</b> Lernkarten mit Lernstand, Repertoires, Ordner und Kapitel.</li>
         <li>
           <b>localStorage:</b> der Zugangsschlüssel von Lichess nach der Anmeldung, das zuletzt gewählte Repertoire, der
-          Trainingsbereich, ob Stockfish an ist, die gewählte Sprache und ob der Einstiegshinweis geschlossen ist.
+          Trainingsbereich, ob Stockfish an ist, die gewählte Sprache, ob der Einstiegshinweis geschlossen ist und wann
+          du zuletzt eine Sicherung gespeichert oder die Erinnerung verschoben hast.
         </li>
         <li><b>sessionStorage:</b> ein Prüfwert, der nur während der Anmeldung bei Lichess kurz gebraucht wird.</li>
+        <li>
+          <b>Cache Storage:</b> die Dateien der App selbst, damit sie auch ohne Internet startet. Darin stehen keine
+          persönlichen Daten.
+        </li>
       </ul>
       <p>
         Diese Daten gehen an niemanden, außer du exportierst sie selbst oder schickst ein Repertoire an Lichess. Weil der
         Speicher für die gewünschten Funktionen nötig ist, braucht er nach § 25 Abs. 2 Nr. 2 TDDDG keine Einwilligung.
-        Löschen kannst du alles, indem du dich abmeldest und die Website-Daten in deinem Browser löschst.
+        Löschen kannst du alles, indem du dich abmeldest und die Website-Daten in deinem Browser löschst. Sobald du
+        Karten hast, bittet Zugkraft den Browser, die Daten nicht von selbst zu löschen. Manche Browser wie Firefox
+        fragen dich dabei um Erlaubnis.
       </p>
 
       <h2>Lichess</h2>
@@ -207,7 +221,7 @@
           by Lichess, the chessboard. GPL-3.0 or later.
         </li>
         <li>
-          <b>cburnett piece set</b> by Colin M. L. Burnett, via chessground. GPL-2.0 or later.
+          <b>cburnett piece set</b> by Colin M. L. Burnett, via chessground. The knight is also the app icon. GPL-2.0 or later.
         </li>
         <li>
           <b><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a></b>
@@ -253,7 +267,7 @@
           von Lichess, das Schachbrett. GPL-3.0 oder neuer.
         </li>
         <li>
-          <b>Figurensatz cburnett</b> von Colin M. L. Burnett, über chessground. GPL-2.0 oder neuer.
+          <b>Figurensatz cburnett</b> von Colin M. L. Burnett, über chessground. Der Springer ist auch das App-Symbol. GPL-2.0 oder neuer.
         </li>
         <li>
           <b><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a></b>

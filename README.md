@@ -55,6 +55,8 @@ Im Training spielt das Brett die Linie bis zur Stellung vor, dann zieht man selb
 
 Am Reiter „Training“ zeigt die blaue Zahl die fälligen Wiederholungen, die grüne Zahl mit Plus die neuen Karten für heute. Unter „Deine Karten“ steht bei jeder Gruppe, wie viele Karten sie hat, wie viele davon fällig und wie viele neu sind.
 
+**Rückblick nach der Runde.** Am Ende einer Runde listet „Das hattest du falsch“ jede falsch beantwortete Karte mit dem richtigen Zug und dem, was man stattdessen gespielt hat. Ein Klick legt die Stellung aufs Brett und zeigt den richtigen Zug als grünen Pfeil, mit „Vor“ lässt er sich nachspielen.
+
 Am Handy blendet das Training Zugliste, Eröffnungen, Engine, Brettknöpfe und Reiter aus. So stehen Brett, Fortschritt, Frage und „Hinweis“ ohne Scrollen auf dem Bildschirm. Beenden geht über den Knopf „Beenden“.
 
 Der Code dazu liegt in `src/components/Training.svelte`, `src/training/sitzung.ts`, `src/srs/tagesplan.ts`, `src/lernen/kartei.svelte.ts` und `src/repertoire/karten.ts`.
@@ -68,6 +70,15 @@ Unter „Sichern und übertragen“ im Trainingsreiter lassen sich alle Karten s
 - Lernt man in derselben Stellung schon einen anderen Zug, bleibt die vorhandene Karte und die importierte wird übersprungen.
 
 Der Code dazu liegt in `src/lernen/austausch.ts` und `src/components/KartenAustausch.svelte`.
+
+### Schutz vor Datenverlust
+
+Alle Karten liegen nur im Browser. Wird der Speicher knapp, darf der Browser sie löschen, Safari sogar nach einigen Wochen ohne Besuch. Zugkraft schützt den Lernstand auf zwei Wegen:
+
+- Sobald es Karten gibt, bittet die App mit `navigator.storage.persist()` um dauerhaften Speicher. Chrome und Edge entscheiden still, Firefox fragt den Nutzer.
+- Ab 20 Karten erscheint im Training der Hinweis „Sichere deine Karten“ mit „Jetzt sichern“ und „Später“. Nach einer Sicherung oder einem „Später“ schweigt er 30 Tage. Jede Sicherung über „Exportieren“ zählt mit.
+
+Der Code dazu liegt in `src/lernen/sicherung.svelte.ts`.
 
 ## Repertoire-Editor
 
@@ -244,6 +255,12 @@ Der Lichess-Login braucht dafür keine Einstellung, weil die Rückleitungsadress
 - **X-Content-Type-Options: nosniff, Referrer-Policy und Permissions-Policy:** Der Browser rät keine Dateitypen, gibt die volle Adresse nicht an fremde Seiten weiter und sperrt Kamera, Mikrofon, Standort und Bezahlen.
 
 Dazu kommt `Cache-Control`: Dateien unter `assets/` tragen einen Hash im Namen und bleiben ein Jahr im Browser. Die Engine bleibt eine Woche. `index.html` wird bei jedem Besuch neu geprüft, damit ein neuer Stand sofort ankommt.
+
+### Als App installieren und offline nutzen
+
+`public/manifest.webmanifest` beschreibt Zugkraft als App mit Namen, Farben und Symbolen. Chrome, Edge und Android bieten dann „Installieren“ an, Zugkraft zeigt dafür in der Fußzeile „Als App installieren“. Auf dem iPhone geht es über „Teilen“ und „Zum Home-Bildschirm“. Die Symbole in `public/` zeigen den Springer aus dem Figurensatz cburnett.
+
+Der Service Worker `public/sw.js` läuft nur im fertigen Build. Die Seite selbst holt er immer zuerst frisch vom Server und nur ohne Netz aus seinem Speicher, so kommt ein Update sofort an. Dateien unter `assets/` und `engine/` liefert er aus dem Speicher, sobald sie einmal geladen wurden. Nach vielen Updates räumt er die ältesten Dateien weg. Anfragen an Lichess laufen an ihm vorbei. Ohne Internet funktionieren Training, Repertoire und Stockfish, nur Explorer, Partien und Studien brauchen eine Verbindung. `sw.js` und das Manifest tragen `Cache-Control: no-cache`, damit ein neuer Service Worker sofort ankommt.
 
 Kommt ein neuer externer Dienst dazu, muss seine Adresse in `connect-src` eingetragen werden, sonst blockiert der Browser die Anfrage.
 
