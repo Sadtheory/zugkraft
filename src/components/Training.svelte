@@ -16,6 +16,8 @@
   import { heuteDran, NEU_PRO_TAG_WAHL, tagesplan } from '../srs/tagesplan'
   import type { Lernkarte } from '../repertoire/typen'
   import { beispielAnlegen, beispielDa } from '../lernen/beispiel'
+  import { erinnerungNoetig, sicherung } from '../lernen/sicherung.svelte'
+  import { exportieren } from '../lernen/austausch'
 
   /** Was die App während einer Runde direkt am Brett zeigt, damit man am Handy nicht scrollen muss */
   export interface BrettAnzeige {
@@ -167,6 +169,32 @@
     await naechste()
   }
 
+  /** Karten, die in der Runde falsch beantwortet wurden, mit den falsch gespielten Zügen */
+  interface RundenFehler {
+    karte: Lernkarte
+    gespielt: string[]
+  }
+  let rundenFehler = $state<RundenFehler[]>([])
+
+  function fehlerSammeln(): RundenFehler[] {
+    const nachKarte = new Map<string, RundenFehler>()
+    for (const a of sitzung?.verlauf ?? []) {
+      if (a.richtig) continue
+      const f = nachKarte.get(a.karte.id) ?? { karte: a.karte, gespielt: [] }
+      if (!f.gespielt.includes(a.gespielt)) f.gespielt.push(a.gespielt)
+      nachKarte.set(a.karte.id, f)
+    }
+    return [...nachKarte.values()]
+  }
+
+  /** Legt die Stellung eines Fehlers aufs Brett, der richtige Zug als grüner Pfeil */
+  function fehlerZeigen(f: RundenFehler) {
+    brett?.setzeLinie(f.karte.linie, f.karte.farbe, [...f.karte.linie, f.karte.san])
+    brett?.zeigePfeile([{ san: f.karte.san, farbe: 'green' }])
+    // Am Handy liegt das Brett über der Liste
+    document.querySelector('.mitte')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+
   async function naechste() {
     karte = sitzung?.aktuelle ?? null
     hinweisGenutzt = false
@@ -176,6 +204,7 @@
     wartetAufWeiter = false
     ansicht = 0
     if (!karte || !brett) {
+      rundenFehler = fehlerSammeln()
       phase = 'fertig'
       brett?.sperren(false)
       return
@@ -421,6 +450,14 @@
   const istFaellig = (k: Lernkarte) => new Date(k.fsrs.due) <= kartei.jetzt
   /** fällige Wiederholung, also schon geübt und wieder dran */
   const istWiederholung = (k: Lernkarte) => !istNeu(k) && istFaellig(k)
+  /** Erinnerung an eine Sicherungsdatei, damit der Lernstand nicht mit dem Browser verloren geht */
+  const sicherungZeigen = $derived(erinnerungNoetig(kartei.karten.length, sicherung.letzte, sicherung.spaeter, kartei.jetzt.getTime()))
+
+  function jetztSichern() {
+    exportieren(kartei.karten, { mappen: bibliothek.mappen, repertoires: bibliothek.repertoires })
+    sicherung.gesichert()
+  }
+
   const limitText = (n: number) => (n === 0 ? t('ohne Limit', 'no limit') : t(`${n} pro Tag`, `${n} per day`))
 
   const sortiert = $derived(
@@ -523,7 +560,40 @@
             {#if naechsteFaelligkeit}Die nächste Karte ist {faelligText(naechsteFaelligkeit)} fällig.{/if}
           {/if}
         </p>
+        {#if rundenFehler.length}
+          <div class="rundenfehler">
+            <h3>{t('Das hattest du falsch', 'What you got wrong')}</h3>
+            <ul>
+              {#each rundenFehler as f (f.karte.id)}
+                <li>
+                  <button type="button" onclick={() => fehlerZeigen(f)} title={t('Stellung auf dem Brett zeigen', 'Show the position on the board')}>
+                    <span class="linie">{frageText(f.karte)}</span>
+                    <span class="richtig">{f.karte.san}</span>
+                    <span class="gespielt">{t('statt', 'not')} {f.gespielt.join(', ')}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+            <p>{t('Ein Klick legt die Stellung aufs Brett. Diese Karten kommen bald wieder dran.', 'Click to put the position on the board. These cards come back soon.')}</p>
+          </div>
+        {/if}
         <button type="button" onclick={() => (phase = 'uebersicht')}>{t('Zur Übersicht', 'Back to overview')}</button>
+      </div>
+    {/if}
+
+    {#if sicherungZeigen}
+      <div class="sicherung" role="note">
+        <p>
+          <strong>{t(`Sichere deine ${kartei.karten.length} Karten`, `Back up your ${kartei.karten.length} cards`)}</strong>
+          {t(
+            'Sie liegen nur in diesem Browser. Mit einer Sicherungsdatei geht dein Lernstand nicht verloren, auch wenn der Browser seine Daten löscht.',
+            'They are stored only in this browser. With a backup file your progress is safe, even if the browser deletes its data.',
+          )}
+        </p>
+        <div class="knoepfe">
+          <button type="button" class="primaer" onclick={jetztSichern}>↓ {t('Jetzt sichern', 'Back up now')}</button>
+          <button type="button" onclick={() => sicherung.verschieben()}>{t('Später', 'Later')}</button>
+        </div>
       </div>
     {/if}
 
@@ -812,6 +882,26 @@
     color: var(--text-leise);
     font-size: 0.9rem;
   }
+  .sicherung {
+    margin-bottom: 1rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--akzent-dunkel);
+    border-radius: var(--radius-klein);
+    background: var(--flaeche-hoch);
+    font-size: 0.88rem;
+    color: var(--text-leise);
+  }
+  .sicherung p {
+    margin: 0 0 0.6rem;
+  }
+  .sicherung strong {
+    display: block;
+    color: var(--text);
+  }
+  .sicherung .knoepfe {
+    display: flex;
+    gap: 0.5rem;
+  }
   .nichtsfaellig {
     display: flex;
     flex-direction: column;
@@ -852,6 +942,57 @@
     text-decoration: underline;
   }
 
+  .rundenfehler {
+    margin: 0.5rem 0 1rem;
+    text-align: left;
+  }
+  .rundenfehler h3 {
+    margin: 0 0 0.4rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-leise);
+  }
+  .rundenfehler ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .rundenfehler li button {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.6rem;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--rand);
+    border-radius: var(--radius-klein);
+    background: var(--flaeche-hoch);
+    text-align: left;
+    font-size: 0.88rem;
+  }
+  .rundenfehler li button:hover {
+    border-color: var(--akzent-dunkel);
+  }
+  .rundenfehler .linie {
+    color: var(--text-leise);
+  }
+  .rundenfehler .richtig {
+    color: var(--gut);
+    font-weight: 700;
+  }
+  .rundenfehler .gespielt {
+    color: var(--schlecht);
+    font-size: 0.8rem;
+  }
+  .rundenfehler p {
+    margin: 0.4rem 0 0;
+    font-size: 0.78rem;
+    color: var(--text-sehr-leise);
+  }
   .ergebnis {
     text-align: center;
     background: var(--gut-flaeche);

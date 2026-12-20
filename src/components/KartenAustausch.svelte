@@ -7,6 +7,7 @@
   import { kartei } from '../lernen/kartei.svelte'
   import { einlesen, exportieren } from '../lernen/austausch'
   import { bibliothek } from '../lernen/bibliothek.svelte'
+  import { sicherung } from '../lernen/sicherung.svelte'
 
   let dateiwahl = $state<HTMLInputElement | null>(null)
   let meldung = $state<{ text: string; art: 'gut' | 'schlecht' } | null>(null)
@@ -15,6 +16,7 @@
 
   function sichern() {
     exportieren(kartei.karten, { mappen: bibliothek.mappen, repertoires: bibliothek.repertoires })
+    sicherung.gesichert()
     meldung = { text: t(`${kartei.karten.length} Karten und ${bibliothek.repertoires.length} Repertoires als Datei gespeichert.`, `${kartei.karten.length} cards and ${bibliothek.repertoires.length} repertoires saved to a file.`), art: 'gut' }
     details = []
   }

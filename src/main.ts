@@ -4,7 +4,9 @@
 import { mount } from 'svelte'
 import './style.css'
 import App from './App.svelte'
+import { serviceWorkerAnmelden } from './pwa/installation.svelte'
 
 const app = mount(App, { target: document.getElementById('app')! })
+serviceWorkerAnmelden()
 
 export default app
