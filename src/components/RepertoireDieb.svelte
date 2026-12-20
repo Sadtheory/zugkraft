@@ -6,6 +6,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { farbeText, mehrzahl, nameAnzeige, sprache, t } from '../sprache/sprache.svelte'
   import { anmeldung } from '../lichess/anmeldung.svelte'
   import { LichessFehler, partienStreamen } from '../lichess/api'
   import {
@@ -49,17 +50,16 @@
   })
 
   const TEMPI = [
-    { id: 'bullet', name: 'Bullet' },
-    { id: 'blitz', name: 'Blitz' },
-    { id: 'rapid', name: 'Rapid' },
-    { id: 'classical', name: 'Klassisch' },
+    { id: 'bullet', name: () => 'Bullet' },
+    { id: 'blitz', name: () => 'Blitz' },
+    { id: 'rapid', name: () => 'Rapid' },
+    { id: 'classical', name: () => t('Klassisch', 'Classical') },
   ]
-  const MODI: { id: DiebModus; name: string; text: (wer: string) => string }[] = [
-    { id: 'haeufig', name: 'Häufigste', text: (wer) => `was ${wer} hier am öftesten spielt` },
-    { id: 'erfolg', name: 'Erfolgreichste', text: (wer) => `womit ${wer} hier die meisten Punkte holt` },
-    { id: 'neu', name: 'Neueste', text: (wer) => `was ${wer} hier zuletzt gespielt hat` },
+  const MODI: { id: DiebModus; name: () => string; text: (wer: string) => string }[] = [
+    { id: 'haeufig', name: () => t('Häufigste', 'Most played'), text: (wer) => t(`was ${wer} hier am öftesten spielt`, `what ${wer} plays most often here`) },
+    { id: 'erfolg', name: () => t('Erfolgreichste', 'Most successful'), text: (wer) => t(`womit ${wer} hier die meisten Punkte holt`, `what scores best for ${wer} here`) },
+    { id: 'neu', name: () => t('Neueste', 'Most recent'), text: (wer) => t(`was ${wer} hier zuletzt gespielt hat`, `what ${wer} played here most recently`) },
   ]
-  const FARBNAME: Record<Farbe, string> = { white: 'Weiß', black: 'Schwarz' }
 
   // Eingaben für den Download
   let name = $state('')
@@ -102,7 +102,10 @@
       })
       const neu = baueSpielerBaum(liste, gesucht, farbe)
       if (!neu.partien) {
-        fehler = `Mit ${FARBNAME[farbe]} gibt es von ${gesucht} keine passenden Partien. Wähle mehr Zeitkontrollen oder die andere Farbe.`
+        fehler = t(
+          `Mit ${farbeText(farbe)} gibt es von ${gesucht} keine passenden Partien. Wähle mehr Zeitkontrollen oder die andere Farbe.`,
+          `${gesucht} has no matching games as ${farbeText(farbe)}. Choose more time controls or the other color.`,
+        )
         return
       }
       // Den Namen so schreiben, wie Lichess ihn führt
@@ -123,11 +126,11 @@
 
   function lichessText(f: unknown, wer: string): string {
     if (f instanceof LichessFehler) {
-      if (f.status === 404) return `Auf Lichess gibt es kein Konto „${wer}“.`
-      if (f.status === 429) return 'Lichess bremst gerade die Anfragen. Versuch es in einer Minute noch einmal.'
-      return `Lichess antwortet mit Fehler ${f.status}.`
+      if (f.status === 404) return t(`Auf Lichess gibt es kein Konto „${wer}“.`, `There is no Lichess account “${wer}”.`)
+      if (f.status === 429) return t('Lichess bremst gerade die Anfragen. Versuch es in einer Minute noch einmal.', 'Lichess is slowing down requests right now. Try again in a minute.')
+      return t(`Lichess antwortet mit Fehler ${f.status}.`, `Lichess responded with error ${f.status}.`)
     }
-    return 'Lichess ist gerade nicht erreichbar. Prüfe deine Internetverbindung.'
+    return t('Lichess ist gerade nicht erreichbar. Prüfe deine Internetverbindung.', 'Lichess is unreachable right now. Check your internet connection.')
   }
 
   function tempoUmschalten(id: string) {
@@ -146,10 +149,10 @@
     const zuege = kinderNachHaeufigkeit(baum.wurzel).filter((k) => k.n >= 2 || baum!.partien < 20)
     const liste = zuege.map((k) => ({
       wert: k.san,
-      text: `${farbe === 'black' ? 'gegen' : 'mit'} 1. ${k.san} (${k.n} ${k.n === 1 ? 'Partie' : 'Partien'})`,
+      text: `${farbe === 'black' ? t('gegen', 'against') : t('mit', 'with')} 1. ${k.san} (${mehrzahl(k.n, 'Partie', 'Partien', 'game', 'games')})`,
     }))
-    if (farbe === 'white') liste.unshift({ wert: '', text: 'Eröffnungszug nach Auswahl unten' })
-    else liste.push({ wert: '', text: 'gegen alle ersten Züge' })
+    if (farbe === 'white') liste.unshift({ wert: '', text: t('Eröffnungszug nach Auswahl unten', 'First move by the choice below') })
+    else liste.push({ wert: '', text: t('gegen alle ersten Züge', 'against all first moves') })
     return liste
   })
 
@@ -157,7 +160,7 @@
     baum ? klaue(baum, { start: start ? [start] : [], modus, bisHalbzug: bisZug * 2, minPartien }) : null,
   )
   const beutePgn = $derived(beute ? beuteAlsPgn(beute, spieler) : null)
-  const karten = $derived(beutePgn ? kartenAusPartie(beutePgn, farbe, `Repertoire von ${spieler}`) : null)
+  const karten = $derived(beutePgn ? kartenAusPartie(beutePgn, farbe, t(`Repertoire von ${spieler}`, `Repertoire of ${spieler}`)) : null)
 
   // Die Vorschau gilt auch für die Pfeiltasten am Brett, solange sie offen ist
   $effect(() => {
@@ -189,13 +192,13 @@
   /** Lädt die Beute als PGN-Datei herunter, ein Kapitel pro Eröffnung */
   async function pgnExport() {
     if (!beutePgn) return
-    const kapitel = await repertoireExportieren(beutePgn.wurzel, { titel: `Repertoire von ${spieler}`, farbe })
+    const kapitel = await repertoireExportieren(beutePgn.wurzel, { titel: t(`Repertoire von ${spieler}`, `Repertoire of ${spieler}`), farbe })
     exportMeldung = kapitelMeldung(kapitel)
   }
 
   // Ein neues Repertoire heißt wie die Person, deren Partien geladen sind
   $effect(() => {
-    zielName = `Repertoire von ${spieler}`
+    zielName = t(`Repertoire von ${spieler}`, `Repertoire of ${spieler}`)
   })
 
   async function uebernehmen() {
@@ -206,12 +209,15 @@
       const name = bibliothek.repertoires.find((r) => r.id === id)?.name ?? zielName
       const { neu, vorhanden } = await bibliothek.linienAufnehmen(id, karten.karten, vorschau.neu)
       bibliothek.waehlen(id)
-      ergebnis =
+      ergebnis = t(
         `${neu} ${neu === 1 ? 'neue Karte' : 'neue Karten'} aus dem Repertoire von ${spieler} stehen jetzt in „${name}“.` +
-        (vorhanden ? ` ${vorhanden} ${vorhanden === 1 ? 'Stellung hattest' : 'Stellungen hattest'} du schon, sie behalten ihren Lernstand.` : '')
+          (vorhanden ? ` ${vorhanden} ${vorhanden === 1 ? 'Stellung hattest' : 'Stellungen hattest'} du schon, sie behalten ihren Lernstand.` : ''),
+        `${neu} new ${neu === 1 ? 'card' : 'cards'} from ${spieler}’s repertoire are now in “${nameAnzeige(name)}”.` +
+          (vorhanden ? ` You already had ${vorhanden} ${vorhanden === 1 ? 'position' : 'positions'}, they keep their progress.` : ''),
+      )
       fertig(farbe)
     } catch (f) {
-      fehler = `Die Karten konnten nicht gespeichert werden: ${(f as Error).message}`
+      fehler = t(`Die Karten konnten nicht gespeichert werden: ${(f as Error).message}`, `The cards could not be saved: ${(f as Error).message}`)
     }
   }
 </script>
@@ -223,7 +229,7 @@
         <button type="button" class="zug" class:eigen={z.eigener} class:aktiv={z.knoten.pfad.join(' ') === aktiv} onclick={() => zeigen(z)}>
           <span class="san">{zugMitNummer(z.knoten.pfad)}</span>
           {#if z.eigener}
-            <span class="info">{prozent(z.knoten.n, z.vorher.n)} gespielt · {prozent(z.knoten.punkte, z.knoten.n)} Punkte</span>
+            <span class="info">{prozent(z.knoten.n, z.vorher.n)} {t('gespielt', 'played')} · {prozent(z.knoten.punkte, z.knoten.n)} {t('Punkte', 'score')}</span>
           {:else}
             <span class="info">{z.knoten.n} {z.knoten.n === 1 ? 'Partie' : 'Partien'}</span>
           {/if}
@@ -236,24 +242,24 @@
 
 <section class="dieb">
   <div class="kopf">
-    <h3>Repertoire klauen</h3>
-    <button type="button" class="schliessen" onclick={schliessen} aria-label="Schließen">×</button>
+    <h3>{t('Repertoire klauen', 'Steal a repertoire')}</h3>
+    <button type="button" class="schliessen" onclick={schliessen} aria-label={t('Schließen', 'Close')}>×</button>
   </div>
 
   {#if ergebnis}
     <p class="meldung gut">{ergebnis}</p>
     <div class="knoepfe">
-      <button type="button" class="primaer" onclick={schliessen}>Zum Repertoire</button>
-      <button type="button" onclick={zurueck}>Noch jemanden beklauen</button>
+      <button type="button" class="primaer" onclick={schliessen}>{t('Zum Repertoire', 'Go to repertoire')}</button>
+      <button type="button" onclick={zurueck}>{t('Noch jemanden beklauen', 'Steal from someone else')}</button>
     </div>
   {:else if baum && beute && karten && vorschau}
     <p class="leise">
-      {baum.partien} Partien von <strong>{spieler}</strong> mit {FARBNAME[farbe]}.
-      <button type="button" class="link" onclick={zurueck}>Andere Person oder Farbe</button>
+      {#if sprache.aktuell === 'en'}{baum.partien} games by <strong>{spieler}</strong> as {farbeText(farbe)}.{:else}{baum.partien} Partien von <strong>{spieler}</strong> mit {farbeText(farbe)}.{/if}
+      <button type="button" class="link" onclick={zurueck}>{t('Andere Person oder Farbe', 'Other person or color')}</button>
     </p>
 
     <label class="feld">
-      <span>Einstieg</span>
+      <span>{t('Einstieg', 'Start')}</span>
       <select bind:value={start}>
         {#each startOptionen as o (o.wert)}
           <option value={o.wert}>{o.text}</option>
@@ -262,22 +268,22 @@
     </label>
 
     <div class="feld">
-      <span>Welcher Zug, wenn {spieler} am Zug ist</span>
-      <div class="umschalter" role="group" aria-label="Auswahl der Züge">
+      <span>{t(`Welcher Zug, wenn ${spieler} am Zug ist`, `Which move when ${spieler} is to move`)}</span>
+      <div class="umschalter" role="group" aria-label={t('Auswahl der Züge', 'Move choice')}>
         {#each MODI as m (m.id)}
-          <button type="button" class:aktiv={modus === m.id} onclick={() => (modus = m.id)}>{m.name}</button>
+          <button type="button" class:aktiv={modus === m.id} onclick={() => (modus = m.id)}>{m.name()}</button>
         {/each}
       </div>
-      <small>Genommen wird, {MODI.find((m) => m.id === modus)!.text(spieler)}.</small>
+      <small>{t('Genommen wird', 'Taken is')}, {MODI.find((m) => m.id === modus)!.text(spieler)}.</small>
     </div>
 
     <div class="regler">
       <label>
-        <span>bis Zug <strong>{bisZug}</strong></span>
+        <span>{t('bis Zug', 'up to move')} <strong>{bisZug}</strong></span>
         <input type="range" min="3" max="20" bind:value={bisZug} />
       </label>
       <label>
-        <span>ab <strong>{minPartien}</strong> {minPartien === 1 ? 'Partie' : 'Partien'}</span>
+        <span>{t('ab', 'from')} <strong>{minPartien}</strong> {minPartien === 1 ? t('Partie', 'game') : t('Partien', 'games')}</span>
         <input type="range" min="1" max="20" bind:value={minPartien} />
       </label>
     </div>
@@ -285,38 +291,44 @@
     {#if beute.zuege.length || beute.startKette.length}
       <div class="baum" bind:this={baumElement}>
         {#if beute.startKette.length}
-          <p class="einstieg">Ab {zugMitNummer(beute.startKette.at(-1)!.knoten.pfad)}, erreicht in {beute.partien} Partien</p>
+          <p class="einstieg">{t('Ab', 'From')} {zugMitNummer(beute.startKette.at(-1)!.knoten.pfad)}, {t('erreicht in', 'reached in')} {mehrzahl(beute.partien, 'Partie', 'Partien', 'game', 'games')}</p>
         {/if}
         {#if beute.zuege.length}
           {@render zweig(beute.zuege)}
         {:else}
-          <p class="leise">Danach gibt es keinen Zug, der oft genug vorkam. Senke die Mindestzahl.</p>
+          <p class="leise">{t('Danach gibt es keinen Zug, der oft genug vorkam. Senke die Mindestzahl.', 'After that no move came up often enough. Lower the minimum.')}</p>
         {/if}
       </div>
       <p class="leise klein">
-        Ein Klick auf einen Zug zeigt die Stellung auf dem Brett. Fett sind die Züge von {spieler}, die du lernst. Mit ← → gehst du durch die Linien, mit ↑ ↓ wechselst du die Variante.
+        {t(
+          `Ein Klick auf einen Zug zeigt die Stellung auf dem Brett. Fett sind die Züge von ${spieler}, die du lernst. Mit ← → gehst du durch die Linien, mit ↑ ↓ wechselst du die Variante.`,
+          `Click a move to show the position on the board. ${spieler}’s moves, which you will learn, are bold. Use ← → to step through the lines and ↑ ↓ to switch variation.`,
+        )}
       </p>
     {:else}
-      <p class="leise">Mit dieser Mindestzahl bleibt keine Linie übrig. Senke sie oder lade mehr Partien.</p>
+      <p class="leise">{t('Mit dieser Mindestzahl bleibt keine Linie übrig. Senke sie oder lade mehr Partien.', 'No line is left with this minimum. Lower it or load more games.')}</p>
     {/if}
 
     <div class="bilanz">
-      <div><strong>{vorschau.neu.length}</strong><span>neu</span></div>
-      <div><strong>{vorschau.vorhanden}</strong><span>schon da</span></div>
-      <div class:warn={vorschau.abweichend.length > 0}><strong>{vorschau.abweichend.length}</strong><span>abweichend</span></div>
+      <div><strong>{vorschau.neu.length}</strong><span>{t('neu', 'new')}</span></div>
+      <div><strong>{vorschau.vorhanden}</strong><span>{t('schon da', 'already there')}</span></div>
+      <div class:warn={vorschau.abweichend.length > 0}><strong>{vorschau.abweichend.length}</strong><span>{t('abweichend', 'different')}</span></div>
     </div>
     {#if vorschau.abweichend.length}
       <details class="hinweise warn">
         <summary>
-          In {vorschau.abweichend.length} {vorschau.abweichend.length === 1 ? 'Stellung spielst du' : 'Stellungen spielst du'} in diesem Repertoire etwas anderes. Das bleibt so. Ein neues Repertoire übernimmt alles.
+          {t(
+            `In ${vorschau.abweichend.length} ${vorschau.abweichend.length === 1 ? 'Stellung spielst du' : 'Stellungen spielst du'} in diesem Repertoire etwas anderes. Das bleibt so. Ein neues Repertoire übernimmt alles.`,
+            `In ${mehrzahl(vorschau.abweichend.length, '', '', 'position', 'positions')} you play something else in this repertoire. That stays. A new repertoire takes everything.`,
+          )}
         </summary>
         <ul>
           {#each vorschau.abweichend as a, i (i)}
-            <li>{a.linie || 'Grundstellung'}: du {a.alt}, {spieler} {a.neu}</li>
+            <li>{a.linie || t('Grundstellung', 'Starting position')}: {t('du', 'you')} {a.alt}, {spieler} {a.neu}</li>
           {/each}
         </ul>
         {#if vorschau.folgekarten}
-          <p>{vorschau.folgekarten} Folgekarten dahinter werden deshalb nicht übernommen.</p>
+          <p>{t(`${vorschau.folgekarten} Folgekarten dahinter werden deshalb nicht übernommen.`, `${vorschau.folgekarten} follow-up cards behind them are therefore not added.`)}</p>
         {/if}
       </details>
     {/if}
@@ -325,19 +337,19 @@
     {#if fehler}<p class="meldung schlecht">{fehler}</p>{/if}
     <div class="knoepfe">
       <button type="button" class="primaer" disabled={!vorschau.neu.length && !vorschau.vorhanden} onclick={uebernehmen}>
-        {vorschau.neu.length} {vorschau.neu.length === 1 ? 'Karte' : 'Karten'} übernehmen
+        {t(`${vorschau.neu.length} ${vorschau.neu.length === 1 ? 'Karte' : 'Karten'} übernehmen`, `Add ${mehrzahl(vorschau.neu.length, '', '', 'card', 'cards')}`)}
       </button>
-      <button type="button" onclick={pgnExport} title="Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung">↓ Als PGN</button>
-      <button type="button" onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen}>→ Lichess-Studie</button>
+      <button type="button" onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ {t('Als PGN', 'As PGN')}</button>
+      <button type="button" onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen}>→ {t('Lichess-Studie', 'Lichess study')}</button>
     </div>
     {#if exportMeldung}<p class="meldung">{exportMeldung}</p>{/if}
     {#if studieOffen && beutePgn}
       {@const wurzel = beutePgn.wurzel}
-      <LichessStudie wurzel={() => wurzel} titel={`Repertoire von ${spieler}`} {farbe} schliessen={() => (studieOffen = false)} />
+      <LichessStudie wurzel={() => wurzel} titel={t(`Repertoire von ${spieler}`, `Repertoire of ${spieler}`)} {farbe} schliessen={() => (studieOffen = false)} />
     {/if}
   {:else}
     <p class="leise">
-      Gib den Lichess-Namen von jemandem ein. Zugkraft lädt die Partien und baut daraus das Repertoire, das diese Person wirklich spielt.
+      {t('Gib den Lichess-Namen von jemandem ein. Zugkraft lädt die Partien und baut daraus das Repertoire, das diese Person wirklich spielt.', 'Enter someone’s Lichess name. Zugkraft loads their games and builds the repertoire this person really plays.')}
     </p>
     <form
       onsubmit={(e) => {
@@ -346,47 +358,45 @@
       }}
     >
       <label class="feld">
-        <span>Lichess-Name</span>
-        <input type="text" bind:value={name} oninput={() => (fehler = null)} placeholder="etwa DrNykterstein" autocomplete="off" spellcheck="false" disabled={laedt} />
+        <span>{t('Lichess-Name', 'Lichess name')}</span>
+        <input type="text" bind:value={name} oninput={() => (fehler = null)} placeholder={t('etwa DrNykterstein', 'e.g. DrNykterstein')} autocomplete="off" spellcheck="false" disabled={laedt} />
       </label>
 
       <div class="feld">
-        <span>Repertoire mit</span>
-        <div class="umschalter" role="group" aria-label="Farbe">
+        <span>{t('Repertoire mit', 'Repertoire as')}</span>
+        <div class="umschalter" role="group" aria-label={t('Farbe', 'Color')}>
           {#each ['white', 'black'] as const as f (f)}
-            <button type="button" class:aktiv={farbe === f} disabled={laedt} onclick={() => (farbe = f)}>{FARBNAME[f]}</button>
+            <button type="button" class:aktiv={farbe === f} disabled={laedt} onclick={() => (farbe = f)}>{farbeText(f)}</button>
           {/each}
         </div>
       </div>
 
       <div class="feld">
-        <span>Zeitkontrollen</span>
+        <span>{t('Zeitkontrollen', 'Time controls')}</span>
         <div class="tempi">
-          {#each TEMPI as t (t.id)}
-            <label><input type="checkbox" checked={tempo.includes(t.id)} disabled={laedt} onchange={() => tempoUmschalten(t.id)} /> {t.name}</label>
+          {#each TEMPI as tp (tp.id)}
+            <label><input type="checkbox" checked={tempo.includes(tp.id)} disabled={laedt} onchange={() => tempoUmschalten(tp.id)} /> {tp.name()}</label>
           {/each}
         </div>
       </div>
 
       <label class="feld">
-        <span>Partien</span>
+        <span>{t('Partien', 'Games')}</span>
         <select bind:value={anzahl} disabled={laedt}>
-          <option value={100}>die letzten 100</option>
-          <option value={300}>die letzten 300</option>
-          <option value={1000}>die letzten 1000</option>
+          {#each [100, 300, 1000] as n (n)}<option value={n}>{t(`die letzten ${n}`, `the last ${n}`)}</option>{/each}
         </select>
       </label>
 
       {#if laedt}
         <div class="fortschritt">
           <div class="spur"><div class="balken" style:width="{(100 * geladen) / anzahl}%"></div></div>
-          <span>{geladen} von höchstens {anzahl} Partien geladen</span>
-          <button type="button" onclick={() => abbruch?.abort()}>Abbrechen</button>
+          <span>{t(`${geladen} von höchstens ${anzahl} Partien geladen`, `${geladen} of at most ${anzahl} games loaded`)}</span>
+          <button type="button" onclick={() => abbruch?.abort()}>{t('Abbrechen', 'Cancel')}</button>
         </div>
       {:else}
-        <button type="submit" class="primaer breit" disabled={!nameGueltig || !tempo.length}>Partien laden</button>
+        <button type="submit" class="primaer breit" disabled={!nameGueltig || !tempo.length}>{t('Partien laden', 'Load games')}</button>
         {#if !anmeldung.token}
-          <p class="leise klein">Ohne Anmeldung liefert Lichess etwa 20 Partien pro Sekunde, angemeldet geht es schneller.</p>
+          <p class="leise klein">{t('Ohne Anmeldung liefert Lichess etwa 20 Partien pro Sekunde, angemeldet geht es schneller.', 'Without sign-in Lichess delivers about 20 games per second, signed in it is faster.')}</p>
         {/if}
       {/if}
     </form>

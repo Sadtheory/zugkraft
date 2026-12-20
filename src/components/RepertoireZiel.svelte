@@ -20,6 +20,7 @@
 </script>
 
 <script lang="ts">
+  import { nameAnzeige, t } from '../sprache/sprache.svelte'
   interface Props {
     farbe: Farbe
     /** Name für ein neues Repertoire */
@@ -43,7 +44,7 @@
   /** Vorhandene Repertoires der Farbe, nach Ordnern gruppiert */
   const gruppen = $derived(
     [...bibliothek.mappen.map((m) => ({ name: m.name, reps: passende.filter((r) => r.mappeId === m.id) })),
-      { name: 'Ohne Ordner', reps: passende.filter((r) => !bibliothek.mappen.some((m) => m.id === r.mappeId)) }].filter((g) => g.reps.length),
+      { name: t('Ohne Ordner', 'No folder'), reps: passende.filter((r) => !bibliothek.mappen.some((m) => m.id === r.mappeId)) }].filter((g) => g.reps.length),
   )
 
 
@@ -55,26 +56,26 @@
 
 <div class="ziel">
   <label>
-    <span>Übernehmen in</span>
+    <span>{t('Übernehmen in', 'Add to')}</span>
     <select bind:value={wahl}>
-      <option value="neu">Neues Repertoire</option>
+      <option value="neu">{t('Neues Repertoire', 'New repertoire')}</option>
       {#each gruppen as g (g.name)}
-        <optgroup label={g.name}>
-          {#each g.reps as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+        <optgroup label={nameAnzeige(g.name)}>
+          {#each g.reps as r (r.id)}<option value={r.id}>{nameAnzeige(r.name)}</option>{/each}
         </optgroup>
       {/each}
     </select>
   </label>
   {#if wahl === 'neu'}
     <label>
-      <span>Name</span>
+      <span>{t('Name', 'Name')}</span>
       <input type="text" bind:value={name} maxlength="80" />
     </label>
     <label>
-      <span>Im Ordner</span>
+      <span>{t('Im Ordner', 'In folder')}</span>
       <select bind:value={ordner} onchange={() => (selbstGewaehlt = true)}>
-        {#each bibliothek.mappen as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
-        <option value="">Kein Ordner</option>
+        {#each bibliothek.mappen as m (m.id)}<option value={m.id}>{nameAnzeige(m.name)}</option>{/each}
+        <option value="">{t('Kein Ordner', 'No folder')}</option>
       </select>
     </label>
   {/if}

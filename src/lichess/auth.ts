@@ -4,6 +4,8 @@
 // Lichess verlangt keine registrierte Client-ID. Als client_id dient ein frei
 // gewählter Name. Doku: https://lichess.org/api#tag/OAuth
 
+import { t } from '../sprache/sprache.svelte'
+
 const LICHESS = 'https://lichess.org'
 const CLIENT_ID = 'zugkraft'
 // study:read liest private Studien, study:write legt Studien an und füllt sie mit Kapiteln.
@@ -68,7 +70,7 @@ export async function rueckleitungVerarbeiten(): Promise<string | null> {
   sessionStorage.removeItem(SCHLUESSEL_VERIFIER)
   sessionStorage.removeItem(SCHLUESSEL_STATE)
   if (!verifier || url.searchParams.get('state') !== state) {
-    throw new Error('Lichess-Anmeldung ungültig: state passt nicht')
+    throw new Error(t('Lichess-Anmeldung ungültig: state passt nicht', 'Lichess sign-in invalid: state does not match'))
   }
 
   const antwort = await fetch(`${LICHESS}/api/token`, {
@@ -82,7 +84,7 @@ export async function rueckleitungVerarbeiten(): Promise<string | null> {
       client_id: CLIENT_ID,
     }),
   })
-  if (!antwort.ok) throw new Error(`Token-Abruf fehlgeschlagen: ${antwort.status}`)
+  if (!antwort.ok) throw new Error(t(`Token-Abruf fehlgeschlagen: ${antwort.status}`, `Token request failed: ${antwort.status}`))
 
   const { access_token } = (await antwort.json()) as { access_token: string }
   localStorage.setItem(SCHLUESSEL_TOKEN, access_token)

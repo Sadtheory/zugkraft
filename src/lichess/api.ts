@@ -3,6 +3,8 @@
 //
 // Doku: https://lichess.org/api
 
+import { t } from '../sprache/sprache.svelte'
+
 const LICHESS = 'https://lichess.org'
 const EXPLORER = 'https://explorer.lichess.ovh'
 
@@ -18,7 +20,7 @@ export class LichessFehler extends Error {
   readonly status: number
 
   constructor(status: number, url: string) {
-    super(`Lichess antwortet mit ${status} für ${url}`)
+    super(t(`Lichess antwortet mit ${status} für ${url}`, `Lichess responded with ${status} for ${url}`))
     this.status = status
   }
 }

@@ -4,6 +4,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { farbeText, nameAnzeige, sprache, t } from '../sprache/sprache.svelte'
   import type Schachbrett from './Schachbrett.svelte'
   import KartenAustausch from './KartenAustausch.svelte'
   import { kartei } from '../lernen/kartei.svelte'
@@ -69,7 +70,7 @@
 
   /** Namen der Repertoires, in denen eine Karte steht */
   function repertoiresVon(k: Lernkarte): string {
-    const namen = bibliothek.repertoires.filter((r) => r.kartenIds.includes(k.id)).map((r) => `„${r.name}“`)
+    const namen = bibliothek.repertoires.filter((r) => r.kartenIds.includes(k.id)).map((r) => t(`„${r.name}“`, `“${nameAnzeige(r.name)}”`))
     return namen.join(', ')
   }
   /** Mehrere Repertoires einer Farbe: Dann sagt die Frage, aus welchem die Karte stammt */
@@ -89,34 +90,37 @@
     const san = karte.san
     const status =
       phase === 'vorspielen'
-        ? 'Die Linie wird vorgespielt …'
+        ? t('Die Linie wird vorgespielt …', 'Playing the line …')
         : phase === 'zeigen'
-          ? `Neuer Zug: Spiel ${san} nach.`
+          ? t(`Neuer Zug: Spiel ${san} nach.`, `New move: play ${san}.`)
           : phase === 'gemerkt'
-            ? `Gemerkt: ${san}. Abgefragt wird er am Ende der Runde.`
+            ? t(`Gemerkt: ${san}. Abgefragt wird er am Ende der Runde.`, `Noted: ${san}. You will be asked at the end of the round.`)
             : phase === 'frage' && korrektur
-          ? `Spiele jetzt den richtigen Zug ${san}.`
+          ? t(`Spiele jetzt den richtigen Zug ${san}.`, `Now play the correct move ${san}.`)
           : phase === 'frage'
-            ? 'Was spielst du hier? Zieh auf dem Brett.'
+            ? t('Was spielst du hier? Zieh auf dem Brett.', 'What do you play here? Move on the board.')
             : phase === 'richtig'
-              ? `Richtig! ${san}`
-              : `Nicht ganz. Richtig ist ${san}.`
+              ? t(`Richtig! ${san}`, `Correct! ${san}`)
+              : t(`Nicht ganz. Richtig ist ${san}.`, `Not quite. The answer is ${san}.`)
     anzeige = {
       status,
       art: phase === 'richtig' || phase === 'gemerkt' ? 'gut' : phase === 'falsch' || korrektur ? 'schlecht' : 'neutral',
       banner:
         phase === 'zeigen'
-          ? `Neuer Zug: ${san}`
+          ? t(`Neuer Zug: ${san}`, `New move: ${san}`)
           : phase === 'falsch'
-          ? `Nicht ganz, richtig ist ${san}`
+          ? t(`Nicht ganz, richtig ist ${san}`, `Not quite, the answer is ${san}`)
           : phase === 'frage' && korrektur
-            ? `Zieh jetzt ${san}`
+            ? t(`Zieh jetzt ${san}`, `Now play ${san}`)
             : phase === 'frage' && anderesRepertoire
-              ? 'Anderes Repertoire, versuch es noch einmal'
+              ? t('Anderes Repertoire, versuch es noch einmal', 'Other repertoire, try again')
               : null,
       bannerNeu: phase === 'zeigen',
       weiter: wartetAufWeiter
-        ? { titel: phase === 'gemerkt' ? `Neu: ${san}` : korrektur ? `Richtig ist ${san}` : `✓ Richtig: ${san}`, text: karte.kommentar }
+        ? {
+            titel: phase === 'gemerkt' ? t(`Neu: ${san}`, `New: ${san}`) : korrektur ? t(`Richtig ist ${san}`, `The answer is ${san}`) : t(`✓ Richtig: ${san}`, `✓ Correct: ${san}`),
+            text: karte.kommentar,
+          }
         : null,
     }
   })
@@ -267,7 +271,10 @@
       ? undefined
       : kartei.karten.find((k) => k.farbe === karte!.farbe && k.stellung === karte!.stellung && k.san === san)
     if (fremd && !korrektur) {
-      anderesRepertoire = `${san} spielst du in ${repertoiresVon(fremd) || 'einem anderen Repertoire'}. Gefragt ist der Zug aus ${repertoiresVon(karte) || 'diesem Repertoire'}.`
+      anderesRepertoire = t(
+        `${san} spielst du in ${repertoiresVon(fremd) || 'einem anderen Repertoire'}. Gefragt ist der Zug aus ${repertoiresVon(karte) || 'diesem Repertoire'}.`,
+        `You play ${san} in ${repertoiresVon(fremd) || 'another repertoire'}. The question asks for the move from ${repertoiresVon(karte) || 'this repertoire'}.`,
+      )
       brett.sperren(true)
       setTimeout(() => {
         brett?.zurueck()
@@ -331,7 +338,10 @@
     }
     const fremd = kartei.karten.find((k) => k.farbe === karte!.farbe && k.stellung === karte!.stellung && k.san === san)
     anderesRepertoire = fremd
-      ? `${san} spielst du in ${repertoiresVon(fremd) || 'einem anderen Repertoire'}. Hier lernst du den Zug aus ${repertoiresVon(karte) || 'diesem Repertoire'}.`
+      ? t(
+          `${san} spielst du in ${repertoiresVon(fremd) || 'einem anderen Repertoire'}. Hier lernst du den Zug aus ${repertoiresVon(karte) || 'diesem Repertoire'}.`,
+          `You play ${san} in ${repertoiresVon(fremd) || 'another repertoire'}. Here you learn the move from ${repertoiresVon(karte) || 'this repertoire'}.`,
+        )
       : null
     setTimeout(() => {
       brett?.zurueck()
@@ -360,13 +370,13 @@
 
   function faelligText(k: Lernkarte): string {
     const ms = new Date(k.fsrs.due).getTime() - kartei.jetzt.getTime()
-    if (ms <= 0) return istNeu(k) ? 'neu' : 'fällig'
+    if (ms <= 0) return istNeu(k) ? t('neu', 'new') : t('fällig', 'due')
     const minuten = Math.round(ms / 60_000)
-    if (minuten < 60) return `in ${minuten} Min.`
+    if (minuten < 60) return t(`in ${minuten} Min.`, `in ${minuten} min`)
     const stunden = Math.round(minuten / 60)
-    if (stunden < 24) return `in ${stunden} Std.`
+    if (stunden < 24) return t(`in ${stunden} Std.`, `in ${stunden} h`)
     const tage = Math.round(stunden / 24)
-    return tage === 1 ? 'morgen' : `in ${tage} Tagen`
+    return tage === 1 ? t('morgen', 'tomorrow') : t(`in ${tage} Tagen`, `in ${tage} days`)
   }
 
   // Ordner ohne Karten, etwa ein leerer Ordner "Schwarz", haben hier nichts zu üben
@@ -411,7 +421,7 @@
   const istFaellig = (k: Lernkarte) => new Date(k.fsrs.due) <= kartei.jetzt
   /** fällige Wiederholung, also schon geübt und wieder dran */
   const istWiederholung = (k: Lernkarte) => !istNeu(k) && istFaellig(k)
-  const limitText = (n: number) => (n === 0 ? 'ohne Limit' : `${n} pro Tag`)
+  const limitText = (n: number) => (n === 0 ? t('ohne Limit', 'no limit') : t(`${n} pro Tag`, `${n} per day`))
 
   const sortiert = $derived(
     [...kartei.karten].sort((a, b) => new Date(a.fsrs.due).getTime() - new Date(b.fsrs.due).getTime()),
@@ -424,36 +434,45 @@
   const naechsteHier = $derived.by(() => {
     if (faelligHier.length || !bereichKarten.length) return null
     // Warten neue Karten nur auf das Tageslimit, geht es morgen weiter
-    if (planHier.wartend) return 'Morgen kommen neue Karten dazu.'
+    if (planHier.wartend) return t('Morgen kommen neue Karten dazu.', 'New cards arrive tomorrow.')
     let erste: Lernkarte | null = null
     for (const k of bereichKarten) if (!erste || new Date(k.fsrs.due) < new Date(erste.fsrs.due)) erste = k
-    return erste ? `Die nächste Wiederholung ist ${faelligText(erste)} fällig.` : null
+    return erste ? t(`Die nächste Wiederholung ist ${faelligText(erste)} fällig.`, `The next review is due ${faelligText(erste)}.`) : null
   })
 
   const repName = (id: string | undefined) => bibliothek.repertoires.find((r) => r.id === id)?.name ?? ''
 
   /** Entfernt eine Karte. Im Repertoire nur dort, die Karte bleibt in anderen Repertoires erhalten. */
   function entfernen(k: Lernkarte, repertoireId?: string) {
-    const text = `Lernkarte "${frageText(k)} → ${k.san}"`
+    const text = t(`Lernkarte "${frageText(k)} → ${k.san}"`, `Card "${frageText(k)} → ${k.san}"`)
+    const verloren = t('Ihr Lernstand geht dabei verloren.', 'Its progress will be lost.')
     if (!repertoireId) {
-      if (confirm(`${text} entfernen? Ihr Lernstand geht dabei verloren.`)) void kartei.entfernen(k.id)
+      if (confirm(t(`${text} entfernen? ${verloren}`, `Remove ${text}? ${verloren}`))) void kartei.entfernen(k.id)
       return
     }
     const bleibt = !bibliothek.nurHier(repertoireId, [k.id]).length
-    const folge = bleibt ? 'In einem anderen Repertoire bleibt sie samt Lernstand.' : 'Ihr Lernstand geht dabei verloren.'
-    if (confirm(`${text} aus „${repName(repertoireId)}“ entfernen? ${folge}`)) void bibliothek.herausnehmen(repertoireId, [k.id])
+    const folge = bleibt ? t('In einem anderen Repertoire bleibt sie samt Lernstand.', 'It stays in another repertoire with its progress.') : verloren
+    const rep = repName(repertoireId)
+    if (confirm(t(`${text} aus „${rep}“ entfernen? ${folge}`, `Remove ${text} from “${nameAnzeige(rep)}”? ${folge}`))) void bibliothek.herausnehmen(repertoireId, [k.id])
   }
 
   /** Was beim Löschen einer Gruppe weg ist, in Worten */
   function gruppenText(o: Ordner, anzahlReps: number): string {
     if (o.ebene === 'mappe') {
-      const reps = anzahlReps === 1 ? 'einem Repertoire' : `${anzahlReps} Repertoires`
+      const reps = anzahlReps === 1 ? t('einem Repertoire', 'one repertoire') : `${anzahlReps} ${t('Repertoires', 'repertoires')}`
+      const name = nameAnzeige(o.name)
       // Die festen Ordner "Weiß" und "Schwarz" bleiben stehen, nur ihr Inhalt geht
-      return bibliothek.mappen.find((m) => m.id === o.mappeId)?.farbe ? `Alles im Ordner „${o.name}“ mit ${reps}` : `Ordner „${o.name}“ mit ${reps}`
+      return bibliothek.mappen.find((m) => m.id === o.mappeId)?.farbe
+        ? t(`Alles im Ordner „${name}“ mit ${reps}`, `Everything in folder “${name}” with ${reps}`)
+        : t(`Ordner „${name}“ mit ${reps}`, `Folder “${name}” with ${reps}`)
     }
-    if (o.ebene === 'repertoire') return `Repertoire „${o.name}“`
-    if (o.ebene === 'kapitel') return o.kapitelId ? `Kapitel „${o.name}“ aus „${repName(o.repertoireId)}“` : `Alle Karten ohne Kapitel aus „${repName(o.repertoireId)}“`
-    return `„${o.name}“ aus „${repName(o.repertoireId)}“`
+    const rep = nameAnzeige(repName(o.repertoireId))
+    if (o.ebene === 'repertoire') return t(`Repertoire „${nameAnzeige(o.name)}“`, `Repertoire “${nameAnzeige(o.name)}”`)
+    if (o.ebene === 'kapitel')
+      return o.kapitelId
+        ? t(`Kapitel „${o.name}“ aus „${rep}“`, `Chapter “${o.name}” from “${rep}”`)
+        : t(`Alle Karten ohne Kapitel aus „${rep}“`, `All cards without a chapter from “${rep}”`)
+    return t(`„${o.name}“ aus „${rep}“`, `“${o.name}” from “${rep}”`)
   }
 
   /**
@@ -466,10 +485,18 @@
     const weg = bibliothek.nurIn(repIds, ids).length
     const bleiben = ids.length - weg
     const folgen = [
-      weg ? `${weg} ${weg === 1 ? 'Karte verschwindet' : 'Karten verschwinden'} samt Lernstand.` : 'Keine Karte verschwindet ganz.',
-      bleiben ? `${bleiben} ${bleiben === 1 ? 'Karte bleibt, weil sie' : 'Karten bleiben, weil sie'} auch in einem anderen Repertoire ${bleiben === 1 ? 'steht' : 'stehen'}.` : '',
+      weg
+        ? t(`${weg} ${weg === 1 ? 'Karte verschwindet' : 'Karten verschwinden'} samt Lernstand.`, `${weg} ${weg === 1 ? 'card disappears' : 'cards disappear'} with their progress.`)
+        : t('Keine Karte verschwindet ganz.', 'No card disappears completely.'),
+      bleiben
+        ? t(
+            `${bleiben} ${bleiben === 1 ? 'Karte bleibt, weil sie' : 'Karten bleiben, weil sie'} auch in einem anderen Repertoire ${bleiben === 1 ? 'steht' : 'stehen'}.`,
+            `${bleiben} ${bleiben === 1 ? 'card stays because it is' : 'cards stay because they are'} also in another repertoire.`,
+          )
+        : '',
     ]
-    if (!confirm(`${gruppenText(o, repIds.length)} löschen?\n\n${folgen.join(' ').trim()}`)) return
+    const gruppe = gruppenText(o, repIds.length)
+    if (!confirm(t(`${gruppe} löschen?\n\n${folgen.join(' ').trim()}`, `Delete ${gruppe}?\n\n${folgen.join(' ').trim()}`))) return
     if (o.ebene === 'mappe' && o.mappeId) void bibliothek.ordnerMitInhaltLoeschen(o.mappeId)
     else if (!o.repertoireId) return
     else if (o.ebene === 'repertoire') void bibliothek.loeschen(o.repertoireId)
@@ -483,94 +510,107 @@
     {#if phase === 'fertig'}
       <div class="ergebnis">
         <div class="symbol">✓</div>
-        <h2>{vorbereitung ? `${vorbereitung} geübt` : 'Runde geschafft'}</h2>
+        <h2>{vorbereitung ? t(`${nameAnzeige(vorbereitung)} geübt`, `${nameAnzeige(vorbereitung)} practiced`) : t('Runde geschafft', 'Round complete')}</h2>
         <p>
-          {stand.richtig} von {stand.richtig + stand.falsch}
-          {stand.richtig + stand.falsch === 1 ? 'Antwort war' : 'Antworten waren'} richtig.
-          {#if stand.gezeigt}{stand.gezeigt} {stand.gezeigt === 1 ? 'neuer Zug' : 'neue Züge'} gelernt.{/if}
-          {#if naechsteFaelligkeit}Die nächste Karte ist {faelligText(naechsteFaelligkeit)} fällig.{/if}
+          {#if sprache.aktuell === 'en'}
+            {stand.richtig} of {stand.richtig + stand.falsch} {stand.richtig + stand.falsch === 1 ? 'answer was' : 'answers were'} correct.
+            {#if stand.gezeigt}{stand.gezeigt} {stand.gezeigt === 1 ? 'new move' : 'new moves'} learned.{/if}
+            {#if naechsteFaelligkeit}The next card is due {faelligText(naechsteFaelligkeit)}.{/if}
+          {:else}
+            {stand.richtig} von {stand.richtig + stand.falsch}
+            {stand.richtig + stand.falsch === 1 ? 'Antwort war' : 'Antworten waren'} richtig.
+            {#if stand.gezeigt}{stand.gezeigt} {stand.gezeigt === 1 ? 'neuer Zug' : 'neue Züge'} gelernt.{/if}
+            {#if naechsteFaelligkeit}Die nächste Karte ist {faelligText(naechsteFaelligkeit)} fällig.{/if}
+          {/if}
         </p>
-        <button type="button" onclick={() => (phase = 'uebersicht')}>Zur Übersicht</button>
+        <button type="button" onclick={() => (phase = 'uebersicht')}>{t('Zur Übersicht', 'Back to overview')}</button>
       </div>
     {/if}
 
     {#if bereiche.length > 1}
       <label class="bereich">
-        <span>Trainieren</span>
+        <span>{t('Trainieren', 'Train')}</span>
         <select bind:value={bereich}>
-          <option value="alle">Alle Repertoires gemischt</option>
+          <option value="alle">{t('Alle Repertoires gemischt', 'All repertoires mixed')}</option>
           {#each bereiche as b (b.schluessel)}
-            <option value={b.schluessel}>{'\u00a0\u00a0\u00a0'.repeat(b.tiefe)}{b.name} ({heuteIn(b.karten)} heute)</option>
+            <option value={b.schluessel}>{'\u00a0\u00a0\u00a0'.repeat(b.tiefe)}{nameAnzeige(b.name)} ({heuteIn(b.karten)} {t('heute', 'today')})</option>
           {/each}
         </select>
       </label>
     {/if}
 
     <div class="kacheln">
-      <div class="kachel" title="Schon geübte Karten, die heute wiederholt werden">
+      <div class="kachel" title={t('Schon geübte Karten, die heute wiederholt werden', 'Cards you already practiced that are due today')}>
         <div class="wert akzent">{planHier.wiederholungen.length}</div>
-        <div class="label">Wiederholen</div>
+        <div class="label">{t('Wiederholen', 'Review')}</div>
       </div>
-      <div class="kachel" title="Neue Karten, die heute dazukommen">
+      <div class="kachel" title={t('Neue Karten, die heute dazukommen', 'New cards added today')}>
         <div class="wert neu">{planHier.neue.length}</div>
-        <div class="label">Neu heute</div>
+        <div class="label">{t('Neu heute', 'New today')}</div>
       </div>
       <div class="kachel">
         <div class="wert">{bereichKarten.length}</div>
-        <div class="label">Karten</div>
+        <div class="label">{t('Karten', 'Cards')}</div>
       </div>
     </div>
 
     {#if faelligHier.length}
-      <button type="button" class="primaer gross" disabled={!brett} onclick={starten}>Training starten ({faelligHier.length})</button>
+      <button type="button" class="primaer gross" disabled={!brett} onclick={starten}>{t('Training starten', 'Start training')} ({faelligHier.length})</button>
     {:else}
       <!-- Kein Knopf, wenn es nichts zu tun gibt: Ein grauer Kasten sagt, wann es weitergeht -->
       <div class="nichtsfaellig" role="status">
-        <strong>{gewaehlt ? `In „${gewaehlt.name}“ ist gerade nichts fällig` : 'Gerade nichts fällig'}</strong>
-        {#if naechsteHier}<span>{naechsteHier}</span>{:else if !kartei.karten.length}<span>Lege zuerst Lernkarten an, wie unten beschrieben.</span>{/if}
+        <strong>{gewaehlt ? t(`In „${gewaehlt.name}“ ist gerade nichts fällig`, `Nothing due in “${nameAnzeige(gewaehlt.name)}” right now`) : t('Gerade nichts fällig', 'Nothing due right now')}</strong>
+        {#if naechsteHier}<span>{naechsteHier}</span>{:else if !kartei.karten.length}<span>{t('Lege zuerst Lernkarten an, wie unten beschrieben.', 'First create cards as described below.')}</span>{/if}
       </div>
     {/if}
     <div class="tageslimit">
       <label>
-        <span>Neue Karten</span>
+        <span>{t('Neue Karten', 'New cards')}</span>
         <select value={kartei.neuProTag} onchange={(e) => kartei.limitSetzen(Number(e.currentTarget.value))}>
           {#each NEU_PRO_TAG_WAHL as n (n)}<option value={n}>{limitText(n)}</option>{/each}
         </select>
       </label>
       <span class="limithilfe">
-        {#if kartei.neuHeute}Heute {kartei.neuHeute} neu gelernt.{/if}
-        {#if planHier.wartend}{planHier.wartend} weitere neue {planHier.wartend === 1 ? 'Karte wartet' : 'Karten warten'} auf die nächsten Tage.{/if}
+        {#if kartei.neuHeute}{t(`Heute ${kartei.neuHeute} neu gelernt.`, `${kartei.neuHeute} new learned today.`)}{/if}
+        {#if planHier.wartend}{t(
+            `${planHier.wartend} weitere neue ${planHier.wartend === 1 ? 'Karte wartet' : 'Karten warten'} auf die nächsten Tage.`,
+            `${planHier.wartend} more new ${planHier.wartend === 1 ? 'card waits' : 'cards wait'} for the next days.`,
+          )}{/if}
       </span>
     </div>
 
     {#if gewaehlt}
       <p class="bereichhilfe">
-        Nur Karten aus „{gewaehlt.name}“.
-        {#if kartei.faellig.length > faelligHier.length}Insgesamt sind {kartei.faellig.length} fällig.{/if}
-        <button type="button" class="link" onclick={() => (bereich = 'alle')}>Alle gemischt trainieren</button>
+        {t(`Nur Karten aus „${gewaehlt.name}“.`, `Only cards from “${nameAnzeige(gewaehlt.name)}”.`)}
+        {#if kartei.faellig.length > faelligHier.length}{t(`Insgesamt sind ${kartei.faellig.length} fällig.`, `${kartei.faellig.length} are due in total.`)}{/if}
+        <button type="button" class="link" onclick={() => (bereich = 'alle')}>{t('Alle gemischt trainieren', 'Train all mixed')}</button>
       </p>
     {:else if bereiche.length > 1}
-      <p class="bereichhilfe">Zugkraft mischt die Karten aller Repertoires und spielt zusammenhängende Linien nacheinander.</p>
+      <p class="bereichhilfe">{t('Zugkraft mischt die Karten aller Repertoires und spielt zusammenhängende Linien nacheinander.', 'Zugkraft mixes the cards of all repertoires and plays connected lines one after another.')}</p>
     {/if}
 
     {#if !kartei.karten.length}
       <div class="leer">
-        <p>Du hast noch keine Lernkarten. So bekommst du welche:</p>
+        <p>{t('Du hast noch keine Lernkarten. So bekommst du welche:', 'You have no cards yet. Here is how to get some:')}</p>
         <ol>
-          <li>Spiele auf dem Brett eine Linie aus deinem Repertoire. Tippe dann unter dem Brett auf „als Weiß“ oder „als Schwarz“.</li>
-          <li>Oder lies unter „Repertoire“ mit „↑ Importieren“ eine PGN-Datei oder eine Lichess-Studie ein.</li>
-          <li>Oder übernimm unter <button type="button" class="link" onclick={zurAnalyse}>Partien → Meistertheorie</button> die Stellungen, in denen du die Theorie verlassen hast. Dafür brauchst du eine Lichess-Anmeldung.</li>
+          <li>{t('Spiele auf dem Brett eine Linie aus deinem Repertoire. Tippe dann unter dem Brett auf „als Weiß“ oder „als Schwarz“.', 'Play a line from your repertoire on the board. Then tap “as White” or “as Black” below the board.')}</li>
+          <li>{t('Oder lies unter „Repertoire“ mit „↑ Importieren“ eine PGN-Datei oder eine Lichess-Studie ein.', 'Or load a PGN file or a Lichess study under “Repertoire” with “↑ Import”.')}</li>
+          <li>
+            {t('Oder übernimm unter', 'Or under')}
+            <button type="button" class="link" onclick={zurAnalyse}>{t('Partien → Meistertheorie', 'Games → Master theory')}</button>
+            {t('die Stellungen, in denen du die Theorie verlassen hast. Dafür brauchst du eine Lichess-Anmeldung.', 'add the positions where you left theory. This needs a Lichess sign-in.')}
+          </li>
         </ol>
         {#if !beispielDa()}
           <div class="beispiel">
-            <p>Erst mal ausprobieren? Das Beispiel legt sieben Karten Italienisch für Weiß an. Mit × unter „Deine Karten“ löschst du es wieder.</p>
-            <button type="button" class="primaer" onclick={() => void beispielAnlegen()}>Beispiel ausprobieren</button>
+            <p>{t('Erst mal ausprobieren? Das Beispiel legt sieben Karten Italienisch für Weiß an. Mit × unter „Deine Karten“ löschst du es wieder.', 'Want to try it first? The example adds seven Italian Game cards for White. Remove it with × under “Your cards”.')}</p>
+            <button type="button" class="primaer" onclick={() => void beispielAnlegen()}>{t('Beispiel ausprobieren', 'Try an example')}</button>
           </div>
         {/if}
       </div>
     {:else}
-      <h3>Deine Karten</h3>
-      <p class="ordnerhilfe">Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor. Mit × löschst du eine ganze Gruppe samt Karten, Zugkraft fragt vorher nach.</p>
+      <h3>{t('Deine Karten', 'Your cards')}</h3>
+      <p class="ordnerhilfe">{t('Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor. Mit × löschst du eine ganze Gruppe samt Karten, Zugkraft fragt vorher nach.', 'With ▶ you practice all cards of a folder, repertoire or chapter, including those not yet due. This way you prepare for a specific opponent. With × you delete a whole group with its cards, Zugkraft asks first.')}</p>
       {#snippet ordnerAnzeigen(o: Ordner, oben = false, imOrdner = false)}
         {@const faellige = o.karten.filter(istWiederholung).length}
         {@const neue = o.karten.filter(istNeu).length}
@@ -578,24 +618,24 @@
           <summary>
             {#if o.ebene === 'mappe'}<span class="mappensymbol" aria-hidden="true">▤</span>{/if}
             {#if o.ebene === 'repertoire'}<span class="farbpunkt" class:schwarz={o.farbe === 'black'}></span>{/if}
-            <span class="ordnername">{o.name}</span>
-            <span class="anzahl">{o.karten.length}{#if faellige}{' · '}<span class="jetzt">{faellige} fällig</span>{/if}{#if neue}{' · '}<span class="neu">{neue} neu</span>{/if}</span>
+            <span class="ordnername">{nameAnzeige(o.name)}</span>
+            <span class="anzahl">{o.karten.length}{#if faellige}{' · '}<span class="jetzt">{faellige} {t('fällig', 'due')}</span>{/if}{#if neue}{' · '}<span class="neu">{neue} {t('neu', 'new')}</span>{/if}</span>
             <button
               type="button"
               class="ueben"
-              title="Alle {o.karten.length} Karten aus {o.name} üben"
+              title={t(`Alle ${o.karten.length} Karten aus ${o.name} üben`, `Practice all ${o.karten.length} cards from ${nameAnzeige(o.name)}`)}
               disabled={!brett}
               onclick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
                 void ordnerUeben(o)
-              }}>▶ Üben</button
+              }}>▶ {t('Üben', 'Practice')}</button
             >
             <button
               type="button"
               class="entfernen"
-              aria-label="{o.name} löschen"
-              title="{o.name} samt Karten löschen"
+              aria-label={t(`${o.name} löschen`, `Delete ${nameAnzeige(o.name)}`)}
+              title={t(`${o.name} samt Karten löschen`, `Delete ${nameAnzeige(o.name)} with its cards`)}
               onclick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
@@ -613,7 +653,7 @@
                 <li>
                   <span class="linie">{frageText(k)}</span>
                   <span class="faellig" class:jetzt={istFaellig(k)}>{faelligText(k)}</span>
-                  <button type="button" class="entfernen" title="Karte entfernen" aria-label="Karte {frageText(k)} → {k.san} entfernen" onclick={() => entfernen(k, o.repertoireId)}>×</button>
+                  <button type="button" class="entfernen" title={t('Karte entfernen', 'Remove card')} aria-label={t(`Karte ${frageText(k)} → ${k.san} entfernen`, `Remove card ${frageText(k)} → ${k.san}`)} onclick={() => entfernen(k, o.repertoireId)}>×</button>
                 </li>
               {/each}
             </ul>
@@ -634,13 +674,13 @@
     </div>
 
     <div class="frage">
-      {#if vorbereitung}<div class="vorbereitung">Gezielt üben: {vorbereitung}</div>{/if}
-      <div class="farbe">Du spielst <strong>{karte.farbe === 'white' ? 'Weiß' : 'Schwarz'}</strong></div>
+      {#if vorbereitung}<div class="vorbereitung">{t('Gezielt üben', 'Targeted practice')}: {nameAnzeige(vorbereitung)}</div>{/if}
+      <div class="farbe">{t('Du spielst', 'You play')} <strong>{farbeText(karte.farbe)}</strong></div>
       {#if karte.eroeffnung}<div class="eroeffnung">{karte.eroeffnung}</div>{/if}
-      {#if herkunft}<div class="herkunft">aus {herkunft}</div>{/if}
+      {#if herkunft}<div class="herkunft">{t('aus', 'from')} {herkunft}</div>{/if}
       <div class="linie gross">{frageText(karte)}</div>
       {#if phase === 'zeigen'}
-        <p class="neuhinweis"><strong>Neuer Zug.</strong> Spiel den grünen Pfeil auf dem Brett nach. Abgefragt wird er am Ende der Runde.</p>
+        <p class="neuhinweis"><strong>{t('Neuer Zug.', 'New move.')}</strong> {t('Spiel den grünen Pfeil auf dem Brett nach. Abgefragt wird er am Ende der Runde.', 'Play the green arrow on the board. You will be asked at the end of the round.')}</p>
       {/if}
     </div>
     {#if anderesRepertoire}<p class="anderes">{anderesRepertoire}</p>{/if}
@@ -648,16 +688,19 @@
     <!-- Status, Erklärung und "Weiter" zeigt die App direkt am Brett -->
     {#if karte.kommentar && phase === 'frage' && korrektur}
       <blockquote class="kommentar">
-        <span class="kommentar-titel">Erklärung zu {karte.san}</span>
+        <span class="kommentar-titel">{t('Erklärung zu', 'Explanation for')} {karte.san}</span>
         {karte.kommentar}
       </blockquote>
     {/if}
 
     <div class="aktionen">
-      <button type="button" onclick={hinweis} disabled={phase !== 'frage' || hinweisGenutzt || korrektur} title="Markiert das Feld, auf dem deine Figur landen soll (Taste H)">Hinweis (H)</button>
-      <button type="button" onclick={abbrechen}>Beenden</button>
+      <button type="button" onclick={hinweis} disabled={phase !== 'frage' || hinweisGenutzt || korrektur} title={t('Markiert das Feld, auf dem deine Figur landen soll (Taste H)', 'Marks the square your piece should go to (key H)')}>{t('Hinweis (H)', 'Hint (H)')}</button>
+      <button type="button" onclick={abbrechen}>{t('Beenden', 'Stop')}</button>
     </div>
-    <p class="hinweistext">Der Hinweis markiert grün, wo deine Figur landen soll, bei einer Rochade die Felder von König und Turm. Mit Hinweis oder nach mehr als {ZOEGERN_SEKUNDEN} Sekunden zählt eine richtige Antwort als schwer. Die Karte kommt dann früher wieder.</p>
+    <p class="hinweistext">{t(
+        `Der Hinweis markiert grün, wo deine Figur landen soll, bei einer Rochade die Felder von König und Turm. Mit Hinweis oder nach mehr als ${ZOEGERN_SEKUNDEN} Sekunden zählt eine richtige Antwort als schwer. Die Karte kommt dann früher wieder.`,
+        `The hint marks in green where your piece should go, for castling the king and rook squares. With a hint or after more than ${ZOEGERN_SEKUNDEN} seconds a correct answer counts as hard. The card then comes back sooner.`,
+      )}</p>
   {/if}
 </section>
 

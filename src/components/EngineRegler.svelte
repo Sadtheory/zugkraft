@@ -3,10 +3,11 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { t } from '../sprache/sprache.svelte'
   import { engine } from '../engine/stockfish.svelte'
 </script>
 
-<label class="regler" title="Stockfish 19 rechnet lokal in deinem Browser">
+<label class="regler" title={t('Stockfish 19 rechnet lokal in deinem Browser', 'Stockfish 19 runs locally in your browser')}>
   <input
     type="checkbox"
     role="switch"

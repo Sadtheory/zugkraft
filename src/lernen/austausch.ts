@@ -3,6 +3,7 @@
 
 import { Chess } from 'chess.js'
 import type { Card } from 'ts-fsrs'
+import { t } from '../sprache/sprache.svelte'
 import { kartenId, kurzeFen, type Farbe, type Kartenquelle, type Lernkarte, type Mappe, type Repertoire } from '../repertoire/typen'
 
 const FORMAT = 'zugkraft-lernkarten'
@@ -89,28 +90,28 @@ function pruefeKarte(roh: unknown): Lernkarte | string {
   const { farbe, san, linie, quelle, eroeffnung, kommentar, fsrs } = roh
   if (!FARBEN.includes(farbe as Farbe)) return 'unbekannte Farbe'
   if (typeof san !== 'string') return 'Zug fehlt'
-  if (!Array.isArray(linie) || !linie.every((z) => typeof z === 'string')) return 'Linie fehlt'
-  if (!istObjekt(fsrs)) return 'Lernstand fehlt'
+  if (!Array.isArray(linie) || !linie.every((z) => typeof z === 'string')) return t('Linie fehlt', 'line missing')
+  if (!istObjekt(fsrs)) return t('Lernstand fehlt', 'progress missing')
 
   // Linie nachspielen und prüfen, ob die richtige Farbe am Zug ist und der Zug legal ist
   const brett = new Chess()
   try {
     for (const z of linie as string[]) brett.move(z)
   } catch {
-    return `Linie ${(linie as string[]).join(' ')} ist nicht legal`
+    return t(`Linie ${(linie as string[]).join(' ')} ist nicht legal`, `line ${(linie as string[]).join(' ')} is not legal`)
   }
-  if ((brett.turn() === 'w' ? 'white' : 'black') !== farbe) return 'falsche Farbe am Zug'
+  if ((brett.turn() === 'w' ? 'white' : 'black') !== farbe) return t('falsche Farbe am Zug', 'wrong side to move')
   const stellung = kurzeFen(brett.fen())
   try {
     brett.move(san)
   } catch {
-    return `Zug ${san} ist in dieser Stellung nicht legal`
+    return t(`Zug ${san} ist in dieser Stellung nicht legal`, `move ${san} is not legal in this position`)
   }
 
   const due = datum(fsrs.due)
-  if (!due) return 'Fälligkeitsdatum fehlt'
+  if (!due) return t('Fälligkeitsdatum fehlt', 'due date missing')
   const lastReview = fsrs.last_review == null ? undefined : (datum(fsrs.last_review) ?? undefined)
-  if (typeof fsrs.state !== 'number' || typeof fsrs.reps !== 'number') return 'Lernstand unvollständig'
+  if (typeof fsrs.state !== 'number' || typeof fsrs.reps !== 'number') return t('Lernstand unvollständig', 'progress incomplete')
 
   return {
     id: kartenId(farbe as Farbe, stellung, san),
@@ -132,13 +133,13 @@ export async function einlesen(datei: File): Promise<Einlesen> {
   try {
     daten = JSON.parse(await datei.text())
   } catch {
-    throw new Error('Die Datei ist kein gültiges JSON.')
+    throw new Error(t('Die Datei ist kein gültiges JSON.', 'The file is not valid JSON.'))
   }
   if (!istObjekt(daten) || daten.format !== FORMAT || !Array.isArray(daten.karten)) {
-    throw new Error('Die Datei ist kein Zugkraft-Kartenexport.')
+    throw new Error(t('Die Datei ist kein Zugkraft-Kartenexport.', 'The file is not a Zugkraft card export.'))
   }
   if (typeof daten.version !== 'number' || daten.version > VERSION) {
-    throw new Error('Die Datei stammt aus einer neueren Version von Zugkraft.')
+    throw new Error(t('Die Datei stammt aus einer neueren Version von Zugkraft.', 'The file comes from a newer version of Zugkraft.'))
   }
 
   const karten: Lernkarte[] = []

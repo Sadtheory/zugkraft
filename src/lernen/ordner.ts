@@ -8,6 +8,7 @@
 import { nachVarianten } from '../training/sitzung'
 import { kapitelVon } from '../repertoire/kapitel'
 import type { Farbe, Lernkarte, Mappe, Repertoire } from '../repertoire/typen'
+import { farbeText, t } from '../sprache/sprache.svelte'
 
 export interface Ordner {
   /** eindeutiger Schlüssel, etwa "white|Sicilian Defense|Najdorf Variation" */
@@ -76,7 +77,7 @@ function einordnen(karte: Lernkarte, alle: Lernkarte[]): [string, string] {
   }
   if (name) {
     const [eroeffnung, ...rest] = name.split(':')
-    return [eroeffnung.trim(), rest.join(':').trim() || 'Hauptlinie']
+    return [eroeffnung.trim(), rest.join(':').trim() || t('Hauptlinie', 'Main line')]
   }
   // Ohne Namen: der erste Zug ist die Eröffnung, die nächsten zwei die Variante.
   // Maßgeblich ist die längste Linie, die diese Karte fortsetzt, damit frühe Karten
@@ -87,7 +88,7 @@ function einordnen(karte: Lernkarte, alle: Lernkarte[]): [string, string] {
     if (k.farbe === karte.farbe && kw.length > w.length && istAnfang(w, kw)) w = kw
   }
   const eroeffnung = zuegeText(w.slice(0, 1), 0)
-  const variante = w.length > 1 ? zuegeText(w.slice(1, 3), 1) : 'Erster Zug'
+  const variante = w.length > 1 ? zuegeText(w.slice(1, 3), 1) : t('Erster Zug', 'First move')
   return [eroeffnung, variante]
 }
 
@@ -100,7 +101,7 @@ export function kartenOrdner(karten: Lernkarte[]): Ordner[] {
     if (!eigene.length) continue
     const farbOrdner: Ordner = {
       schluessel: farbe,
-      name: farbe === 'white' ? 'Weiß' : 'Schwarz',
+      name: farbeText(farbe),
       ebene: 'farbe',
       karten: eigene,
       unterordner: [],
@@ -159,7 +160,7 @@ export function bibliotheksOrdner(mappen: Mappe[], repertoires: Repertoire[], al
         if (liste) liste.push(k)
         else nachKapitel.set(id, [k])
       }
-      unterordner = [...kapitel.map((k) => ({ id: k.id, name: k.name })), { id: '', name: 'Ohne Kapitel' }]
+      unterordner = [...kapitel.map((k) => ({ id: k.id, name: k.name })), { id: '', name: t('Ohne Kapitel', 'No chapter') }]
         .filter((k) => nachKapitel.get(k.id)?.length)
         .map((k) => {
           const kk = nachKapitel.get(k.id)!

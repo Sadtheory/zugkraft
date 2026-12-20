@@ -6,6 +6,7 @@
 
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import { neueKarte } from '../srs/scheduler'
+import { t as uebersetzt } from '../sprache/sprache.svelte'
 import { kurzeFen, type Farbe, type Lernkarte } from './typen'
 import type { Namensliste } from '../lernen/namensbaum'
 
@@ -147,8 +148,13 @@ function bauePartie(token: Token[]): PgnPartie {
       try {
         san = brett.move(t.san).san
       } catch {
-        const wo = aktuell.pfad.length ? `nach ${zugText(aktuell.pfad)}` : 'am Anfang'
-        partie.fehler.push(`${t.san} ${wo} ist nicht legal. Diese Variante wurde ab hier übersprungen.`)
+        const wo = aktuell.pfad.length ? uebersetzt(`nach ${zugText(aktuell.pfad)}`, `after ${zugText(aktuell.pfad)}`) : uebersetzt('am Anfang', 'at the start')
+        partie.fehler.push(
+          uebersetzt(
+            `${t.san} ${wo} ist nicht legal. Diese Variante wurde ab hier übersprungen.`,
+            `${t.san} ${wo} is not legal. This variation was skipped from here.`,
+          ),
+        )
         aktuell = null
         continue
       }

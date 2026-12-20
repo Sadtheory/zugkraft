@@ -3,6 +3,7 @@
 
 import { kurzeFen, type Farbe } from '../repertoire/typen'
 import { zugnummer, type PartieErgebnis } from './partieAnalyse'
+import { farbeText, gebiet, t } from '../sprache/sprache.svelte'
 
 /** Statistik für eine Eröffnungsfamilie mit einer Farbe */
 export interface EroeffnungsStatistik {
@@ -51,7 +52,6 @@ export interface Rueckmeldung {
   zusammenfassung: string
 }
 
-const FARBNAME: Record<Farbe, string> = { white: 'Weiß', black: 'Schwarz' }
 
 function mittel(werte: number[]): number {
   return werte.length ? werte.reduce((a, b) => a + b, 0) / werte.length : 0
@@ -68,17 +68,18 @@ function prozent(punkte: number[]): number {
 
 /** "3 Züge" für "bleibst du 3 Züge in der Theorie" */
 function zuegeText(zuege: number): string {
-  return zuege === 1 ? '1 Zug' : `${runde(zuege).toLocaleString('de-DE')} Züge`
+  return zuege === 1 ? t('1 Zug', '1 move') : `${runde(zuege).toLocaleString(gebiet())} ${t('Züge', 'moves')}`
 }
 
 /** "3 Zügen" für "nach 3 Zügen" */
 function zuegenText(zuege: number): string {
-  return zuege === 1 ? '1 Zug' : `${runde(zuege).toLocaleString('de-DE')} Zügen`
+  return zuege === 1 ? t('1 Zug', '1 move') : `${runde(zuege).toLocaleString(gebiet())} ${t('Zügen', 'moves')}`
 }
 
 /** "deinem 7. Zug" aus dem Index des Halbzugs */
 function eigenerZugText(halbzug: number): string {
-  return `deinem ${Math.floor(halbzug / 2) + 1}. Zug`
+  const n = Math.floor(halbzug / 2) + 1
+  return t(`deinem ${n}. Zug`, `your move ${n}`)
 }
 
 /** Gruppiert die Ergebnisse nach Eröffnungsfamilie und Farbe */
@@ -126,10 +127,14 @@ function wiederkehrendeFehler(ergebnisse: PartieErgebnis[]): WiederkehrenderFehl
   return [...fehler.values()]
     .map((f) => ({
       ...f,
-      text:
-        `${f.eroeffnung} als ${FARBNAME[f.farbe]}: Bei ${eigenerZugText(f.halbzug)} hast du ` +
-        `${f.anzahl === 1 ? 'einmal' : `${f.anzahl}-mal`} ${zugnummer(f.halbzug)} ${f.gespielt} gespielt. ` +
-        `Die Theorie kennt hier vor allem ${f.theorie.join(', ') || 'keinen Hauptzug'}.`,
+      text: t(
+        `${f.eroeffnung} als ${farbeText(f.farbe)}: Bei ${eigenerZugText(f.halbzug)} hast du ` +
+          `${f.anzahl === 1 ? 'einmal' : `${f.anzahl}-mal`} ${zugnummer(f.halbzug)} ${f.gespielt} gespielt. ` +
+          `Die Theorie kennt hier vor allem ${f.theorie.join(', ') || 'keinen Hauptzug'}.`,
+        `${f.eroeffnung} as ${farbeText(f.farbe)}: On ${eigenerZugText(f.halbzug)} you played ` +
+          `${zugnummer(f.halbzug)} ${f.gespielt} ${f.anzahl === 1 ? 'once' : `${f.anzahl} times`}. ` +
+          `Theory mainly knows ${f.theorie.join(', ') || 'no main move'} here.`,
+      ),
     }))
     .sort((a, b) => b.anzahl - a.anzahl || a.halbzug - b.halbzug)
 }
@@ -151,10 +156,14 @@ export function erstelleRueckmeldung(ergebnisse: PartieErgebnis[]): Rueckmeldung
     .slice(0, 3)
     .map((s) => ({
       statistik: s,
-      text:
-        `Als ${FARBNAME[s.farbe]} in der ${s.eroeffnung} bleibst du im Schnitt ${zuegeText(s.mittlereTiefe)} ` +
-        `in der Theorie, in deiner besten Partie ${zuegeText(s.maxTiefe)}. ` +
-        `Du holst hier ${s.punkteProzent} % der Punkte.`,
+      text: t(
+        `Als ${farbeText(s.farbe)} in der ${s.eroeffnung} bleibst du im Schnitt ${zuegeText(s.mittlereTiefe)} ` +
+          `in der Theorie, in deiner besten Partie ${zuegeText(s.maxTiefe)}. ` +
+          `Du holst hier ${s.punkteProzent} % der Punkte.`,
+        `As ${farbeText(s.farbe)} in the ${s.eroeffnung} you stay in theory for ${zuegeText(s.mittlereTiefe)} on average, ` +
+          `${zuegeText(s.maxTiefe)} in your best game. ` +
+          `You score ${s.punkteProzent} % here.`,
+      ),
     }))
 
   // Schwächen: Eröffnungen, in denen ich selbst die Theorie verlasse, frühe Abweichungen zuerst
@@ -164,28 +173,44 @@ export function erstelleRueckmeldung(ergebnisse: PartieErgebnis[]): Rueckmeldung
     .slice(0, 3)
     .map((s) => {
       const haeufigster = fehler.find((f) => f.eroeffnung === s.eroeffnung && f.farbe === s.farbe)
-      const anteil = `${s.eigeneAbweichungen} von ${s.partien} Partie${s.partien === 1 ? '' : 'n'}`
+      const anteil = t(
+        `${s.eigeneAbweichungen} von ${s.partien} Partie${s.partien === 1 ? '' : 'n'}`,
+        `${s.eigeneAbweichungen} of ${s.partien} game${s.partien === 1 ? '' : 's'}`,
+      )
       return {
         statistik: s,
         fehler: haeufigster,
-        text:
-          `Als ${FARBNAME[s.farbe]} in der ${s.eroeffnung} verlässt du in ${anteil} selbst die Theorie, ` +
-          `im Schnitt nach ${zuegenText(s.mittlereTiefe)}. Hier musst du dich verbessern.` +
-          (haeufigster
-            ? ` Lerne vor allem die Stellung vor ${eigenerZugText(haeufigster.halbzug)}: ` +
-              `Statt ${haeufigster.gespielt} spielt man ${haeufigster.theorie[0] ?? 'einen anderen Zug'}.`
-            : ''),
+        text: t(
+          `Als ${farbeText(s.farbe)} in der ${s.eroeffnung} verlässt du in ${anteil} selbst die Theorie, ` +
+            `im Schnitt nach ${zuegenText(s.mittlereTiefe)}. Hier musst du dich verbessern.` +
+            (haeufigster
+              ? ` Lerne vor allem die Stellung vor ${eigenerZugText(haeufigster.halbzug)}: ` +
+                `Statt ${haeufigster.gespielt} spielt man ${haeufigster.theorie[0] ?? 'einen anderen Zug'}.`
+              : ''),
+          `As ${farbeText(s.farbe)} in the ${s.eroeffnung} you leave theory yourself in ${anteil}, ` +
+            `after ${zuegenText(s.mittlereTiefe)} on average. This is where to improve.` +
+            (haeufigster
+              ? ` Above all, learn the position before ${eigenerZugText(haeufigster.halbzug)}: ` +
+                `Instead of ${haeufigster.gespielt}, the move is ${haeufigster.theorie[0] ?? 'a different one'}.`
+              : ''),
+        ),
       }
     })
 
   let zusammenfassung =
     ergebnisse.length === 0
-      ? 'Es gab keine auswertbaren Partien.'
-      : `In ${ergebnisse.length} Partien warst du im Schnitt ${zuegeText(gesamtTiefe)} in der Theorie.`
+      ? t('Es gab keine auswertbaren Partien.', 'There were no games to analyze.')
+      : t(
+          `In ${ergebnisse.length} Partien warst du im Schnitt ${zuegeText(gesamtTiefe)} in der Theorie.`,
+          `In ${ergebnisse.length} games you stayed in theory for ${zuegeText(gesamtTiefe)} on average.`,
+        )
   if (inTheorie.length && nachAbweichung.length) {
-    zusammenfassung +=
-      ` Wenn du in der Theorie bleibst, holst du ${prozent(inTheorie.map((e) => e.punkte))} % der Punkte. ` +
-      `Wenn du sie selbst zuerst verlässt, sind es ${prozent(nachAbweichung.map((e) => e.punkte))} %.`
+    const drin = prozent(inTheorie.map((e) => e.punkte))
+    const raus = prozent(nachAbweichung.map((e) => e.punkte))
+    zusammenfassung += t(
+      ` Wenn du in der Theorie bleibst, holst du ${drin} % der Punkte. Wenn du sie selbst zuerst verlässt, sind es ${raus} %.`,
+      ` When you stay in theory you score ${drin} %. When you leave it first, it is ${raus} %.`,
+    )
   }
 
   return {

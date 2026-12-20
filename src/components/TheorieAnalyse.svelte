@@ -4,6 +4,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { farbeText, gebiet, mehrzahl, t } from '../sprache/sprache.svelte'
   import { bibliothek } from '../lernen/bibliothek.svelte'
   import { partien } from '../lichess/api'
   import { anmeldung } from '../lichess/anmeldung.svelte'
@@ -104,26 +105,23 @@
       const eigene = karten.filter((k) => k.farbe === farbe)
       if (eigene.length) neu += (await bibliothek.linienAufnehmen((await bibliothek.standard(farbe)).id, eigene)).neu
     }
-    kartenMeldung = `${neu} neue Lernkarte${neu === 1 ? '' : 'n'} im Training.`
+    kartenMeldung = t(`${neu} neue Lernkarte${neu === 1 ? '' : 'n'} im Training.`, `${mehrzahl(neu, '', '', 'new card', 'new cards')} in training.`)
   }
 
   function zahl(wert: number): string {
-    return wert.toLocaleString('de-DE', { maximumFractionDigits: 1 })
+    return wert.toLocaleString(gebiet(), { maximumFractionDigits: 1 })
   }
 </script>
 
 <section>
   <div class="kopf">
-    <h2>Gegen die Meistertheorie</h2>
+    <h2>{t('Gegen die Meistertheorie', 'Against master theory')}</h2>
     {#if anmeldung.benutzerId}
       <div class="steuerung">
-        <select bind:value={anzahl} disabled={laeuft} aria-label="Anzahl Partien">
-          <option value={20}>20 Partien</option>
-          <option value={30}>30 Partien</option>
-          <option value={50}>50 Partien</option>
-          <option value={100}>100 Partien</option>
+        <select bind:value={anzahl} disabled={laeuft} aria-label={t('Anzahl Partien', 'Number of games')}>
+          {#each [20, 30, 50, 100] as n (n)}<option value={n}>{n} {t('Partien', 'games')}</option>{/each}
         </select>
-        <button type="button" onclick={starten} disabled={laeuft}>{rueckmeldung ? 'Neu' : 'Auswerten'}</button>
+        <button type="button" onclick={starten} disabled={laeuft}>{rueckmeldung ? t('Neu', 'Again') : t('Auswerten', 'Analyze')}</button>
       </div>
     {/if}
   </div>
@@ -131,85 +129,85 @@
   {#if !anmeldung.benutzerId}
     <div class="leer" style="padding-top: 0">
       <div class="symbol">♜</div>
-      <p>Melde dich mit Lichess an. Zugkraft prüft dann deine letzten Partien gegen die Meistertheorie und sagt dir, wo du sicher bist und woran du arbeiten solltest.</p>
-      <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>Mit Lichess anmelden</button>
+      <p>{t('Melde dich mit Lichess an. Zugkraft prüft dann deine letzten Partien gegen die Meistertheorie und sagt dir, wo du sicher bist und woran du arbeiten solltest.', 'Sign in with Lichess. Zugkraft then checks your recent games against master theory and tells you where you are solid and what to work on.')}</p>
+      <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>{t('Mit Lichess anmelden', 'Sign in with Lichess')}</button>
     </div>
   {:else}
     {#if laeuft}
       <div class="lade">
         {#if fortschritt}
           <div class="ladetext">
-            <span>Partie {fortschritt.partie} von {fortschritt.partienGesamt}</span>
-            <span class="leise">{anfragen} Stellungen abgefragt</span>
+            <span>{t('Partie', 'Game')} {fortschritt.partie} {t('von', 'of')} {fortschritt.partienGesamt}</span>
+            <span class="leise">{anfragen} {t('Stellungen abgefragt', 'positions checked')}</span>
           </div>
           <div class="leiste"><div style:width="{(100 * fortschritt.partie) / fortschritt.partienGesamt}%"></div></div>
         {:else}
-          <div class="ladetext"><span>Lade deine Partien von Lichess …</span></div>
+          <div class="ladetext"><span>{t('Lade deine Partien von Lichess …', 'Loading your games from Lichess …')}</span></div>
           <div class="leiste unbestimmt"><div></div></div>
         {/if}
-        <p class="hinweis">Lichess erlaubt nur eine Anfrage nach der anderen. Beim ersten Mal dauert das ein paar Minuten, danach geht es schnell.</p>
+        <p class="hinweis">{t('Lichess erlaubt nur eine Anfrage nach der anderen. Beim ersten Mal dauert das ein paar Minuten, danach geht es schnell.', 'Lichess allows only one request at a time. The first run takes a few minutes, after that it is quick.')}</p>
       </div>
     {/if}
 
     {#if fehler}
-      <p class="fehler">Die Auswertung ist fehlgeschlagen: {fehler}</p>
+      <p class="fehler">{t('Die Auswertung ist fehlgeschlagen', 'The analysis failed')}: {fehler}</p>
     {/if}
 
     {#if rueckmeldung}
       <div class="kacheln">
         <div class="kachel">
           <div class="wert">{rueckmeldung.partien}</div>
-          <div class="label">Partien</div>
+          <div class="label">{t('Partien', 'Games')}</div>
         </div>
         <div class="kachel">
           <div class="wert">{zahl(rueckmeldung.mittlereTiefe)}</div>
-          <div class="label">Ø Züge in Theorie</div>
+          <div class="label">{t('Ø Züge in Theorie', 'Ø moves in theory')}</div>
         </div>
         <div class="kachel">
           <div class="wert gut">{rueckmeldung.punkteInTheorie ?? '–'}<small>%</small></div>
-          <div class="label">Punkte in Theorie</div>
+          <div class="label">{t('Punkte in Theorie', 'Score in theory')}</div>
         </div>
         <div class="kachel">
           <div class="wert schlecht">{rueckmeldung.punkteNachEigenerAbweichung ?? '–'}<small>%</small></div>
-          <div class="label">nach eigener Abweichung</div>
+          <div class="label">{t('nach eigener Abweichung', 'after own deviation')}</div>
         </div>
       </div>
 
       <p class="zusammenfassung">{rueckmeldung.zusammenfassung}</p>
       {#if rueckmeldung.tiefste}
-        <p class="leise">Am weitesten warst du mit {zahl(rueckmeldung.tiefste.zuege)} Zügen in der {rueckmeldung.tiefste.variante}.</p>
+        <p class="leise">{t(`Am weitesten warst du mit ${zahl(rueckmeldung.tiefste.zuege)} Zügen in der ${rueckmeldung.tiefste.variante}.`, `Your deepest game reached ${zahl(rueckmeldung.tiefste.zuege)} moves in the ${rueckmeldung.tiefste.variante}.`)}</p>
       {/if}
 
-      <h3><span class="marker gut"></span>Hier bist du gut</h3>
+      <h3><span class="marker gut"></span>{t('Hier bist du gut', 'Your strengths')}</h3>
       {#if rueckmeldung.staerken.length}
         {#each rueckmeldung.staerken as h (h.text)}
           <article class="hinweiskarte gut">
-            <div class="titel">{h.statistik.eroeffnung} <span class="farbe">{h.statistik.farbe === 'white' ? 'Weiß' : 'Schwarz'}</span></div>
+            <div class="titel">{h.statistik.eroeffnung} <span class="farbe">{farbeText(h.statistik.farbe)}</span></div>
             <p>{h.text}</p>
           </article>
         {/each}
       {:else}
-        <p class="leise">Noch keine Eröffnung, die du mehrfach sicher bis tief in die Theorie spielst.</p>
+        <p class="leise">{t('Noch keine Eröffnung, die du mehrfach sicher bis tief in die Theorie spielst.', 'No opening yet that you play deep into theory several times.')}</p>
       {/if}
 
-      <h3><span class="marker schlecht"></span>Darin musst du dich verbessern</h3>
+      <h3><span class="marker schlecht"></span>{t('Darin musst du dich verbessern', 'What to improve')}</h3>
       {#if rueckmeldung.schwaechen.length}
         {#each rueckmeldung.schwaechen as h (h.text)}
           <article class="hinweiskarte schlecht">
-            <div class="titel">{h.statistik.eroeffnung} <span class="farbe">{h.statistik.farbe === 'white' ? 'Weiß' : 'Schwarz'}</span></div>
+            <div class="titel">{h.statistik.eroeffnung} <span class="farbe">{farbeText(h.statistik.farbe)}</span></div>
             <p>{h.text}</p>
             {#if h.fehler}
-              <button type="button" class="klein" onclick={() => zeigeFehler(h.fehler!)}>Auf dem Brett zeigen</button>
+              <button type="button" class="klein" onclick={() => zeigeFehler(h.fehler!)}>{t('Auf dem Brett zeigen', 'Show on the board')}</button>
             {/if}
           </article>
         {/each}
       {:else}
-        <p class="leise">Du hast in diesen Partien nie als Erste die Theorie verlassen. Sehr gut!</p>
+        <p class="leise">{t('Du hast in diesen Partien nie als Erste die Theorie verlassen. Sehr gut!', 'You never left theory first in these games. Well done!')}</p>
       {/if}
 
       {#if rueckmeldung.fehler.length}
         {@const offen = rueckmeldung.fehler.filter((f) => f.theorie[0] && !inKartei(f))}
-        <h3><span class="marker"></span>Deine häufigsten Abweichungen</h3>
+        <h3><span class="marker"></span>{t('Deine häufigsten Abweichungen', 'Your most frequent deviations')}</h3>
         <ul class="fehlerliste">
           {#each rueckmeldung.fehler as f (f.fen + f.gespielt)}
             <li>
@@ -224,19 +222,19 @@
               </button>
               {#if f.theorie[0]}
                 {#if inKartei(f)}
-                  <span class="gelernt">✓ im Training</span>
+                  <span class="gelernt">✓ {t('im Training', 'in training')}</span>
                 {:else}
-                  <button type="button" class="lernen" onclick={() => lernen([f])}>+ Lernkarte</button>
+                  <button type="button" class="lernen" onclick={() => lernen([f])}>+ {t('Lernkarte', 'Card')}</button>
                 {/if}
               {/if}
             </li>
           {/each}
         </ul>
         {#if offen.length > 1}
-          <button type="button" class="primaer alle" onclick={() => lernen(offen)}>Alle {offen.length} als Lernkarten übernehmen</button>
+          <button type="button" class="primaer alle" onclick={() => lernen(offen)}>{t(`Alle ${offen.length} als Lernkarten übernehmen`, `Add all ${offen.length} as cards`)}</button>
         {/if}
         {#if kartenMeldung}<p class="meldung">{kartenMeldung}</p>{/if}
-        <p class="hinweis">Klick auf eine Abweichung. Auf dem Brett zeigt ein grüner Pfeil den Theoriezug und ein roter deinen Zug. Als Lernkarte übt das Training den Theoriezug.</p>
+        <p class="hinweis">{t('Klick auf eine Abweichung. Auf dem Brett zeigt ein grüner Pfeil den Theoriezug und ein roter deinen Zug. Als Lernkarte übt das Training den Theoriezug.', 'Click a deviation. On the board a green arrow shows the theory move and a red one your move. As a card, training practices the theory move.')}</p>
       {/if}
     {/if}
   {/if}

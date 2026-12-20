@@ -3,6 +3,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { mehrzahl, t } from '../sprache/sprache.svelte'
   import { anmeldung } from '../lichess/anmeldung.svelte'
   import { studienVon, LichessFehler, type Sichtbarkeit, type StudienInfo } from '../lichess/api'
   import { anLichessSenden, studienLinkVon, type SendeErgebnis } from '../lichess/studieSenden'
@@ -24,7 +25,7 @@
     schliessen: () => void
   } = $props()
 
-  const FARBNAME: Record<Farbe, string> = { white: 'Weiß', black: 'Schwarz' }
+  const FARBNAME: Record<Farbe, string> = { white: t('Weiß', 'White'), black: t('Schwarz', 'Black') }
 
   let art = $state<'neu' | 'bestehend'>('neu')
   // Der Vorschlag hängt am Titel, kann aber frei geändert werden
@@ -46,7 +47,7 @@
         studien = liste
         gewaehlt = liste[0]?.id ?? ''
       })
-      .catch((e) => (fehler = `Deine Studien ließen sich nicht laden: ${(e as Error).message}`))
+      .catch((e) => (fehler = t(`Deine Studien ließen sich nicht laden: ${(e as Error).message}`, `Could not load your studies: ${(e as Error).message}`)))
   })
 
   async function senden() {
@@ -55,20 +56,20 @@
     laeuft = true
     try {
       const kapitel = kapitelAlsPgn(wurzel(), await ladeNamensliste(), { titel, farbe })
-      if (!kapitel.length) throw new Error('Es gibt noch keine Linien zum Senden.')
+      if (!kapitel.length) throw new Error(t('Es gibt noch keine Linien zum Senden.', 'There are no lines to send yet.'))
       const studie = studien?.find((s) => s.id === gewaehlt)
       const ziel =
         art === 'neu'
           ? { art: 'neu' as const, name: name.trim() || titel, sichtbarkeit }
           : { art: 'bestehend' as const, id: gewaehlt, name: studie?.name ?? gewaehlt }
-      if (ziel.art === 'bestehend' && !ziel.id) throw new Error('Wähle eine Studie aus.')
-      ergebnis = await anLichessSenden(anmeldung.token, kapitel, farbe, ziel, (t) => (fortschritt = t))
+      if (ziel.art === 'bestehend' && !ziel.id) throw new Error(t('Wähle eine Studie aus.', 'Choose a study.'))
+      ergebnis = await anLichessSenden(anmeldung.token, kapitel, farbe, ziel, (text) => (fortschritt = text))
     } catch (e) {
       fehler =
         e instanceof LichessFehler && e.status === 429
-          ? 'Lichess bittet um eine Pause. Versuch es in einer Minute noch einmal.'
+          ? t('Lichess bittet um eine Pause. Versuch es in einer Minute noch einmal.', 'Lichess asks for a break. Try again in a minute.')
           : e instanceof LichessFehler && (e.status === 401 || e.status === 403)
-            ? 'Lichess erlaubt das nicht. Melde dich neu an und erlaube Zugkraft, Studien anzulegen.'
+            ? t('Lichess erlaubt das nicht. Melde dich neu an und erlaube Zugkraft, Studien anzulegen.', 'Lichess does not allow this. Sign in again and allow Zugkraft to create studies.')
             : (e as Error).message
     } finally {
       laeuft = false
@@ -77,67 +78,70 @@
   }
 </script>
 
-<div class="studie" role="region" aria-label="An Lichess-Studie senden">
+<div class="studie" role="region" aria-label={t('An Lichess-Studie senden', 'Send to a Lichess study')}>
   <div class="kopf">
-    <h3>An Lichess-Studie senden</h3>
-    <button type="button" class="schliessen" onclick={schliessen} aria-label="Schließen">×</button>
+    <h3>{t('An Lichess-Studie senden', 'Send to a Lichess study')}</h3>
+    <button type="button" class="schliessen" onclick={schliessen} aria-label={t('Schließen', 'Close')}>×</button>
   </div>
 
   {#if !anmeldung.token}
-    <p>Melde dich bei Lichess an, dann legt Zugkraft die Studie für dich an.</p>
-    <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>Mit Lichess anmelden</button>
+    <p>{t('Melde dich bei Lichess an, dann legt Zugkraft die Studie für dich an.', 'Sign in with Lichess and Zugkraft creates the study for you.')}</p>
+    <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>{t('Mit Lichess anmelden', 'Sign in with Lichess')}</button>
   {:else if !anmeldung.darfStudienSchreiben}
     <p>
-      Deine Anmeldung erlaubt Zugkraft bisher nur, Studien zu lesen. Melde dich einmal neu an und bestätige bei Lichess, dass
-      Zugkraft Studien anlegen darf. Danach musst du die Vorschau noch einmal öffnen.
+      {t(
+        'Deine Anmeldung erlaubt Zugkraft bisher nur, Studien zu lesen. Melde dich einmal neu an und bestätige bei Lichess, dass Zugkraft Studien anlegen darf. Danach musst du die Vorschau noch einmal öffnen.',
+        'Your sign-in only lets Zugkraft read studies so far. Sign in again once and confirm on Lichess that Zugkraft may create studies. Then open the preview again.',
+      )}
     </p>
-    <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>Neu anmelden</button>
+    <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>{t('Neu anmelden', 'Sign in again')}</button>
   {:else if ergebnis}
-    <p class="gut">Fertig. Zugkraft hat {ergebnis.studien.reduce((n, s) => n + s.kapitel, 0)} Kapitel gesendet.</p>
+    {@const gesendet = ergebnis.studien.reduce((n, s) => n + s.kapitel, 0)}
+    <p class="gut">{t(`Fertig. Zugkraft hat ${gesendet} Kapitel gesendet.`, `Done. Zugkraft sent ${gesendet} ${gesendet === 1 ? 'chapter' : 'chapters'}.`)}</p>
     <ul class="links">
       {#each ergebnis.studien as s (s.id)}
-        <li><a href={studienLinkVon(s.id)} target="_blank" rel="noopener">{s.name}</a> · {s.kapitel} Kapitel</li>
+        <li><a href={studienLinkVon(s.id)} target="_blank" rel="noopener">{s.name}</a> · {mehrzahl(s.kapitel, 'Kapitel', 'Kapitel', 'chapter', 'chapters')}</li>
       {/each}
     </ul>
-    {#if ergebnis.warnung}<p class="leise">Hinweis von Lichess: {ergebnis.warnung}</p>{/if}
+    {#if ergebnis.warnung}<p class="leise">{t('Hinweis von Lichess', 'Note from Lichess')}: {ergebnis.warnung}</p>{/if}
   {:else}
-    <div class="wahl" role="radiogroup" aria-label="Ziel">
-      <label><input type="radio" bind:group={art} value="neu" disabled={laeuft} /> Neue Studie</label>
-      <label><input type="radio" bind:group={art} value="bestehend" disabled={laeuft} /> In eine bestehende Studie</label>
+    <div class="wahl" role="radiogroup" aria-label={t('Ziel', 'Target')}>
+      <label><input type="radio" bind:group={art} value="neu" disabled={laeuft} /> {t('Neue Studie', 'New study')}</label>
+      <label><input type="radio" bind:group={art} value="bestehend" disabled={laeuft} /> {t('In eine bestehende Studie', 'Into an existing study')}</label>
     </div>
 
     {#if art === 'neu'}
       <label class="feld">
-        <span>Name</span>
+        <span>{t('Name', 'Name')}</span>
         <input type="text" bind:value={name} maxlength="100" disabled={laeuft} />
       </label>
       <label class="feld">
-        <span>Sichtbarkeit</span>
+        <span>{t('Sichtbarkeit', 'Visibility')}</span>
         <select bind:value={sichtbarkeit} disabled={laeuft}>
-          <option value="private">Privat, nur du</option>
-          <option value="unlisted">Nicht gelistet, wer den Link hat</option>
-          <option value="public">Öffentlich</option>
+          <option value="private">{t('Privat, nur du', 'Private, only you')}</option>
+          <option value="unlisted">{t('Nicht gelistet, wer den Link hat', 'Unlisted, anyone with the link')}</option>
+          <option value="public">{t('Öffentlich', 'Public')}</option>
         </select>
       </label>
-      <p class="leise">Jede Eröffnung wird ein Kapitel. Mehr als {KAPITEL_JE_STUDIE - 1} Kapitel verteilt Zugkraft auf mehrere Studien.</p>
+      <p class="leise">{t(`Jede Eröffnung wird ein Kapitel. Mehr als ${KAPITEL_JE_STUDIE - 1} Kapitel verteilt Zugkraft auf mehrere Studien.`, `Each opening becomes a chapter. More than ${KAPITEL_JE_STUDIE - 1} chapters are spread over several studies.`)}</p>
     {:else}
       <label class="feld">
-        <span>Studie</span>
+        <span>{t('Studie', 'Study')}</span>
         {#if studien}
           <select bind:value={gewaehlt} disabled={laeuft || !studien.length}>
             {#each studien as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
           </select>
         {:else}
-          <span class="leise">Lade deine Studien …</span>
+          <span class="leise">{t('Lade deine Studien …', 'Loading your studies …')}</span>
         {/if}
       </label>
-      {#if studien && !studien.length}<p class="leise">Du hast noch keine Studien.</p>{/if}
-      <p class="leise">Die Kapitel kommen zu den vorhandenen dazu. Eine Studie fasst höchstens {KAPITEL_JE_STUDIE} Kapitel.</p>
+      {#if studien && !studien.length}<p class="leise">{t('Du hast noch keine Studien.', 'You have no studies yet.')}</p>{/if}
+      <p class="leise">{t(`Die Kapitel kommen zu den vorhandenen dazu. Eine Studie fasst höchstens ${KAPITEL_JE_STUDIE} Kapitel.`, `The chapters are added to the existing ones. A study holds at most ${KAPITEL_JE_STUDIE} chapters.`)}</p>
     {/if}
 
     {#if fehler}<p class="schlecht">{fehler}</p>{/if}
     <button type="button" class="primaer" disabled={laeuft} onclick={senden}>
-      {laeuft ? fortschritt || 'Sende …' : 'An Lichess senden'}
+      {laeuft ? fortschritt || t('Sende …', 'Sending …') : t('An Lichess senden', 'Send to Lichess')}
     </button>
   {/if}
 </div>

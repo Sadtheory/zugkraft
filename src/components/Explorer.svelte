@@ -3,6 +3,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { gebiet, t } from '../sprache/sprache.svelte'
   import { explorer, type ExplorerAntwort } from '../lichess/api'
   import { anmeldung } from '../lichess/anmeldung.svelte'
 
@@ -57,33 +58,33 @@
   }
 
   function kurz(n: number): string {
-    if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Mio.`
-    if (n >= 10_000) return `${Math.round(n / 1000).toLocaleString('de-DE')} Tsd.`
-    return n.toLocaleString('de-DE')
+    if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString(gebiet(), { maximumFractionDigits: 1 })} ${t('Mio.', 'M')}`
+    if (n >= 10_000) return `${Math.round(n / 1000).toLocaleString(gebiet())} ${t('Tsd.', 'k')}`
+    return n.toLocaleString(gebiet())
   }
 </script>
 
 <section>
   <div class="kopf">
-    <h2>Häufigste Züge</h2>
-    <div class="umschalter" role="group" aria-label="Datenbank">
+    <h2>{t('Häufigste Züge', 'Most played moves')}</h2>
+    <div class="umschalter" role="group" aria-label={t('Datenbank', 'Database')}>
       <button type="button" class:aktiv={datenbank === 'lichess'} onclick={() => (datenbank = 'lichess')}>Lichess</button>
-      <button type="button" class:aktiv={datenbank === 'masters'} onclick={() => (datenbank = 'masters')}>Meister</button>
+      <button type="button" class:aktiv={datenbank === 'masters'} onclick={() => (datenbank = 'masters')}>{t('Meister', 'Masters')}</button>
     </div>
   </div>
 
   {#if !anmeldung.token}
-    <p class="leise">Melde dich mit Lichess an, um die häufigsten Züge in jeder Stellung zu sehen.</p>
+    <p class="leise">{t('Melde dich mit Lichess an, um die häufigsten Züge in jeder Stellung zu sehen.', 'Sign in with Lichess to see the most played moves in every position.')}</p>
   {:else if fehler}
-    <p class="fehler">Opening Explorer nicht erreichbar: {fehler}</p>
+    <p class="fehler">{t('Opening Explorer nicht erreichbar', 'Opening Explorer unreachable')}: {fehler}</p>
   {:else if !daten}
-    <p class="leise">Lade …</p>
+    <p class="leise">{t('Lade …', 'Loading …')}</p>
   {:else}
     {#if daten.opening}
       <p class="eroeffnung"><span class="eco">{daten.opening.eco}</span>{daten.opening.name}</p>
     {/if}
     {#if daten.moves.length === 0}
-      <p class="leise">Keine Partien in dieser Stellung.</p>
+      <p class="leise">{t('Keine Partien in dieser Stellung.', 'No games in this position.')}</p>
     {:else}
       <ul class="zuege">
         {#each daten.moves.slice(0, 10) as zug (zug.uci)}
@@ -94,11 +95,11 @@
               class="zeile"
               onclick={() => zugSpielen?.(zug.san)}
               disabled={gesperrt || !zugSpielen}
-              title={gesperrt ? 'Während des Trainings gesperrt' : `${zug.san} auf dem Brett spielen`}
+              title={gesperrt ? t('Während des Trainings gesperrt', 'Locked during training') : t(`${zug.san} auf dem Brett spielen`, `Play ${zug.san} on the board`)}
             >
             <span class="san">{zug.san}</span>
             <span class="anzahl">{kurz(gesamt)}</span>
-            <span class="balken" title="Weiß {Math.round(anteil(zug.white, gesamt))} %, Remis {Math.round(anteil(zug.draws, gesamt))} %, Schwarz {Math.round(anteil(zug.black, gesamt))} %">
+            <span class="balken" title="{t('Weiß', 'White')} {Math.round(anteil(zug.white, gesamt))} %, {t('Remis', 'Draw')} {Math.round(anteil(zug.draws, gesamt))} %, {t('Schwarz', 'Black')} {Math.round(anteil(zug.black, gesamt))} %">
               <span class="w" style:width="{anteil(zug.white, gesamt)}%">{anteil(zug.white, gesamt) >= 15 ? `${Math.round(anteil(zug.white, gesamt))}%` : ''}</span>
               <span class="d" style:width="{anteil(zug.draws, gesamt)}%">{anteil(zug.draws, gesamt) >= 15 ? `${Math.round(anteil(zug.draws, gesamt))}%` : ''}</span>
               <span class="b" style:width="{anteil(zug.black, gesamt)}%">{anteil(zug.black, gesamt) >= 15 ? `${Math.round(anteil(zug.black, gesamt))}%` : ''}</span>

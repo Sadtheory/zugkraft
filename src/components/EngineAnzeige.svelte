@@ -4,6 +4,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { t } from '../sprache/sprache.svelte'
   import type Schachbrett from './Schachbrett.svelte'
   import { bewertungText, engine, MAX_TIEFE, weissAnteil, type EngineLinie } from '../engine/stockfish.svelte'
 
@@ -47,29 +48,29 @@
 </script>
 
 {#if engine.an}
-  <section class="engine" aria-label="Stockfish-Analyse">
+  <section class="engine" aria-label={t('Stockfish-Analyse', 'Stockfish analysis')}>
     {#if gesperrt}
-      <p class="hinweis">Während des Trainings pausiert, damit sie dir nichts verrät.</p>
+      <p class="hinweis">{t('Während des Trainings pausiert, damit sie dir nichts verrät.', 'Paused during training so it gives nothing away.')}</p>
     {:else if engine.zustand === 'fehler'}
       <p class="hinweis schlecht">{engine.fehler}</p>
     {:else if engine.zustand === 'laedt' || !engine.fen}
-      <p class="hinweis">Stockfish 19 wird geladen …</p>
+      <p class="hinweis">{t('Stockfish 19 wird geladen …', 'Loading Stockfish 19 …')}</p>
     {:else if engine.partieVorbei}
-      <p class="hinweis">Die Partie ist vorbei, hier gibt es nichts mehr zu rechnen.</p>
+      <p class="hinweis">{t('Die Partie ist vorbei, hier gibt es nichts mehr zu rechnen.', 'The game is over, there is nothing left to calculate.')}</p>
     {:else if !engine.linien.length}
-      <p class="hinweis">Stockfish rechnet …</p>
+      <p class="hinweis">{t('Stockfish rechnet …', 'Stockfish is thinking …')}</p>
     {:else}
       <div class="kopf">
         <strong class="wert" class:weiss={weissAnteil(beste?.bewertung) >= 0.5}>{beste ? bewertungText(beste.bewertung) : ''}</strong>
-        <span class="balken" title="Gewinnchancen aus Sicht von Weiß">
+        <span class="balken" title={t('Gewinnchancen aus Sicht von Weiß', 'Winning chances from White’s view')}>
           <span class="weissteil" style:width="{weissAnteil(beste?.bewertung) * 100}%"></span>
         </span>
-        <span class="tiefe" title="Suchtiefe in Halbzügen">Tiefe {engine.tiefe}{engine.tiefe < MAX_TIEFE ? '' : ' ✓'}</span>
+        <span class="tiefe" title={t('Suchtiefe in Halbzügen', 'Search depth in plies')}>{t('Tiefe', 'Depth')} {engine.tiefe}{engine.tiefe < MAX_TIEFE ? '' : ' ✓'}</span>
       </div>
       <ul>
         {#each engine.linien as linie, i (i)}
           <li>
-            <button type="button" onclick={() => spielen(linie)} title="{linie.zuege[0]} auf dem Brett spielen">
+            <button type="button" onclick={() => spielen(linie)} title={t(`${linie.zuege[0]} auf dem Brett spielen`, `Play ${linie.zuege[0]} on the board`)}>
               <span class="eval">{bewertungText(linie.bewertung)}</span>
               <span class="zuege">{linieText(linie)}</span>
             </button>

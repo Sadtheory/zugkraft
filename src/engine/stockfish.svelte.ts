@@ -6,6 +6,7 @@
 // Linien in SAN mit einer Bewertung aus Sicht von Weiß.
 
 import { Chess } from 'chess.js'
+import { gebiet, t } from '../sprache/sprache.svelte'
 
 const ENGINE_URL = `${import.meta.env.BASE_URL}engine/stockfish-19-lite-single.js`
 const SPEICHER_AN = 'zugkraft.engine.an'
@@ -132,13 +133,13 @@ class Engine {
       try {
         worker = new Worker(ENGINE_URL)
       } catch (f) {
-        this.scheitern(`Die Engine ließ sich nicht starten: ${(f as Error).message}`)
+        this.scheitern(t(`Die Engine ließ sich nicht starten: ${(f as Error).message}`, `The engine could not start: ${(f as Error).message}`))
         scheitern(f)
         return
       }
       this.worker = worker
       worker.onerror = (e) => {
-        this.scheitern(`Die Engine ist abgestürzt: ${e.message || 'unbekannter Fehler'}`)
+        this.scheitern(t(`Die Engine ist abgestürzt: ${e.message || 'unbekannter Fehler'}`, `The engine crashed: ${e.message || 'unknown error'}`))
         scheitern(e)
       }
       worker.onmessage = (e: MessageEvent<string>) => {
@@ -234,7 +235,7 @@ function alsSan(fen: string, uci: string[]): string[] {
 export function bewertungText(b: Bewertung): string {
   if (b.matt !== undefined) return b.matt === 0 ? '#' : `${b.matt > 0 ? '' : '−'}#${Math.abs(b.matt)}`
   const bauern = (b.cp ?? 0) / 100
-  const text = Math.abs(bauern).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const text = Math.abs(bauern).toLocaleString(gebiet(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return bauern > 0 ? `+${text}` : bauern < 0 ? `−${text}` : text
 }
 
