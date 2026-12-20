@@ -14,6 +14,8 @@ export interface Testkarte {
   eroeffnung?: string
   kommentar?: string
   faellig?: Date
+  /** schon einmal geübt: kommt als Wiederholung und wird sofort abgefragt, ohne Vorstellen */
+  gelernt?: boolean
 }
 
 /** Macht aus einer Linie alle Karten einer Farbe, wie beim Speichern auf dem Brett */
@@ -63,7 +65,7 @@ export async function lichessNachstellen(page: Page, partien?: ReturnType<typeof
  * Die Zahl ändert sich auch mitten im Test, sobald die Minute wechselt.
  */
 export function trainingsReiter(page: Page) {
-  return page.getByRole('navigation', { name: 'Ansicht wählen' }).getByRole('button', { name: /^Training( \d+)?$/ })
+  return page.getByRole('navigation', { name: 'Ansicht wählen' }).getByRole('button', { name: /^Training( \d+)?( \+\d+)?$/ })
 }
 
 /** Öffnet die App mit leerer Kartei */
@@ -87,14 +89,16 @@ export async function kartenImportieren(page: Page, karten: Testkarte[]) {
       kommentar: k.kommentar,
       fsrs: {
         due: (k.faellig ?? new Date(Date.now() - 60_000)).toISOString(),
-        stability: 0,
-        difficulty: 0,
+        stability: k.gelernt ? 3 : 0,
+        difficulty: k.gelernt ? 5 : 0,
         elapsed_days: 0,
-        scheduled_days: 0,
+        scheduled_days: k.gelernt ? 3 : 0,
         learning_steps: 0,
-        reps: 0,
+        reps: k.gelernt ? 1 : 0,
         lapses: 0,
-        state: 0,
+        // 2 ist "Review" in ts-fsrs, 0 eine neue Karte
+        state: k.gelernt ? 2 : 0,
+        ...(k.gelernt ? { last_review: new Date(Date.now() - 3 * 86_400_000).toISOString() } : {}),
       },
     })),
   }
@@ -153,7 +157,13 @@ export async function linieSpeichern(page: Page, linie: string[], farbe: Farbe) 
 /** Wartet, bis die Linie vorgespielt ist und das Training einen Zug erwartet */
 export async function warteAufFrage(page: Page, frage: string) {
   await expect(page.locator('.frage .linie')).toHaveText(frage)
-  await expect(page.locator('.trainingsstatus')).toHaveText(/^(Was spielst du hier|Spiele jetzt)/)
+  await expect(page.locator('.trainingsstatus')).toHaveText(/^(Was spielst du hier|Spiele jetzt|Neuer Zug)/)
+}
+
+/** Wartet, bis eine neue Karte ihren Zug als Pfeil zeigt */
+export async function warteAufNeu(page: Page, frage: string, san: string) {
+  await expect(page.locator('.frage .linie')).toHaveText(frage)
+  await expect(page.locator('.trainingsstatus')).toHaveText(`Neuer Zug: Spiel ${san} nach.`)
 }
 
 /** Nimmt den Fokus von Knöpfen, damit Tasten bei der App ankommen */

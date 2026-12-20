@@ -2,8 +2,31 @@
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
 import type { Lernkarte } from '../repertoire/typen'
-import { faelligeKarten, istNeu } from '../srs/scheduler'
+import { istNeu } from '../srs/scheduler'
+import { heuteDran, NEU_PRO_TAG_STANDARD, tagesplan, tagVon } from '../srs/tagesplan'
 import { alleKarten, karteLoeschen, kartenLoeschen, kartenSpeichern } from '../speicher/db'
+
+const LIMIT_SCHLUESSEL = 'zugkraft-neu-pro-tag'
+const ZAEHLER_SCHLUESSEL = 'zugkraft-neu-heute'
+
+function gespeichertesLimit(): number {
+  try {
+    const wert = Number(localStorage.getItem(LIMIT_SCHLUESSEL))
+    return localStorage.getItem(LIMIT_SCHLUESSEL) !== null && Number.isFinite(wert) && wert >= 0 ? wert : NEU_PRO_TAG_STANDARD
+  } catch {
+    return NEU_PRO_TAG_STANDARD
+  }
+}
+
+function gespeicherterZaehler(): { tag: string; zahl: number } {
+  try {
+    const wert = JSON.parse(localStorage.getItem(ZAEHLER_SCHLUESSEL) ?? 'null')
+    if (wert && typeof wert.tag === 'string' && typeof wert.zahl === 'number') return wert
+  } catch {
+    // kaputter oder fehlender Eintrag: heute noch nichts gelernt
+  }
+  return { tag: '', zahl: 0 }
+}
 
 export interface Hinzugefuegt {
   neu: number
@@ -31,11 +54,44 @@ class Kartei {
   /** wird jede Minute erneuert, damit "fällig" ohne Neuladen stimmt */
   jetzt = $state(new Date())
 
-  faellig = $derived(faelligeKarten(this.karten, this.jetzt))
+  /** Wie viele neue Karten man pro Tag lernt, 0 für kein Limit */
+  neuProTag = $state(gespeichertesLimit())
+  /** Wie viele neue Karten an welchem Tag zum ersten Mal beantwortet wurden */
+  private neuGelernt = $state(gespeicherterZaehler())
+
+  /** heute schon zum ersten Mal beantwortete neue Karten, am nächsten Tag wieder 0 */
+  neuHeute = $derived(this.neuGelernt.tag === tagVon(this.jetzt) ? this.neuGelernt.zahl : 0)
+  /** wie viele neue Karten heute noch drankommen dürfen */
+  neuFrei = $derived(this.neuProTag > 0 ? Math.max(0, this.neuProTag - this.neuHeute) : Infinity)
+  /** Wiederholungen und neue Karten für heute, über alle Repertoires */
+  plan = $derived(tagesplan(this.karten, this.jetzt, this.neuFrei))
+  /** alles, was heute drankommt */
+  faellig = $derived(heuteDran(this.plan))
   neu = $derived(this.karten.filter(istNeu).length)
 
   constructor() {
     setInterval(() => (this.jetzt = new Date()), 60_000)
+  }
+
+  /** Stellt das Tageslimit für neue Karten ein, 0 für kein Limit */
+  limitSetzen(anzahl: number): void {
+    this.neuProTag = anzahl
+    try {
+      localStorage.setItem(LIMIT_SCHLUESSEL, String(anzahl))
+    } catch {
+      // Ohne localStorage gilt das Limit bis zum Neuladen
+    }
+  }
+
+  /** Zählt eine neue Karte, die heute zum ersten Mal beantwortet wurde */
+  private neueGelernt(): void {
+    const tag = tagVon(new Date())
+    this.neuGelernt = { tag, zahl: (this.neuGelernt.tag === tag ? this.neuGelernt.zahl : 0) + 1 }
+    try {
+      localStorage.setItem(ZAEHLER_SCHLUESSEL, JSON.stringify(this.neuGelernt))
+    } catch {
+      // Ohne localStorage zählt der Tag nur bis zum Neuladen
+    }
   }
 
   async laden(): Promise<void> {
@@ -71,6 +127,8 @@ class Kartei {
 
   /** Speichert eine bewertete Karte */
   async aktualisieren(karte: Lernkarte): Promise<void> {
+    const vorher = this.karten.find((k) => k.id === karte.id)
+    if (vorher && istNeu(vorher) && !istNeu(karte)) this.neueGelernt()
     await kartenSpeichern([karte])
     this.karten = this.karten.map((k) => (k.id === karte.id ? karte : k))
     this.jetzt = new Date()

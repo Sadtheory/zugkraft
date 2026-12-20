@@ -46,7 +46,15 @@ Pro Farbe gibt es in jeder Stellung höchstens eine Karte. Kommt dieselbe Stellu
 
 Im Training spielt das Brett die Linie bis zur Stellung vor, dann zieht man selbst. Ein richtiger Zug zählt als „Good“. Nach einem Hinweis oder mehr als 20 Sekunden Bedenkzeit zählt er als „Hard“. Ein falscher Zug zählt als „Again“: Das Brett nimmt ihn zurück, zeigt den richtigen Zug mit einem Pfeil, und die Karte kommt am Ende der Runde noch einmal. [FSRS](https://github.com/open-spaced-repetition/ts-fsrs) plant daraus die nächste Wiederholung. Karten und Lernstand liegen lokal in IndexedDB.
 
-Der Code dazu liegt in `src/components/Training.svelte`, `src/training/sitzung.ts`, `src/lernen/kartei.svelte.ts` und `src/repertoire/karten.ts`.
+**Neue Karten werden erst gezeigt.** Eine Karte, die man noch nie gesehen hat, zeigt ihren Zug als grünen Pfeil. Man spielt ihn nach, das wird nicht bewertet. Abgefragt wird die Karte am Ende der Runde, erst dann plant FSRS sie ein. So muss man nie raten, und ein Fehler beim ersten Kontakt verdirbt nicht den Lernplan.
+
+**Tageslimit für neue Karten.** Pro Tag kommen höchstens 20 neue Karten ins Training, einstellbar unter den Kacheln (5, 10, 20, 30, 50, 100 oder ohne Limit). Fällige Wiederholungen kommen immer dran. Neue Karten folgen der Reihenfolge der Varianten, man lernt eine Linie also von vorn nach hinten. Ein großer Import wird so zu einem Plan über mehrere Tage. Der Zähler für heute gelernte Karten beginnt jeden Tag um Mitternacht neu und liegt wie das Limit in `localStorage`.
+
+Am Reiter „Training“ zeigt die blaue Zahl die fälligen Wiederholungen, die grüne Zahl mit Plus die neuen Karten für heute. Unter „Deine Karten“ steht bei jeder Gruppe, wie viele Karten sie hat, wie viele davon fällig und wie viele neu sind.
+
+Am Handy blendet das Training Zugliste, Eröffnungen, Engine, Brettknöpfe und Reiter aus. So stehen Brett, Fortschritt, Frage und „Hinweis“ ohne Scrollen auf dem Bildschirm. Beenden geht über den Knopf „Beenden“.
+
+Der Code dazu liegt in `src/components/Training.svelte`, `src/training/sitzung.ts`, `src/srs/tagesplan.ts`, `src/lernen/kartei.svelte.ts` und `src/repertoire/karten.ts`.
 
 ### Export und Import
 

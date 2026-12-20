@@ -93,7 +93,8 @@ test('Kapitel nach Lichess-Namen und Training nur für ein Kapitel', async ({ pa
   await expect(page.getByRole('button', { name: /Training starten/ })).toHaveText('Training starten (2)')
   await page.getByRole('button', { name: /Training starten/ }).click()
   await warteAufFrage(page, '1. e4 c5 2. ?')
-  await expect(page.locator('.fortschritt')).toContainText('1 / 2')
+  // Zwei neue Karten: erst zeigen, dann abfragen, also vier Schritte
+  await expect(page.locator('.fortschritt')).toContainText('1 / 4')
 
   // Die Wahl bleibt nach dem Neuladen erhalten
   await page.reload()

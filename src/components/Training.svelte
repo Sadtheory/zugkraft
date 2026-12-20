@@ -11,7 +11,8 @@
   import { frageText } from '../repertoire/karten'
   import { bibliotheksOrdner, type Ordner } from '../lernen/ordner'
   import { bibliothek } from '../lernen/bibliothek.svelte'
-  import { faelligeKarten, istNeu } from '../srs/scheduler'
+  import { istNeu } from '../srs/scheduler'
+  import { heuteDran, NEU_PRO_TAG_WAHL, tagesplan } from '../srs/tagesplan'
   import type { Lernkarte } from '../repertoire/typen'
 
   /** Was die App während einer Runde direkt am Brett zeigt, damit man am Handy nicht scrollen muss */
@@ -20,6 +21,8 @@
     art: 'neutral' | 'gut' | 'schlecht'
     /** kurzer Hinweis oben auf dem Brett nach einem falschen Zug */
     banner: string | null
+    /** true, wenn das Banner einen neuen Zug ankündigt und keinen Fehler meldet */
+    bannerNeu?: boolean
     /** Karte mitten auf dem Brett, die auf "Weiter" wartet */
     weiter: { titel: string; text?: string } | null
   }
@@ -38,7 +41,9 @@
 
   let { brett, aktiv, laeuft = $bindable(false), zurAnalyse, anzeige = $bindable(null) }: Props = $props()
 
-  type Phase = 'uebersicht' | 'vorspielen' | 'frage' | 'falsch' | 'richtig' | 'fertig'
+  // zeigen: eine neue Karte zeigt ihren Zug als Pfeil, man spielt ihn nach
+  // gemerkt: der gezeigte Zug wurde nachgespielt, abgefragt wird er am Ende der Runde
+  type Phase = 'uebersicht' | 'vorspielen' | 'zeigen' | 'gemerkt' | 'frage' | 'falsch' | 'richtig' | 'fertig'
 
   /** Ab so vielen Sekunden Bedenkzeit zählt eine richtige Antwort nur als "schwer" */
   const ZOEGERN_SEKUNDEN = 20
@@ -46,7 +51,7 @@
   let phase = $state<Phase>('uebersicht')
   let karte = $state.raw<Lernkarte | null>(null)
   // gesamt zählt Wiederholungen falsch beantworteter Karten mit, erledigt sind beantwortete Abfragen
-  let stand = $state({ gesamt: 0, erledigt: 0, richtig: 0, falsch: 0, offen: 0 })
+  let stand = $state({ gesamt: 0, erledigt: 0, richtig: 0, falsch: 0, offen: 0, gezeigt: 0 })
   let hinweisGenutzt = $state(false)
   let korrektur = $state(false)
   let wartetAufWeiter = $state(false)
@@ -84,7 +89,11 @@
     const status =
       phase === 'vorspielen'
         ? 'Die Linie wird vorgespielt …'
-        : phase === 'frage' && korrektur
+        : phase === 'zeigen'
+          ? `Neuer Zug: Spiel ${san} nach.`
+          : phase === 'gemerkt'
+            ? `Gemerkt: ${san}. Abgefragt wird er am Ende der Runde.`
+            : phase === 'frage' && korrektur
           ? `Spiele jetzt den richtigen Zug ${san}.`
           : phase === 'frage'
             ? 'Was spielst du hier? Zieh auf dem Brett.'
@@ -93,16 +102,21 @@
               : `Nicht ganz. Richtig ist ${san}.`
     anzeige = {
       status,
-      art: phase === 'richtig' ? 'gut' : phase === 'falsch' || korrektur ? 'schlecht' : 'neutral',
+      art: phase === 'richtig' || phase === 'gemerkt' ? 'gut' : phase === 'falsch' || korrektur ? 'schlecht' : 'neutral',
       banner:
-        phase === 'falsch'
+        phase === 'zeigen'
+          ? `Neuer Zug: ${san}`
+          : phase === 'falsch'
           ? `Nicht ganz, richtig ist ${san}`
           : phase === 'frage' && korrektur
             ? `Zieh jetzt ${san}`
             : phase === 'frage' && anderesRepertoire
               ? 'Anderes Repertoire, versuch es noch einmal'
               : null,
-      weiter: wartetAufWeiter ? { titel: korrektur ? `Richtig ist ${san}` : `✓ Richtig: ${san}`, text: karte.kommentar } : null,
+      bannerNeu: phase === 'zeigen',
+      weiter: wartetAufWeiter
+        ? { titel: phase === 'gemerkt' ? `Neu: ${san}` : korrektur ? `Richtig ist ${san}` : `✓ Richtig: ${san}`, text: karte.kommentar }
+        : null,
     }
   })
 
@@ -111,18 +125,26 @@
     if (!aktiv && laeuft) abbrechen()
   })
 
+  /** Fortschritt der Runde. Das Zeigen einer neuen Karte zählt als eigener Schritt. */
   function standAktualisieren() {
     if (!sitzung) return
-    const erledigt = sitzung.verlauf.length
-    stand = { gesamt: erledigt + sitzung.offen, erledigt, richtig: sitzung.richtig, falsch: sitzung.falsch, offen: sitzung.offen }
+    const erledigt = sitzung.verlauf.length + sitzung.gezeigt
+    stand = {
+      gesamt: erledigt + sitzung.offen + sitzung.nochZuZeigen,
+      erledigt,
+      richtig: sitzung.richtig,
+      falsch: sitzung.falsch,
+      offen: sitzung.offen,
+      gezeigt: sitzung.gezeigt,
+    }
   }
 
   async function starten() {
     if (!kartei.geladen) await kartei.laden()
     vorbereitung = null
-    // Nur die fälligen Karten des gewählten Bereichs, ohne Wahl alle gemischt
-    sitzung = new Sitzung(bereichKarten)
-    stand = { gesamt: sitzung.offen, erledigt: 0, richtig: 0, falsch: 0, offen: sitzung.offen }
+    // Was heute im gewählten Bereich dran ist, ohne Wahl alle gemischt. Neue Karten nur bis zum Tageslimit.
+    sitzung = new Sitzung(faelligHier, kartei.jetzt, true)
+    standAktualisieren()
     await naechste()
   }
 
@@ -136,7 +158,7 @@
     if (!brett) return
     vorbereitung = ordner.name
     sitzung = new Sitzung(ordner.karten, kartei.jetzt, true)
-    stand = { gesamt: sitzung.offen, erledigt: 0, richtig: 0, falsch: 0, offen: sitzung.offen }
+    standAktualisieren()
     await naechste()
   }
 
@@ -162,9 +184,18 @@
 
   function zurFrage() {
     if (!karte) return
-    phase = 'frage'
     ansicht = karte.linie.length
     startzeit = Date.now()
+    // Eine neue Karte zeigt erst ihren Zug als grünen Pfeil, statt ihn abzufragen
+    if (sitzung?.zeigen) {
+      phase = 'zeigen'
+      zugZeigen()
+    } else phase = 'frage'
+  }
+
+  /** Grüner Pfeil für den Zug einer neuen Karte */
+  function zugZeigen() {
+    if (karte) brett?.zeigePfeile([{ san: karte.san, farbe: 'green' }])
   }
 
   /**
@@ -224,6 +255,7 @@
 
   /** Wird von der App nach jedem Zug des Nutzers aufgerufen */
   export function zugGespielt(san: string) {
+    if (phase === 'zeigen') return gezeigtenZugPruefen(san)
     if (phase !== 'frage' || !karte || !sitzung || !brett) return
     const richtig = san === karte.san
     anderesRepertoire = null
@@ -280,6 +312,31 @@
         phase = 'frage'
       }, 900)
     }
+  }
+
+  /**
+   * Nachspielen bei einer neuen Karte. Der richtige Zug wird nicht bewertet, die Karte
+   * kommt ans Ende der Runde und wird dort abgefragt. Ein anderer Zug wird zurückgenommen.
+   */
+  function gezeigtenZugPruefen(san: string) {
+    if (!karte || !sitzung || !brett) return
+    brett.sperren(true)
+    if (san === karte.san) {
+      sitzung.vorstellen()
+      standAktualisieren()
+      phase = 'gemerkt'
+      weiterNachRichtig(1200)
+      return
+    }
+    const fremd = kartei.karten.find((k) => k.farbe === karte!.farbe && k.stellung === karte!.stellung && k.san === san)
+    anderesRepertoire = fremd
+      ? `${san} spielst du in ${repertoiresVon(fremd) || 'einem anderen Repertoire'}. Hier lernst du den Zug aus ${repertoiresVon(karte) || 'diesem Repertoire'}.`
+      : null
+    setTimeout(() => {
+      brett?.zurueck()
+      zugZeigen()
+      brett?.sperren(false)
+    }, 600)
   }
 
   /** Der Hinweis verrät nicht den Zug, er markiert nur, wo die Figur landen soll */
@@ -345,8 +402,15 @@
   /** Der gewählte Bereich, null für alle Karten. Gibt es ihn nicht mehr, gilt wieder "alle". */
   const gewaehlt = $derived(bereiche.find((b) => b.schluessel === bereich) ?? null)
   const bereichKarten = $derived(gewaehlt ? gewaehlt.karten : kartei.karten)
-  const faelligHier = $derived(gewaehlt ? faelligeKarten(gewaehlt.karten, kartei.jetzt) : kartei.faellig)
+  /** Wiederholungen und neue Karten für heute im gewählten Bereich */
+  const planHier = $derived(gewaehlt ? tagesplan(gewaehlt.karten, kartei.jetzt, kartei.neuFrei) : kartei.plan)
+  const faelligHier = $derived(heuteDran(planHier))
+  /** Wie viele Karten heute in einer Gruppe drankommen, neue nur bis zum Tageslimit */
+  const heuteIn = (karten: Lernkarte[]) => heuteDran(tagesplan(karten, kartei.jetzt, kartei.neuFrei)).length
   const istFaellig = (k: Lernkarte) => new Date(k.fsrs.due) <= kartei.jetzt
+  /** fällige Wiederholung, also schon geübt und wieder dran */
+  const istWiederholung = (k: Lernkarte) => !istNeu(k) && istFaellig(k)
+  const limitText = (n: number) => (n === 0 ? 'ohne Limit' : `${n} pro Tag`)
 
   const sortiert = $derived(
     [...kartei.karten].sort((a, b) => new Date(a.fsrs.due).getTime() - new Date(b.fsrs.due).getTime()),
@@ -412,6 +476,7 @@
         <p>
           {stand.richtig} von {stand.richtig + stand.falsch}
           {stand.richtig + stand.falsch === 1 ? 'Antwort war' : 'Antworten waren'} richtig.
+          {#if stand.gezeigt}{stand.gezeigt} {stand.gezeigt === 1 ? 'neuer Zug' : 'neue Züge'} gelernt.{/if}
           {#if naechsteFaelligkeit}Die nächste Karte ist {faelligText(naechsteFaelligkeit)} fällig.{/if}
         </p>
         <button type="button" onclick={() => (phase = 'uebersicht')}>Zur Übersicht</button>
@@ -424,20 +489,20 @@
         <select bind:value={bereich}>
           <option value="alle">Alle Repertoires gemischt</option>
           {#each bereiche as b (b.schluessel)}
-            <option value={b.schluessel}>{'\u00a0\u00a0\u00a0'.repeat(b.tiefe)}{b.name} ({faelligeKarten(b.karten, kartei.jetzt).length} fällig)</option>
+            <option value={b.schluessel}>{'\u00a0\u00a0\u00a0'.repeat(b.tiefe)}{b.name} ({heuteIn(b.karten)} heute)</option>
           {/each}
         </select>
       </label>
     {/if}
 
     <div class="kacheln">
-      <div class="kachel">
-        <div class="wert akzent">{faelligHier.length}</div>
-        <div class="label">fällig</div>
+      <div class="kachel" title="Schon geübte Karten, die heute wiederholt werden">
+        <div class="wert akzent">{planHier.wiederholungen.length}</div>
+        <div class="label">Wiederholen</div>
       </div>
-      <div class="kachel">
-        <div class="wert">{bereichKarten.filter(istNeu).length}</div>
-        <div class="label">neu</div>
+      <div class="kachel" title="Neue Karten, die heute dazukommen">
+        <div class="wert neu">{planHier.neue.length}</div>
+        <div class="label">Neu heute</div>
       </div>
       <div class="kachel">
         <div class="wert">{bereichKarten.length}</div>
@@ -448,14 +513,27 @@
     <button type="button" class="primaer gross" disabled={!faelligHier.length || !brett} onclick={starten}>
       {faelligHier.length ? `Training starten (${faelligHier.length})` : gewaehlt ? `In „${gewaehlt.name}“ ist gerade nichts fällig` : 'Gerade nichts fällig'}
     </button>
+    <div class="tageslimit">
+      <label>
+        <span>Neue Karten</span>
+        <select value={kartei.neuProTag} onchange={(e) => kartei.limitSetzen(Number(e.currentTarget.value))}>
+          {#each NEU_PRO_TAG_WAHL as n (n)}<option value={n}>{limitText(n)}</option>{/each}
+        </select>
+      </label>
+      <span class="limithilfe">
+        {#if kartei.neuHeute}Heute {kartei.neuHeute} neu gelernt.{/if}
+        {#if planHier.wartend}{planHier.wartend} weitere neue {planHier.wartend === 1 ? 'Karte wartet' : 'Karten warten'} auf die nächsten Tage.{/if}
+      </span>
+    </div>
+
     {#if gewaehlt}
       <p class="bereichhilfe">
-        Nur fällige Karten aus „{gewaehlt.name}“.
+        Nur Karten aus „{gewaehlt.name}“.
         {#if kartei.faellig.length > faelligHier.length}Insgesamt sind {kartei.faellig.length} fällig.{/if}
         <button type="button" class="link" onclick={() => (bereich = 'alle')}>Alle gemischt trainieren</button>
       </p>
     {:else if bereiche.length > 1}
-      <p class="bereichhilfe">Zugkraft mischt die fälligen Karten aller Repertoires und spielt zusammenhängende Linien nacheinander.</p>
+      <p class="bereichhilfe">Zugkraft mischt die Karten aller Repertoires und spielt zusammenhängende Linien nacheinander.</p>
     {/if}
 
     {#if !kartei.karten.length}
@@ -470,13 +548,14 @@
       <h3>Deine Karten</h3>
       <p class="ordnerhilfe">Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor. Mit × löschst du eine ganze Gruppe samt Karten, Zugkraft fragt vorher nach.</p>
       {#snippet ordnerAnzeigen(o: Ordner, oben = false, imOrdner = false)}
-        {@const faellige = o.karten.filter(istFaellig).length}
+        {@const faellige = o.karten.filter(istWiederholung).length}
+        {@const neue = o.karten.filter(istNeu).length}
         <details class="ordner {o.ebene}" class:oben open={o.ebene === 'mappe' || oben || imOrdner}>
           <summary>
             {#if o.ebene === 'mappe'}<span class="mappensymbol" aria-hidden="true">▤</span>{/if}
             {#if o.ebene === 'repertoire'}<span class="farbpunkt" class:schwarz={o.farbe === 'black'}></span>{/if}
             <span class="ordnername">{o.name}</span>
-            <span class="anzahl">{o.karten.length}{#if faellige}{' · '}<span class="jetzt">{faellige} fällig</span>{/if}</span>
+            <span class="anzahl">{o.karten.length}{#if faellige}{' · '}<span class="jetzt">{faellige} fällig</span>{/if}{#if neue}{' · '}<span class="neu">{neue} neu</span>{/if}</span>
             <button
               type="button"
               class="ueben"
@@ -525,7 +604,7 @@
     <KartenAustausch />
   {:else if karte}
     <div class="fortschritt">
-      <span>{Math.min(stand.erledigt + (phase === 'frage' || phase === 'vorspielen' ? 1 : 0), stand.gesamt)} / {stand.gesamt}</span>
+      <span>{Math.min(stand.erledigt + (phase === 'frage' || phase === 'vorspielen' || phase === 'zeigen' ? 1 : 0), stand.gesamt)} / {stand.gesamt}</span>
       <div class="leiste"><div style:width="{(100 * stand.erledigt) / Math.max(stand.gesamt, 1)}%"></div></div>
       <span class="zaehler"><span class="gut">{stand.richtig}</span> · <span class="schlecht">{stand.falsch}</span></span>
     </div>
@@ -536,6 +615,9 @@
       {#if karte.eroeffnung}<div class="eroeffnung">{karte.eroeffnung}</div>{/if}
       {#if herkunft}<div class="herkunft">aus {herkunft}</div>{/if}
       <div class="linie gross">{frageText(karte)}</div>
+      {#if phase === 'zeigen'}
+        <p class="neuhinweis"><strong>Neuer Zug.</strong> Spiel den grünen Pfeil auf dem Brett nach. Abgefragt wird er am Ende der Runde.</p>
+      {/if}
     </div>
     {#if anderesRepertoire}<p class="anderes">{anderesRepertoire}</p>{/if}
 
@@ -602,6 +684,52 @@
   }
   .wert.akzent {
     color: var(--akzent);
+  }
+  .wert.neu,
+  .anzahl .neu {
+    color: var(--gut);
+  }
+  .anzahl .neu {
+    font-weight: 600;
+  }
+  /* Tageslimit für neue Karten, direkt unter den Kacheln */
+  .tageslimit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.8rem;
+    color: var(--text-leise);
+  }
+  .tageslimit label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .tageslimit select {
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--text);
+    background: var(--grund);
+    border: 1px solid var(--rand);
+    border-radius: 8px;
+    padding: 0.25rem 0.4rem;
+  }
+  /* Am Handy sagt die Zeile über dem Brett dasselbe, so bleibt der Hinweis-Knopf sichtbar */
+  @media (max-width: 800px) {
+    .neuhinweis {
+      display: none;
+    }
+  }
+  .neuhinweis {
+    margin: 0.6rem 0 0;
+    padding: 0.5rem 0.7rem;
+    border-left: 3px solid var(--gut);
+    background: var(--gut-flaeche);
+    border-radius: 0 var(--radius-klein) var(--radius-klein) 0;
+    font-size: 0.88rem;
+    line-height: 1.4;
   }
   .label {
     font-size: 0.78rem;

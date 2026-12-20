@@ -1,7 +1,7 @@
 // Ablauf einer Trainingsrunde: fällige Karten nacheinander abfragen
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
-import { bewerte, faelligeKarten } from '../srs/scheduler'
+import { bewerte, faelligeKarten, istNeu } from '../srs/scheduler'
 import type { Lernkarte } from '../repertoire/typen'
 
 /** Ergebnis einer einzelnen Abfrage */
@@ -37,6 +37,8 @@ export function nachVarianten(karten: Lernkarte[]): Lernkarte[] {
 export class Sitzung {
   private warteschlange: Lernkarte[]
   readonly verlauf: Antwort[] = []
+  /** neue Karten, deren Zug in dieser Runde schon gezeigt wurde */
+  private vorgestellt = new Set<string>()
 
   /** Mit `alle` kommen alle Karten dran, auch die noch nicht fälligen, etwa zur Vorbereitung */
   constructor(karten: Lernkarte[], jetzt = new Date(), alle = false) {
@@ -49,6 +51,36 @@ export class Sitzung {
 
   get offen(): number {
     return this.warteschlange.length
+  }
+
+  /**
+   * Soll die aktuelle Karte erst gezeigt werden? Das gilt für neue Karten, die man noch
+   * nie gesehen hat. Raten wäre sinnlos, und ein Fehler würde den Lernplan verderben.
+   */
+  get zeigen(): boolean {
+    const karte = this.aktuelle
+    return !!karte && istNeu(karte) && !this.vorgestellt.has(karte.id)
+  }
+
+  /**
+   * Der Zug der aktuellen Karte wurde gezeigt und nachgespielt. Abgefragt wird sie
+   * am Ende der Runde, ohne dass das Nachspielen bewertet wird.
+   */
+  vorstellen(): void {
+    const karte = this.warteschlange.shift()
+    if (!karte) return
+    this.vorgestellt.add(karte.id)
+    this.warteschlange.push(karte)
+  }
+
+  /** gezeigte neue Karten, sie zählen im Fortschritt als eigener Schritt */
+  get gezeigt(): number {
+    return this.vorgestellt.size
+  }
+
+  /** neue Karten in der Warteschlange, die noch gezeigt werden müssen */
+  get nochZuZeigen(): number {
+    return this.warteschlange.filter((k) => istNeu(k) && !this.vorgestellt.has(k.id)).length
   }
 
   get richtig(): number {
