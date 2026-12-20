@@ -7,6 +7,7 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import { neueKarte } from '../srs/scheduler'
 import { kurzeFen, type Farbe, type Lernkarte } from './typen'
+import type { Namensliste } from '../lernen/namensbaum'
 
 /** Ein Knoten im Zugbaum einer PGN-Partie */
 export interface PgnKnoten {
@@ -195,14 +196,60 @@ export function zugTextKurz(pfad: string[], max = 8): string {
 }
 
 /** Name einer Partie oder eines Studienkapitels für die Anzeige */
-export function partieName(partie: PgnPartie, nummer: number): string {
+/** Platzhalter, die in PGN-Köpfen für "kein Name" stehen, etwa "?", "N/A" oder "NN" */
+const PLATZHALTER = /^(\?+|n\s*\/\s*a|n\.?\s?a\.?|n\.?\s?n\.?|-+|–|—|\*|unknown|unbekannt|none)$/i
+
+/** Trägt ein Kopf einen echten Wert, keinen leeren und keinen Platzhalter? */
+export function gesetzt(wert?: string): wert is string {
+  return !!wert && wert.trim() !== '' && !PLATZHALTER.test(wert.trim())
+}
+
+export function partieName(partie: PgnPartie, nummer: number, ohneEvent = false): string {
   const { ChapterName, Event, Opening, White, Black } = partie.kopf
-  if (ChapterName) return ChapterName
+  if (gesetzt(ChapterName)) return ChapterName
   // Lichess schreibt "Studienname: Kapitelname" ins Event
-  if (Event && Event !== '?') return Event.includes(': ') ? Event.slice(Event.indexOf(': ') + 2) : Event
-  if (Opening) return Opening
-  if (White && Black && White !== '?' && Black !== '?') return `${White} gegen ${Black}`
+  if (!ohneEvent && gesetzt(Event)) return Event.includes(': ') ? Event.slice(Event.indexOf(': ') + 2) : Event
+  // Repertoire-Dateien aus ChessBase tragen den Titel unter "White" und "Black",
+  // etwa "Abtauschvariante" und "7.Lc4 & 12.Dd2 Teil 1". Daraus wird "Weiß: Schwarz".
+  if (gesetzt(White) && gesetzt(Black)) return `${White.trim()}: ${Black.trim()}`
+  if (gesetzt(White)) return White.trim()
+  if (gesetzt(Opening)) return Opening
   return `Partie ${nummer}`
+}
+
+/**
+ * Hat eine Datei echte Kapitel? Dafür braucht es mindestens zwei Partien, die einen
+ * eigenen Namen tragen. Haben alle Partien dasselbe Event, etwa den Namen der Datei,
+ * ist das kein Kapitelname, und der Name kommt aus den übrigen Köpfen.
+ */
+export function kapitelNamen(partien: PgnPartie[]): { name: string; benannt: boolean }[] {
+  const events = new Set(partien.map((p) => p.kopf.Event ?? ''))
+  const ohneEvent = partien.length > 1 && events.size === 1 && !partien.some((p) => p.kopf.ChapterName)
+  return partien.map((p, i) => {
+    const name = partieName(p, i + 1, ohneEvent)
+    return { name, benannt: name !== `Partie ${i + 1}` }
+  })
+}
+
+/**
+ * Der Lichess-Name am Ende der Hauptlinie: der Name der letzten Stellung, die bei
+ * Lichess einen eigenen Namen hat. Dient als Kapitelname für Partien ohne Namen.
+ */
+export function lichessNameDerHauptlinie(partie: PgnPartie, namen: Namensliste): string | undefined {
+  let name: string | undefined
+  let knoten = partie.wurzel
+  while (knoten.kinder.length) {
+    knoten = knoten.kinder[0]
+    name = namen[kurzeFen(knoten.fen)] ?? name
+  }
+  return name
+}
+
+/** Die Hauptlinie einer Partie: von der Wurzel immer dem ersten Zug folgen */
+export function hauptlinie(partie: PgnPartie): string[] {
+  let knoten = partie.wurzel
+  while (knoten.kinder.length) knoten = knoten.kinder[0]
+  return [...knoten.pfad]
 }
 
 /** Farbe aus dem Orientation-Kopf von Lichess-Studien, sonst Weiß */
@@ -236,14 +283,17 @@ export interface KartenAusPartie {
  * Steht in derselben Stellung mehr als ein eigener Zug (etwa als Nebenvariante),
  * gilt der erste, also meist der Zug der Hauptvariante.
  */
-export function kartenAusPartie(partie: PgnPartie, farbe: Farbe, eroeffnung?: string): KartenAusPartie {
+export function kartenAusPartie(partie: PgnPartie, farbe: Farbe, eroeffnung?: string, namen?: Namensliste): KartenAusPartie {
   const eigene = farbe === 'white' ? 'w' : 'b'
   const nachStellung = new Map<string, Lernkarte>()
   const mehrdeutig: KartenAusPartie['mehrdeutig'] = []
 
   // Tiefensuche, Hauptvariante zuerst. Hinter einem verworfenen eigenen Zug geht es
   // nicht weiter, sonst entstünden Karten für eine Linie, die man gar nicht spielt.
-  const besuche = (knoten: PgnKnoten) => {
+  // Mit Namensliste bekommt jede Karte den Lichess-Namen der Stellung nach ihrem Zug.
+  // Stellungen ohne eigenen Namen erben den letzten Namen davor, wie bei Lichess.
+  const besuche = (knoten: PgnKnoten, bisher?: string) => {
+    const name = namen?.[kurzeFen(knoten.fen)] ?? bisher
     const vorher = knoten.eltern!
     // Das zweite FEN-Feld sagt, wer am Zug ist
     if (vorher.fen.split(' ')[1] === eigene) {
@@ -256,13 +306,13 @@ export function kartenAusPartie(partie: PgnPartie, farbe: Farbe, eroeffnung?: st
       if (!vorhanden) {
         // Linie kopieren: Der Baum kann in einem Svelte-Zustand stecken, und dessen
         // Proxys lassen sich nicht in IndexedDB speichern
-        const karte = neueKarte({ farbe, stellung, san: knoten.san, linie: [...vorher.pfad], quelle: 'pgn', eroeffnung })
+        const karte = neueKarte({ farbe, stellung, san: knoten.san, linie: [...vorher.pfad], quelle: 'pgn', eroeffnung: name ?? eroeffnung })
         if (knoten.kommentar) karte.kommentar = knoten.kommentar
         nachStellung.set(stellung, karte)
       }
     }
-    knoten.kinder.forEach(besuche)
+    knoten.kinder.forEach((k) => besuche(k, name))
   }
-  partie.wurzel.kinder.forEach(besuche)
+  partie.wurzel.kinder.forEach((k) => besuche(k))
   return { karten: [...nachStellung.values()], mehrdeutig }
 }

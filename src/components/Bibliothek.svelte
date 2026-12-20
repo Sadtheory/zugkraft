@@ -31,7 +31,7 @@
     form = form === art ? null : art
     neuName = ''
     neuFarbe = bibliothek.aktiv?.farbe ?? 'white'
-    neuOrdner = bibliothek.aktiv?.mappeId ?? ''
+    neuOrdner = bibliothek.aktiv?.mappeId ?? bibliothek.farbOrdner(neuFarbe)?.id ?? ''
     bearbeiten = null
   }
 
@@ -173,7 +173,7 @@
             <label><span>Name</span><input type="text" bind:value={bearbName} maxlength="80" /></label>
             <div class="knoepfe">
               <button type="submit" class="primaer">Speichern</button>
-              <button type="button" class="gefahr" onclick={() => ordnerLoeschen(m.id, m.name)}>Löschen</button>
+              {#if !m.farbe}<button type="button" class="gefahr" onclick={() => ordnerLoeschen(m.id, m.name)}>Löschen</button>{/if}
             </div>
           </form>
         {/if}

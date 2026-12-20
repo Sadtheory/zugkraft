@@ -16,7 +16,7 @@ test('Ordner zeigen Eröffnungen, „Üben“ fragt nur diesen Ordner ab', async
   await expect(page.getByRole('button', { name: 'Gerade nichts fällig' })).toBeDisabled()
 
   const ordner = page.locator('details.ordner')
-  await expect(ordner.locator('summary .ordnername')).toContainText(['Weiß', 'Ruy Lopez', 'Schwarz', 'Sicilian Defense'])
+  await expect(ordner.locator('summary .ordnername')).toContainText(['Weiß', 'Eigene Linien', 'Ruy Lopez', 'Schwarz', 'Eigene Linien', 'Sicilian Defense'])
 
   // Unterordner aufklappen und die Variante sehen
   const sizilianisch = ordner.filter({ has: page.locator(':scope > summary', { hasText: 'Sicilian Defense' }) })

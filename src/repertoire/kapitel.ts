@@ -65,3 +65,32 @@ export function gemeinsamerAnfang(karten: Lernkarte[]): string[] {
   }
   return anfang
 }
+
+/**
+ * Startlinien für Kapitel aus einer Studie oder PGN, aus der Hauptlinie jedes Kapitels.
+ * Ein Kapitel beginnt mit dem ersten Zug, in dem seine Hauptlinie sich von allen anderen
+ * trennt. So bekommen auch Kapitel, die alle mit 1. d4 Nf6 2. c4 g6 beginnen, je einen
+ * eigenen Anfang, und der gemeinsame Stamm davor gehört zu keinem Kapitel.
+ * Ist eine Hauptlinie ganz in einer anderen enthalten, beginnt das Kapitel an ihrem Ende.
+ * Gleiche Hauptlinien oder leere ergeben null.
+ */
+export function kapitelAnfaenge(hauptlinien: string[][]): (string[] | null)[] {
+  const gemeinsam = (a: string[], b: string[]) => {
+    let i = 0
+    while (i < a.length && i < b.length && a[i] === b[i]) i++
+    return i
+  }
+  const belegt = new Set<string>()
+  return hauptlinien.map((linie, i) => {
+    if (!linie.length) return null
+    let laenge = 1
+    hauptlinien.forEach((andere, j) => {
+      if (j !== i) laenge = Math.max(laenge, gemeinsam(linie, andere) + 1)
+    })
+    const anfang = linie.slice(0, Math.min(laenge, linie.length))
+    const schluessel = anfang.join(' ')
+    if (belegt.has(schluessel)) return null
+    belegt.add(schluessel)
+    return anfang
+  })
+}

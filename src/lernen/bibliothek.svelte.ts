@@ -10,7 +10,6 @@
 
 import { untrack } from 'svelte'
 import { kartei } from './kartei.svelte'
-import { kapitelSortiert } from '../repertoire/kapitel'
 import type { Farbe, Kapitel, Lernkarte, Mappe, Repertoire } from '../repertoire/typen'
 import {
   alleMappen,
@@ -23,6 +22,17 @@ import {
 
 const AKTIV_SCHLUESSEL = 'zugkraft-aktives-repertoire'
 export const FARBNAME: Record<Farbe, string> = { white: 'Weiß', black: 'Schwarz' }
+/** Name des Repertoires, in das Karten einer Farbe ohne ausdrückliches Ziel kommen */
+export const STANDARDNAME = 'Eigene Linien'
+
+/**
+ * Reihenfolge der Ordner: zuerst die festen Ordner "Weiß" und "Schwarz",
+ * danach alle anderen nach dem Alphabet
+ */
+export function ordnerFolge(a: Mappe, b: Mappe): number {
+  const rang = (m: Mappe) => (m.farbe === 'white' ? 0 : m.farbe === 'black' ? 1 : 2)
+  return rang(a) - rang(b) || a.name.localeCompare(b.name, 'de')
+}
 
 /** Kurze, zufällige ID für Ordner, Repertoires und Kapitel */
 export function neueId(): string {
@@ -53,9 +63,27 @@ class Bibliothek {
 
   async laden(): Promise<void> {
     const [mappen, repertoires] = await Promise.all([alleMappen(), alleRepertoires()])
-    this.mappen = mappen.sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    this.mappen = mappen.sort(ordnerFolge)
     this.repertoires = repertoires
+    // Die Ordner "Weiß" und "Schwarz" gibt es immer, damit man Repertoires dort einsortieren kann
+    for (const farbe of ['white', 'black'] as const) {
+      if (this.farbOrdner(farbe)) continue
+      const mappe: Mappe = { id: `farbe-${farbe}`, name: FARBNAME[farbe], farbe }
+      this.mappen = [...this.mappen, mappe].sort(ordnerFolge)
+      await mappeSpeichern(mappe)
+    }
+    // Frühere Standard-Repertoires "Weiß" und "Schwarz" ohne Ordner ziehen in den Ordner
+    // ihrer Farbe und heißen dort "Eigene Linien", damit nicht "Weiß / Weiß" dasteht
+    for (const r of this.repertoires) {
+      const ordner = this.farbOrdner(r.farbe)
+      if (ordner && r.mappeId === null && r.name === FARBNAME[r.farbe]) await this.setzen({ ...r, name: STANDARDNAME, mappeId: ordner.id })
+    }
     this.geladen = true
+  }
+
+  /** Der feste Ordner einer Farbe */
+  farbOrdner(farbe: Farbe): Mappe | undefined {
+    return this.mappen.find((m) => m.farbe === farbe)
   }
 
   /** Die Karten eines Repertoires in der Reihenfolge der Kartei */
@@ -188,7 +216,7 @@ class Bibliothek {
    */
   async standard(farbe: Farbe): Promise<Repertoire> {
     if (this.aktiv?.farbe === farbe) return this.aktiv
-    return this.repertoires.find((r) => r.farbe === farbe) ?? this.anlegen(FARBNAME[farbe], farbe)
+    return this.repertoires.find((r) => r.farbe === farbe) ?? this.anlegen(STANDARDNAME, farbe, this.farbOrdner(farbe)?.id ?? null)
   }
 
   /**
@@ -215,7 +243,8 @@ class Bibliothek {
 
   async kapitelAnlegen(id: string, name: string, linie: string[]): Promise<Kapitel> {
     const kapitel: Kapitel = { id: neueId(), name: name.trim() || 'Neues Kapitel', linie: [...linie] }
-    await this.aendern(id, (r) => ({ ...r, kapitel: kapitelSortiert([...r.kapitel, kapitel]) }))
+    // Kapitel bleiben in der Reihenfolge, in der sie entstehen, etwa wie in einer PGN oder Studie
+    await this.aendern(id, (r) => ({ ...r, kapitel: [...r.kapitel, kapitel] }))
     return kapitel
   }
 
@@ -241,7 +270,7 @@ class Bibliothek {
 
   async ordnerAnlegen(name: string): Promise<Mappe> {
     const mappe: Mappe = { id: neueId(), name: name.trim() || 'Neuer Ordner' }
-    this.mappen = [...this.mappen, mappe].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    this.mappen = [...this.mappen, mappe].sort(ordnerFolge)
     await mappeSpeichern(mappe)
     return mappe
   }
@@ -250,12 +279,14 @@ class Bibliothek {
     const alt = this.mappen.find((m) => m.id === id)
     if (!alt || !name.trim()) return
     const mappe = { ...alt, name: name.trim() }
-    this.mappen = this.mappen.map((m) => (m.id === id ? mappe : m)).sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    this.mappen = this.mappen.map((m) => (m.id === id ? mappe : m)).sort(ordnerFolge)
     await mappeSpeichern(mappe)
   }
 
   /** Löscht einen Ordner. Seine Repertoires rücken auf die oberste Ebene, nichts geht verloren. */
   async ordnerLoeschen(id: string): Promise<void> {
+    // Die festen Ordner "Weiß" und "Schwarz" bleiben immer
+    if (this.mappen.find((m) => m.id === id)?.farbe) return
     this.mappen = this.mappen.filter((m) => m.id !== id)
     for (const r of this.repertoires.filter((x) => x.mappeId === id)) await this.verschieben(r.id, null)
     await mappeLoeschen(id)
@@ -269,11 +300,13 @@ class Bibliothek {
     const reps = this.repertoires.filter((r) => r.mappeId === id)
     const ids = reps.map((r) => r.id)
     const weg = this.nurIn(ids, [...new Set(reps.flatMap((r) => r.kartenIds))])
-    this.mappen = this.mappen.filter((m) => m.id !== id)
+    // Ein fester Ordner "Weiß" oder "Schwarz" wird nur geleert, nicht gelöscht
+    const fest = !!this.mappen.find((m) => m.id === id)?.farbe
+    if (!fest) this.mappen = this.mappen.filter((m) => m.id !== id)
     this.repertoires = this.repertoires.filter((r) => !ids.includes(r.id))
     if (this.aktivId && ids.includes(this.aktivId)) this.aktivId = null
     for (const r of ids) await repertoireLoeschen(r)
-    await mappeLoeschen(id)
+    if (!fest) await mappeLoeschen(id)
     await kartei.entfernenMehrere(weg)
   }
 
@@ -281,20 +314,28 @@ class Bibliothek {
 
   /** Übernimmt Ordner und Repertoires aus einer Sicherung, ohne Vorhandenes zu verlieren */
   async zusammenfuehren(mappen: Mappe[], repertoires: Repertoire[]): Promise<void> {
+    // Feste Ordner der Sicherung gehen in die eigenen festen Ordner derselben Farbe
+    const umbenannt = new Map<string, string>()
     for (const m of mappen) {
+      const eigener = m.farbe ? this.farbOrdner(m.farbe) : undefined
+      if (eigener) {
+        umbenannt.set(m.id, eigener.id)
+        continue
+      }
       if (!this.mappen.some((x) => x.id === m.id)) {
-        this.mappen = [...this.mappen, m].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+        this.mappen = [...this.mappen, m].sort(ordnerFolge)
         await mappeSpeichern(m)
       }
     }
-    for (const r of repertoires) {
+    for (const roh of repertoires) {
+      const r = roh.mappeId && umbenannt.has(roh.mappeId) ? { ...roh, mappeId: umbenannt.get(roh.mappeId)! } : roh
       const da = this.repertoires.find((x) => x.id === r.id)
       if (!da) await this.setzen(r)
       else
         await this.setzen({
           ...da,
           kartenIds: [...new Set([...da.kartenIds, ...r.kartenIds])],
-          kapitel: kapitelSortiert([...da.kapitel, ...r.kapitel.filter((k) => !da.kapitel.some((d) => d.id === k.id))]),
+          kapitel: [...da.kapitel, ...r.kapitel.filter((k) => !da.kapitel.some((d) => d.id === k.id))],
         })
     }
   }

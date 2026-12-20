@@ -311,7 +311,8 @@
     return tage === 1 ? 'morgen' : `in ${tage} Tagen`
   }
 
-  const ordner = $derived(bibliotheksOrdner(bibliothek.mappen, bibliothek.repertoires, kartei.karten))
+  // Ordner ohne Karten, etwa ein leerer Ordner "Schwarz", haben hier nichts zu üben
+  const ordner = $derived(bibliotheksOrdner(bibliothek.mappen, bibliothek.repertoires, kartei.karten).filter((o) => o.karten.length))
 
   // ----- Trainingsbereich: alles gemischt oder nur ein Ordner, Repertoire oder Kapitel -----
   const BEREICH_SCHLUESSEL = 'zugkraft-trainingsbereich'
@@ -370,7 +371,11 @@
 
   /** Was beim Löschen einer Gruppe weg ist, in Worten */
   function gruppenText(o: Ordner, anzahlReps: number): string {
-    if (o.ebene === 'mappe') return `Ordner „${o.name}“ mit ${anzahlReps === 1 ? 'einem Repertoire' : `${anzahlReps} Repertoires`}`
+    if (o.ebene === 'mappe') {
+      const reps = anzahlReps === 1 ? 'einem Repertoire' : `${anzahlReps} Repertoires`
+      // Die festen Ordner "Weiß" und "Schwarz" bleiben stehen, nur ihr Inhalt geht
+      return bibliothek.mappen.find((m) => m.id === o.mappeId)?.farbe ? `Alles im Ordner „${o.name}“ mit ${reps}` : `Ordner „${o.name}“ mit ${reps}`
+    }
     if (o.ebene === 'repertoire') return `Repertoire „${o.name}“`
     if (o.ebene === 'kapitel') return o.kapitelId ? `Kapitel „${o.name}“ aus „${repName(o.repertoireId)}“` : `Alle Karten ohne Kapitel aus „${repName(o.repertoireId)}“`
     return `„${o.name}“ aus „${repName(o.repertoireId)}“`
@@ -464,9 +469,9 @@
     {:else}
       <h3>Deine Karten</h3>
       <p class="ordnerhilfe">Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor. Mit × löschst du eine ganze Gruppe samt Karten, Zugkraft fragt vorher nach.</p>
-      {#snippet ordnerAnzeigen(o: Ordner, oben = false)}
+      {#snippet ordnerAnzeigen(o: Ordner, oben = false, imOrdner = false)}
         {@const faellige = o.karten.filter(istFaellig).length}
-        <details class="ordner {o.ebene}" class:oben open={o.ebene === 'mappe' || oben}>
+        <details class="ordner {o.ebene}" class:oben open={o.ebene === 'mappe' || oben || imOrdner}>
           <summary>
             {#if o.ebene === 'mappe'}<span class="mappensymbol" aria-hidden="true">▤</span>{/if}
             {#if o.ebene === 'repertoire'}<span class="farbpunkt" class:schwarz={o.farbe === 'black'}></span>{/if}
@@ -497,7 +502,7 @@
           </summary>
           {#if o.unterordner.length}
             {#each o.unterordner as u (u.schluessel)}
-              {@render ordnerAnzeigen(u)}
+              {@render ordnerAnzeigen(u, false, o.ebene === 'mappe')}
             {/each}
           {:else}
             <ul class="kartenliste">

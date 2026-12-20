@@ -6,7 +6,7 @@
 // einer Karte derselben Linie. Sonst benennen die ersten Züge den Ordner.
 
 import { nachVarianten } from '../training/sitzung'
-import { kapitelSortiert, kapitelVon } from '../repertoire/kapitel'
+import { kapitelVon } from '../repertoire/kapitel'
 import type { Farbe, Lernkarte, Mappe, Repertoire } from '../repertoire/typen'
 
 export interface Ordner {
@@ -150,7 +150,8 @@ export function bibliotheksOrdner(mappen: Mappe[], repertoires: Repertoire[], al
     let unterordner: Ordner[]
     if (!r.kapitel.length) unterordner = eroeffnungen(karten, schluessel, r.id)
     else {
-      const kapitel = kapitelSortiert(r.kapitel)
+      // Kapitel in der Reihenfolge, in der sie angelegt wurden
+      const kapitel = r.kapitel
       const nachKapitel = new Map<string, Lernkarte[]>()
       for (const k of karten) {
         const id = kapitelVon(k, kapitel)?.id ?? ''

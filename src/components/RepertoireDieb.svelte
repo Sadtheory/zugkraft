@@ -167,6 +167,8 @@
   })
   let ziel = $state('neu')
   let zielName = $state('')
+  /** Ordner für ein neues Repertoire, vorgeschlagen wird der Ordner der Farbe */
+  let zielOrdner = $state<string | undefined>(undefined)
   /** Karten des Ziel-Repertoires: Mit ihnen wird die Beute verglichen */
   const zielKarten = $derived.by(() => {
     const r = bibliothek.repertoires.find((x) => x.id === ziel)
@@ -200,7 +202,7 @@
     if (!vorschau || !karten) return
     fehler = null
     try {
-      const id = await zielRepertoire(ziel, zielName, farbe)
+      const id = await zielRepertoire(ziel, zielName, farbe, zielOrdner)
       const name = bibliothek.repertoires.find((r) => r.id === id)?.name ?? zielName
       const { neu, vorhanden } = await bibliothek.linienAufnehmen(id, karten.karten, vorschau.neu)
       bibliothek.waehlen(id)
@@ -319,7 +321,7 @@
       </details>
     {/if}
 
-    <RepertoireZiel {farbe} bind:name={zielName} bind:wahl={ziel} />
+    <RepertoireZiel {farbe} bind:name={zielName} bind:wahl={ziel} bind:ordner={zielOrdner} />
     {#if fehler}<p class="meldung schlecht">{fehler}</p>{/if}
     <div class="knoepfe">
       <button type="button" class="primaer" disabled={!vorschau.neu.length && !vorschau.vorhanden} onclick={uebernehmen}>
