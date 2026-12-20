@@ -1080,6 +1080,11 @@
     .app {
       --brett: 100%;
     }
+    /* Am Handy scrollt die Kopfzeile mit. Fest oben würde sie beim Scrollen die
+       oberste Brettreihe verdecken, und ein Tipp dort träfe die Kopfzeile. */
+    .kopf {
+      position: static;
+    }
     .buehne {
       grid-template-columns: minmax(0, 1fr);
       padding: 1rem;
