@@ -213,6 +213,18 @@ Die App läuft auf [Railway](https://railway.com). Railway baut bei jedem Push a
 
 Der Lichess-Login braucht dafür keine Einstellung, weil die Rückleitungsadresse aus der aktuellen Adresse der Seite gebildet wird.
 
+### Sicherheits-Header
+
+`serve` liest die Datei `serve.json` (über `--config ../serve.json`, der Pfad gilt relativ zu `dist`) und schickt bei jeder Antwort diese Header mit:
+
+- **Content-Security-Policy:** Skripte, Stile, Bilder und der Stockfish-Worker kommen nur von der eigenen Seite. Verbindungen sind nur zu `lichess.org` und `explorer.lichess.ovh` erlaubt. So könnte eingeschleuster Code den Lichess-Token nicht an fremde Server schicken. `'wasm-unsafe-eval'` braucht Stockfish für WebAssembly, `'unsafe-inline'` bei den Stilen braucht chessground für die Figurenpositionen. `eval` bleibt verboten.
+- **frame-ancestors 'none' und X-Frame-Options: DENY:** Keine fremde Seite darf Zugkraft einbetten.
+- **X-Content-Type-Options: nosniff, Referrer-Policy und Permissions-Policy:** Der Browser rät keine Dateitypen, gibt die volle Adresse nicht an fremde Seiten weiter und sperrt Kamera, Mikrofon, Standort und Bezahlen.
+
+Dazu kommt `Cache-Control`: Dateien unter `assets/` tragen einen Hash im Namen und bleiben ein Jahr im Browser. Die Engine bleibt eine Woche. `index.html` wird bei jedem Besuch neu geprüft, damit ein neuer Stand sofort ankommt.
+
+Kommt ein neuer externer Dienst dazu, muss seine Adresse in `connect-src` eingetragen werden, sonst blockiert der Browser die Anfrage.
+
 ## Rechtliches
 
 Die Fußzeile der App verlinkt Datenschutz und Lizenzen. Die Seiten sind auch direkt über `#datenschutz` und `#lizenzen` erreichbar. Ein Impressum gibt es nicht, weil Zugkraft ein kostenloses Hobbyprojekt ohne Werbung ist. Die Kontaktadresse steht in `src/rechtliches/angaben.ts`.
