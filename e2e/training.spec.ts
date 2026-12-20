@@ -26,7 +26,9 @@ test('Neue Karten erst zeigen, dann abfragen, mit Fehler und Pfeilen', async ({ 
   await expect(page.locator('svg.cg-shapes line')).toHaveCount(1)
   await expect(fortschritt).toContainText('1 / 4')
   // Ein anderer Zug wird zurückgenommen, ohne Bewertung
+  // Erst warten, bis d4 auf dem Brett steht, dann bis es zurückgenommen ist
   await ziehe(page, 'd2', 'd4')
+  await expect(page.locator('.zugliste button.zug')).toHaveCount(1)
   await expect(page.locator('.zugliste button.zug')).toHaveCount(0)
   await expect(page.locator('svg.cg-shapes line')).toHaveCount(1)
   await warteAufNeu(page, '1. ?', 'e4')

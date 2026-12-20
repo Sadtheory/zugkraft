@@ -25,6 +25,7 @@ test('Ordner zeigen Eröffnungen, „Üben“ fragt nur diesen Ordner ab', async
 
   await sizilianisch.locator(':scope > summary .ueben').click()
   await expect(page.locator('.vorbereitung')).toHaveText('Gezielt üben: Sicilian Defense')
-  await expect(page.locator('.fortschritt')).toContainText('1 / 2')
+  // Zwei neue Karten: erst zeigen, dann abfragen, also vier Schritte
+  await expect(page.locator('.fortschritt')).toContainText('1 / 4')
   await expect(page.locator('.frage .linie')).toHaveText('1. e4 ?')
 })
