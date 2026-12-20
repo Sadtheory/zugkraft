@@ -39,7 +39,10 @@ Der Code dazu liegt in `src/analyse/` und `src/components/TheorieAnalyse.svelte`
 
 Jede Lernkarte fragt einen eigenen Zug in einer Stellung ab. Karten entstehen auf zwei Wegen:
 
-- **Linie lernen:** Man spielt auf dem Brett eine Linie ab der Grundstellung und speichert sie links als Weiß oder Schwarz. Jeder eigene Zug der Linie wird eine Karte.
+- **Linie lernen:** Man spielt auf dem Brett eine Linie ab der Grundstellung und speichert sie mit „als Weiß“ oder „als Schwarz“ in der Leiste direkt unter dem Brett. Die Leiste steht immer da, die Knöpfe gehen ab dem ersten Zug. Jeder eigene Zug der Linie wird eine Karte.
+- **Einstieg:** Ohne Karten erklärt der Reiter Training die drei Wege zu Karten. „Beispiel ausprobieren“ legt das Repertoire „Beispiel: Italienisch“ mit sieben Karten für Weiß an, es lässt sich mit × wieder löschen. Am Handy steht über dem Brett ein Kasten „So lernst du mit Zugkraft“, der sich schließen lässt.
+- **Nichts fällig:** Statt eines grauen Knopfs sagt ein Kasten, wann es weitergeht, etwa „Die nächste Wiederholung ist morgen fällig.“
+- **Partien** braucht eine Lichess-Anmeldung. Ohne Anmeldung zeigt der Reiter ein Schloss.
 - **Aus der Theorie-Auswertung** (Reiter „Partien“, „Meistertheorie“): Eigene Abweichungen lassen sich einzeln oder alle auf einmal übernehmen. Die Karte fragt dann den Theoriezug ab.
 
 Pro Farbe gibt es in jeder Stellung höchstens eine Karte. Kommt dieselbe Stellung noch einmal, bleibt die vorhandene Karte mit ihrem Lernstand erhalten.

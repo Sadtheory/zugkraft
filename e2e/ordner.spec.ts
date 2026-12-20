@@ -13,7 +13,8 @@ test('Ordner zeigen Eröffnungen, „Üben“ fragt nur diesen Ordner ab', async
     ...kartenAus(['e4', 'c5', 'Nf3', 'd6'], 'black', { eroeffnung: 'Sicilian Defense: Najdorf Variation', faellig: morgen }),
     ...kartenAus(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'], 'white', { eroeffnung: 'Ruy Lopez', faellig: morgen }),
   ])
-  await expect(page.getByRole('button', { name: 'Gerade nichts fällig' })).toBeDisabled()
+  await expect(page.locator('.nichtsfaellig')).toContainText('Gerade nichts fällig')
+  await expect(page.locator('.nichtsfaellig')).toContainText('Die nächste Wiederholung ist morgen fällig.')
 
   const ordner = page.locator('details.ordner')
   await expect(ordner.locator('summary .ordnername')).toContainText(['Weiß', 'Eigene Linien', 'Ruy Lopez', 'Schwarz', 'Eigene Linien', 'Sicilian Defense'])
