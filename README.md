@@ -276,7 +276,7 @@ Kommt ein neuer externer Dienst dazu, muss seine Adresse in `connect-src` einget
 
 ## Rechtliches
 
-Die Fußzeile der App verlinkt Datenschutz und Lizenzen. Die Seiten sind auch direkt über `#datenschutz` und `#lizenzen` erreichbar. Ein Impressum gibt es nicht, weil Zugkraft ein kostenloses Hobbyprojekt ohne Werbung ist. Die Kontaktadresse steht in `src/rechtliches/angaben.ts`.
+Die Fußzeile der App verlinkt das Schwesterprojekt [Schlagkraft](https://sadtheory.github.io/schlagkraft/), Datenschutz und Lizenzen. Der Reiter „Partien“ weist ebenfalls auf Schlagkraft hin, das aus allen Partiephasen einen Trainingsplan macht. Die Seiten sind auch direkt über `#datenschutz` und `#lizenzen` erreichbar. Ein Impressum gibt es nicht, weil Zugkraft ein kostenloses Hobbyprojekt ohne Werbung ist. Die Kontaktadresse steht in `src/rechtliches/angaben.ts`.
 
 Railway verarbeitet Server-Logs im Auftrag. Dafür muss der Auftragsverarbeitungsvertrag (DPA) von Railway im Konto angenommen sein.
 
