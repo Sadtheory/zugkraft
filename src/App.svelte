@@ -198,6 +198,9 @@
   }
 
   /** Pfeiltasten auf der ganzen Seite, außer beim Tippen in ein Feld */
+  /** Schwesterprojekt: Stärken und Schwächen aus allen Partien, mit Trainingsplan */
+  const SCHLAGKRAFT = 'https://sadtheory.github.io/schlagkraft/'
+
   /** offene Seite unter Rechtliches, gesteuert über die Adresse (#datenschutz, #lizenzen) */
   let rechtsBereich = $state<RechtsBereich | null>(bereichAusAdresse())
 
@@ -500,6 +503,11 @@
             <button type="button" class:aktiv={partienGegen === 'repertoire'} onclick={() => (partienGegen = 'repertoire')}>{t('Mein Repertoire', 'My repertoire')}</button>
             <button type="button" class:aktiv={partienGegen === 'theorie'} onclick={() => (partienGegen = 'theorie')}>{t('Meistertheorie', 'Master theory')}</button>
           </div>
+          <p class="schwester">
+            {t('Mehr als die Eröffnung?', 'More than the opening?')}
+            <a href={SCHLAGKRAFT} target="_blank" rel="noopener">Schlagkraft ↗</a>
+            {t('findet deine Stärken und Schwächen und macht daraus einen Trainingsplan.', 'finds your strengths and weaknesses and turns them into a training plan.')}
+          </p>
           <div hidden={partienGegen !== 'repertoire'}>
             <RepertoireAbgleich
               bind:this={repertoireAbgleich}
@@ -520,6 +528,7 @@
   </main>
 
   <footer class="fuss">
+    <a href={SCHLAGKRAFT} target="_blank" rel="noopener" title={t('Trainingsplan aus deinen Partien', 'Training plan from your games')}>Schlagkraft ↗</a>
     <a href="#datenschutz">{t('Datenschutz', 'Privacy')}</a>
     <a href="#lizenzen">{t('Lizenzen', 'Licenses')}</a>
     {#if installation.moeglich}
@@ -1013,8 +1022,17 @@
   }
 
   /* Fußzeile mit Datenschutz und Lizenzen */
+  .schwester {
+    margin: 0.6rem 0 0.9rem;
+    font-size: 0.82rem;
+    color: var(--text-leise);
+  }
+  .schwester a {
+    color: var(--akzent);
+  }
   .fuss {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 1.25rem;
     padding: 0.75rem 1rem 1.25rem;
