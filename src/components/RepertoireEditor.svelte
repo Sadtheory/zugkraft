@@ -44,6 +44,8 @@
   let meldung = $state<string | null>(null)
   let importOffen = $state(false)
   let baumElement = $state<HTMLElement | null>(null)
+  /** Bis zu so vielen Kapiteln steht jedes als Knopf da */
+  const KNOEPFE_BIS = 6
   let importElement = $state<HTMLElement | null>(null)
   let diebOffen = $state(false)
 
@@ -56,8 +58,7 @@
     if (!importElement) return
     // Am Computer scrollt nur die rechte Spalte, damit das Brett stehen bleibt. Am Handy scrollt die Seite.
     let spalte = importElement.parentElement
-    const scrollt = (e: HTMLElement) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight
-    while (spalte && !scrollt(spalte)) spalte = spalte.parentElement
+    while (spalte && !/auto|scroll/.test(getComputedStyle(spalte).overflowY)) spalte = spalte.parentElement
     if (spalte && spalte !== document.documentElement && spalte !== document.body) {
       spalte.scrollTop += importElement.getBoundingClientRect().top - spalte.getBoundingClientRect().top - 12
     } else {
@@ -274,6 +275,12 @@
 </script>
 
 <section>
+  <!-- Import und Klauen bekommen den ganzen Reiter. Kapitel, Kennzahlen und Baum stören dabei nur. -->
+  {#if importOffen}
+    <div bind:this={importElement}><RepertoireImport schliessen={() => (importOffen = false)} nachOben={importZeigen} /></div>
+  {:else if diebOffen}
+    <RepertoireDieb {brett} {verlauf} schliessen={() => (diebOffen = false)} fertig={() => {}} />
+  {:else}
   <!-- Welches Repertoire gerade offen ist, ein Klick öffnet die Bibliothek -->
   <button type="button" class="repwahl" aria-expanded={bibliothekOffen} onclick={() => (bibliothekOffen = !bibliothekOffen)}>
     <span class="stein" class:schwarz={farbe === 'black'}></span>
@@ -291,6 +298,18 @@
   {#if rep}
     <!-- Kapitel teilen ein großes Repertoire auf, etwa "gegen Sizilianisch" -->
     <div class="kapitelleiste" role="group" aria-label={t('Kapitel', 'Chapters')}>
+      {#if rep.kapitel.length > KNOEPFE_BIS}
+        <!-- Viele Kapitel als Knöpfe würden den halben Reiter füllen, eine Auswahlliste bleibt eine Zeile -->
+        <select
+          class="kapitelauswahl"
+          aria-label={t('Kapitel wählen', 'Choose chapter')}
+          value={kapitel?.id ?? ''}
+          onchange={(e) => kapitelWaehlen(rep.kapitel.find((k) => k.id === e.currentTarget.value) ?? null)}
+        >
+          <option value="">{t(`Alle ${rep.kapitel.length} Kapitel`, `All ${rep.kapitel.length} chapters`)} ({bibliothek.aktivKarten.length})</option>
+          {#each rep.kapitel as k (k.id)}<option value={k.id}>{k.name} ({imKapitel(k).length})</option>{/each}
+        </select>
+      {:else}
       <button type="button" class="kapitel" class:aktiv={!kapitel} onclick={() => kapitelWaehlen(null)}>
         {t('Alle', 'All')} <span class="anzahl">{bibliothek.aktivKarten.length}</span>
       </button>
@@ -299,6 +318,7 @@
           {k.name} <span class="anzahl">{imKapitel(k).length}</span>
         </button>
       {/each}
+      {/if}
       <button
         type="button"
         class="kapitel neu"
@@ -351,26 +371,17 @@
         {mehrzahl(baum.karten, 'Karte', 'Karten', 'card', 'cards')} · {mehrzahl(anzahlLinien(baum), 'Linie', 'Linien', 'line', 'lines')} · {t('bis Zug', 'to move')} {tiefe(baum)}
       {/if}
     </p>
-    {#if !importOffen && !diebOffen}
       <span class="knopfreihe">
         <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title={t('Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen', 'Take over another person’s repertoire from their Lichess games')}>{t('Klauen', 'Steal')}</button>
-        <button type="button" class="importknopf" onclick={() => (importOffen = true)}>↥ {t('Importieren', 'Import')}</button>
+        <button type="button" class="importknopf" onclick={importZeigen}>↥ {t('Importieren', 'Import')}</button>
         <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ PGN</button>
         <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen} title={t('Direkt als Lichess-Studie anlegen, ein Kapitel pro Eröffnung', 'Create directly as a Lichess study, one chapter per opening')}>→ {t('Studie', 'Study')}</button>
       </span>
-    {/if}
   </div>
 
-  {#if exportMeldung && !importOffen && !diebOffen}<p class="exportmeldung">{exportMeldung}</p>{/if}
-  {#if studieOffen && !importOffen && !diebOffen}
+  {#if exportMeldung}<p class="exportmeldung">{exportMeldung}</p>{/if}
+  {#if studieOffen}
     <LichessStudie wurzel={() => ausRepertoireBaum(baum)} titel={titel()} {farbe} schliessen={() => (studieOffen = false)} />
-  {/if}
-
-  {#if importOffen}
-    <div bind:this={importElement}><RepertoireImport schliessen={() => (importOffen = false)} /></div>
-  {/if}
-  {#if diebOffen}
-    <RepertoireDieb {brett} {verlauf} schliessen={() => (diebOffen = false)} fertig={() => {}} />
   {/if}
 
   <!-- Abgleich der Brett-Linie mit dem Repertoire -->
@@ -456,6 +467,7 @@
       <p>{t('Oder importiere eine Lichess-Studie oder eine PGN-Datei mit allen Varianten über „Importieren“.', 'Or import a Lichess study or a PGN file with all variations via “Import”.')}</p>
     </div>
   {/if}
+  {/if}
 </section>
 
 <style>
@@ -495,13 +507,18 @@
     gap: 0.35rem;
     margin-bottom: 0.6rem;
   }
+  .kapitelauswahl {
+    flex: 1 1 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
   .kapitel {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
     padding: 0.25rem 0.65rem;
     border-radius: 999px;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
   }
   .kapitel.aktiv {
     border-color: var(--akzent);
@@ -521,7 +538,7 @@
     margin-bottom: 0.6rem;
     border-radius: 8px;
     background: var(--flaeche-hoch);
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
   }
   .kapitelform label {
     flex: 1 1 14rem;
@@ -529,11 +546,11 @@
     flex-direction: column;
     gap: 0.2rem;
     color: var(--text-leise);
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
   }
   .kapitelform input {
     font: inherit;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     color: var(--text);
     background: var(--grund);
     border: 1px solid var(--rand);
@@ -542,7 +559,7 @@
   }
   .kapitelform button {
     padding: 0.35rem 0.7rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
   }
   .vorschlaege p,
   .vorschlaege ul {
@@ -555,7 +572,7 @@
   }
   .kapitelinfo {
     margin: -0.2rem 0 0.6rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .link.gefahr {
@@ -580,11 +597,12 @@
     background: #0a0c10;
   }
   .anzahl {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
   }
   .leiste {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
@@ -592,16 +610,17 @@
   }
   .kennzahlen {
     margin: 0;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .knopfreihe {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.35rem;
   }
   .importknopf {
     padding: 0.25rem 0.65rem;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     white-space: nowrap;
   }
   .status {
@@ -610,7 +629,7 @@
     background: var(--flaeche-hoch);
     border: 1px solid var(--rand);
     border-radius: var(--radius-klein);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .status p {
     margin: 0;
@@ -626,7 +645,7 @@
   }
   .knoepfe button {
     padding: 0.35rem 0.75rem;
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
   }
   .gefahr {
     color: var(--schlecht);
@@ -644,16 +663,16 @@
   }
   .legende {
     margin-top: 0.8rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-sehr-leise);
   }
   .leer {
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .exportmeldung {
     margin: 0 0 0.6rem;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
 </style>

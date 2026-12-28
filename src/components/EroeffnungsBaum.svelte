@@ -147,7 +147,7 @@
   }
   .klapp {
     font: inherit;
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
     background: none;
     border: none;
@@ -180,17 +180,17 @@
     cursor: default;
   }
   .text {
-    font-size: 0.86rem;
+    font-size: var(--schrift-neben);
     overflow-wrap: anywhere;
   }
   .zahl {
-    font-size: 0.72rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
     font-variant-numeric: tabular-nums;
   }
   .leise {
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     margin: 0;
   }
 </style>

@@ -98,7 +98,7 @@
     border-top: 1px solid var(--rand);
   }
   h3 {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
@@ -106,7 +106,7 @@
   }
   .leise {
     color: var(--text-leise);
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     margin: 0 0 0.7rem;
   }
   .knoepfe {
@@ -118,7 +118,7 @@
   }
   .meldung {
     margin: 0.7rem 0 0;
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
   }
   .meldung.gut {
     color: var(--gut);
@@ -129,7 +129,7 @@
   .details {
     margin: 0.4rem 0 0;
     padding-left: 1.1rem;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
 </style>

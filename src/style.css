@@ -13,8 +13,14 @@
 
   /* Text */
   --text: #e7e9ef;
-  --text-leise: #9198aa;
-  --text-sehr-leise: #636a7d;
+  --text-leise: #a5acbd;
+  /* Auch Nebensächliches braucht 4,5:1 Kontrast auf allen Flächen */
+  --text-sehr-leise: #8f97aa;
+
+  /* Schriftgrößen, wie beim Schwesterprojekt Schlagkraft. Kleiner als --schrift-klein wird nichts. */
+  --schrift-klein: 0.88rem;
+  --schrift-neben: 0.9rem;
+  --schrift-text: 0.95rem;
 
   /* Akzente */
   --akzent: #7c9cff;
@@ -33,7 +39,8 @@
   --schatten: 0 20px 60px rgba(0, 0, 0, 0.55);
 
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-  font-size: 15px;
+  /* 16px auf kleinen Bildschirmen, 18 bei 1920 und 20 bei 2560. Die Spalten sind in rem und wachsen mit. */
+  font-size: clamp(100%, 0.8rem + 0.28vw, 125%);
   line-height: 1.5;
   color: var(--text);
   background: var(--grund);

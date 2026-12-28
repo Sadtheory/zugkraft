@@ -816,12 +816,12 @@
     border-left: 3px solid var(--akzent);
     background: var(--flaeche-hoch);
     border-radius: 0 var(--radius-klein) var(--radius-klein) 0;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     line-height: 1.45;
   }
   .kommentar-titel {
     display: block;
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
     margin-bottom: 0.25rem;
   }
@@ -830,7 +830,7 @@
     font-size: 1.15rem;
   }
   h3 {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
@@ -868,7 +868,7 @@
   .schwer {
     color: #fbbf24;
     font-weight: 600;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     white-space: nowrap;
   }
   .schwierige {
@@ -881,7 +881,7 @@
     border: 1px solid rgba(251, 191, 36, 0.35);
     border-radius: var(--radius-klein);
     background: rgba(251, 191, 36, 0.06);
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .schwierige strong {
@@ -898,7 +898,7 @@
     align-items: center;
     gap: 0.4rem 0.8rem;
     margin: 0.6rem 0 0.2rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .tageslimit label {
@@ -908,7 +908,7 @@
   }
   .tageslimit select {
     font: inherit;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text);
     background: var(--grund);
     border: 1px solid var(--rand);
@@ -916,7 +916,7 @@
     padding: 0.25rem 0.4rem;
   }
   /* Am Handy sagt die Zeile über dem Brett dasselbe, so bleibt der Hinweis-Knopf sichtbar */
-  @media (max-width: 800px) {
+  @media (max-width: 900px) {
     .neuhinweis {
       display: none;
     }
@@ -927,11 +927,11 @@
     border-left: 3px solid var(--gut);
     background: var(--gut-flaeche);
     border-radius: 0 var(--radius-klein) var(--radius-klein) 0;
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
     line-height: 1.4;
   }
   .label {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .gross {
@@ -942,7 +942,7 @@
   .leer {
     margin-top: 1.2rem;
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .sicherung {
     margin-bottom: 1rem;
@@ -950,7 +950,7 @@
     border: 1px solid var(--akzent-dunkel);
     border-radius: var(--radius-klein);
     background: var(--flaeche-hoch);
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
     color: var(--text-leise);
   }
   .sicherung p {
@@ -973,11 +973,11 @@
     border-radius: var(--radius-klein);
     text-align: center;
     color: var(--text-leise);
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
   }
   .nichtsfaellig strong {
     color: var(--text);
-    font-size: 0.95rem;
+    font-size: var(--schrift-text);
     font-weight: 600;
   }
   .beispiel {
@@ -1010,7 +1010,7 @@
   }
   .rundenfehler h3 {
     margin: 0 0 0.4rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-leise);
@@ -1034,7 +1034,7 @@
     border-radius: var(--radius-klein);
     background: var(--flaeche-hoch);
     text-align: left;
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
   }
   .rundenfehler li button:hover {
     border-color: var(--akzent-dunkel);
@@ -1048,11 +1048,11 @@
   }
   .rundenfehler .gespielt {
     color: var(--schlecht);
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
   }
   .rundenfehler p {
     margin: 0.4rem 0 0;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
   }
   .ergebnis {
@@ -1078,7 +1078,7 @@
   }
   .ordnerhilfe {
     margin: -0.3rem 0 0.6rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-sehr-leise);
   }
   .ordner {
@@ -1098,7 +1098,7 @@
     padding: 0.35rem 0.5rem;
     border-radius: 6px;
     cursor: pointer;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .ordner summary:hover {
     background: var(--flaeche-hoch);
@@ -1114,7 +1114,7 @@
     flex: 1;
   }
   .anzahl {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
     white-space: nowrap;
   }
@@ -1124,7 +1124,7 @@
   }
   .ueben {
     padding: 0.15rem 0.5rem;
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
   }
   .ordner .kartenliste {
     margin-left: 1.2rem;
@@ -1134,12 +1134,12 @@
     flex-direction: column;
     gap: 0.25rem;
     margin-bottom: 0.75rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .bereich select {
     font: inherit;
-    font-size: 0.95rem;
+    font-size: var(--schrift-text);
     color: var(--text);
     background: var(--grund);
     border: 1px solid var(--rand);
@@ -1148,7 +1148,7 @@
   }
   .bereichhilfe {
     margin: 0.5rem 0 0;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .bereichhilfe .link {
@@ -1160,16 +1160,16 @@
     cursor: pointer;
   }
   .herkunft {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .anderes {
     margin: 0.4rem 0 0;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: #fbbf24;
   }
   .vorbereitung {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--akzent);
     margin-bottom: 0.3rem;
   }
@@ -1180,7 +1180,7 @@
     gap: 0.6rem;
     padding: 0.4rem 0.5rem;
     border-radius: 6px;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .kartenliste li:hover {
     background: var(--flaeche-hoch);
@@ -1200,11 +1200,11 @@
   }
   .eroeffnung {
     display: block;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
   }
   .faellig {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
     white-space: nowrap;
   }
@@ -1231,7 +1231,7 @@
     grid-template-columns: auto 1fr auto;
     align-items: center;
     gap: 0.7rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
     font-variant-numeric: tabular-nums;
   }
@@ -1261,7 +1261,7 @@
   }
   .farbe {
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .linie.gross {
     margin-top: 0.5rem;
@@ -1275,6 +1275,6 @@
   }
   .hinweistext {
     color: var(--text-sehr-leise);
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
   }
 </style>

@@ -558,12 +558,12 @@
 <style>
   /* Mit Stockfish wird das Brett kleiner, damit die ganze Analyse ohne Scrollen sichtbar bleibt */
   .app.engine-an {
-    --platz-unten: 345px;
+    --platz-unten: 22rem;
   }
   .app {
-    --kopfhoehe: 64px;
+    --kopfhoehe: 4rem;
     /* Platz unter dem Brett für Werkzeuge, mit Stockfish zusätzlich für die Analyse */
-    --platz-unten: 190px;
+    --platz-unten: 12rem;
     /* Brettgröße: so groß wie die Höhe erlaubt, aber nicht breiter als nötig */
     --brett: min(calc(100vh - var(--kopfhoehe) - var(--platz-unten)), 760px, 50vw);
     min-height: 100vh;
@@ -604,7 +604,7 @@
     letter-spacing: 0.02em;
   }
   .unterzeile {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .konto {
@@ -629,7 +629,7 @@
     border-radius: 0;
     background: transparent;
     padding: 0.3rem 0.6rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     font-weight: 600;
     color: var(--text-leise);
     min-height: 0;
@@ -755,7 +755,7 @@
     color: var(--gut);
   }
   .weitertext {
-    font-size: 0.92rem;
+    font-size: var(--schrift-text);
     line-height: 1.45;
     color: var(--text-leise);
     max-height: 40vh;
@@ -770,11 +770,12 @@
     text-align: center;
   }
   .weitertipp {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
     text-align: center;
   }
   .werkzeuge {
+    font-size: var(--schrift-text);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -783,12 +784,12 @@
   }
   .regler-platz {
     display: inline-flex;
-    margin-left: 0.5rem;
-    padding-left: 1rem;
+    margin-left: 0.3rem;
+    padding-left: 0.7rem;
     border-left: 1px solid var(--rand);
   }
   .werkzeuge button {
-    padding-inline: 0.55rem;
+    padding-inline: 0.4rem;
     background: transparent;
     border-color: transparent;
     color: var(--text-leise);
@@ -799,7 +800,7 @@
 
   .links {
     justify-self: end;
-    width: min(100%, 260px);
+    width: min(100%, 18rem);
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -819,7 +820,7 @@
     margin: 0.1rem 0 0.5rem;
     padding: 0.25rem 0.5rem;
     font: inherit;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
     background: var(--grund);
     border: 1px solid var(--rand);
@@ -843,7 +844,7 @@
   }
   .rechts {
     justify-self: start;
-    width: min(100%, 460px);
+    width: min(100%, 34rem);
     position: sticky;
     top: calc(var(--kopfhoehe) + 2rem);
     max-height: calc(100vh - var(--kopfhoehe) - 4rem);
@@ -864,14 +865,14 @@
   }
   h2 {
     margin: 0 0 0.6rem;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
   }
   .leise {
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     margin: 0;
   }
   .zugliste {
@@ -923,7 +924,7 @@
   }
   .tastenhilfe {
     margin: 0.7rem 0 0;
-    font-size: 0.72rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
   }
 
@@ -955,7 +956,7 @@
     border-radius: 999px;
     background: var(--akzent);
     color: #0d0f14;
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     font-weight: 700;
   }
   .zahl.neu {
@@ -985,7 +986,7 @@
   .lerntext {
     flex: 1;
     min-width: 0;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .lerntext.meldung {
@@ -1038,7 +1039,7 @@
   /* Fußzeile mit Datenschutz und Lizenzen */
   .schwester {
     margin: 0.6rem 0 0.9rem;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .schwester a {
@@ -1050,7 +1051,7 @@
     justify-content: center;
     gap: 1.25rem;
     padding: 0.75rem 1rem 1.25rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
   }
   .fuss a {
     color: var(--text-sehr-leise);
@@ -1071,13 +1072,13 @@
   }
 
   /* ---------- Kleinere Bildschirme ---------- */
-  /* Mittlere Breite: linke Spalte schmal, rechte Spalte mindestens 340px, Brett füllt den Rest */
+  /* Mittlere Breite: linke Spalte schmal, rechte Spalte mindestens 24rem, Brett füllt den Rest */
   @media (max-width: 1440px) {
     .app {
-      --brett: min(calc(100vh - var(--kopfhoehe) - var(--platz-unten)), calc(100vw - 220px - 340px - 4rem - 3rem));
+      --brett: min(calc(100vh - var(--kopfhoehe) - var(--platz-unten)), calc(100vw - 15rem - 24rem - 4rem - 3rem));
     }
     .buehne {
-      grid-template-columns: 220px var(--brett) minmax(340px, 1fr);
+      grid-template-columns: 15rem var(--brett) minmax(24rem, 1fr);
     }
     .links {
       width: 100%;
@@ -1108,7 +1109,7 @@
     }
   }
 
-  @media (max-width: 800px) {
+  @media (max-width: 900px) {
     .app {
       --brett: 100%;
     }
@@ -1130,15 +1131,59 @@
       position: static;
       max-height: none;
     }
+    /* Hier scrollt die ganze Seite. Mit "hidden" würden feste Leisten im Reiter nicht haften. */
+    .rechts {
+      overflow: clip;
+    }
+    .inhalt {
+      overflow: visible;
+      padding-inline: 0.9rem;
+    }
+    /* Die Reiter stehen direkt unter dem Brett, Züge und Eröffnungen darunter */
+    .links {
+      order: 1;
+    }
     /* Auf dem Handy kommt das Brett zuerst */
     .mitte {
       order: -1;
+      /* Auf dem Tablet soll das Brett nicht den ganzen Bildschirm füllen */
+      max-width: 36rem;
+      justify-self: center;
     }
     .unterzeile {
       display: none;
     }
-    .konto {
+    .kopf {
+      padding-inline: 1rem;
       gap: 0.5rem;
+    }
+    .marke {
+      gap: 0.5rem;
+    }
+    .konto {
+      gap: 0.4rem;
+      min-width: 0;
+    }
+    .konto > button {
+      padding-inline: 0.6rem;
+      white-space: nowrap;
+    }
+    .chip {
+      min-width: 0;
+      display: block;
+      padding-inline: 0.6rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .chip .punkt {
+      display: none;
+    }
+    .sprachwahl {
+      flex: none;
+    }
+    .sprachwahl button {
+      padding-inline: 0.45rem;
     }
     .anmelden .voll {
       display: none;
@@ -1153,11 +1198,11 @@
       border: 1px solid var(--akzent);
       border-radius: var(--radius-klein);
       background: var(--flaeche);
-      font-size: 0.88rem;
+      font-size: var(--schrift-text);
     }
     .einstieg h2 {
       margin: 0 1.5rem 0.4rem 0;
-      font-size: 0.95rem;
+      font-size: var(--schrift-text);
     }
     .einstieg ol {
       margin: 0;
@@ -1183,6 +1228,10 @@
       gap: 0.5rem;
       margin-top: 0.6rem;
     }
+    /* Kein leerer Platz zwischen Brett und Reitern, wenn es nichts zu lernen gibt */
+    .lernplatz {
+      min-height: 0;
+    }
     .lernleiste {
       flex-wrap: wrap;
     }
@@ -1199,6 +1248,24 @@
     .buehne.trainiert .werkzeuge,
     .buehne.trainiert .reiter {
       display: none;
+    }
+  }
+
+  /* Schmale Handys: alle vier Reiter samt Zahl sollen ohne Abschneiden passen */
+  @media (max-width: 420px) {
+    .reiter {
+      gap: 0;
+      padding: 0.4rem 0.3rem;
+    }
+    .reiter button {
+      padding-inline: 0.3rem;
+      font-size: var(--schrift-neben);
+    }
+    .zahl,
+    .zahl.neu {
+      min-width: 0;
+      margin-left: 0.15rem;
+      padding-inline: 0.25rem;
     }
   }
 </style>

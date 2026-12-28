@@ -81,7 +81,7 @@
     padding: 0.05rem 0.3rem;
     color: var(--text-leise);
     font-variant-numeric: tabular-nums;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .zug:hover:not(:disabled) {
     background: var(--flaeche-hover);

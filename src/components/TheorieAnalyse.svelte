@@ -251,7 +251,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -261,7 +261,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
@@ -286,15 +286,15 @@
   .steuerung select,
   .steuerung button {
     padding: 0.3rem 0.6rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
   }
   .leise {
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .hinweis {
     color: var(--text-sehr-leise);
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
   }
   .fehler {
     color: var(--schlecht);
@@ -326,7 +326,7 @@
   .ladetext {
     display: flex;
     justify-content: space-between;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     margin-bottom: 0.5rem;
   }
   .leiste {
@@ -373,7 +373,7 @@
     line-height: 1.2;
   }
   .wert small {
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     font-weight: 500;
     color: var(--text-leise);
     margin-left: 1px;
@@ -385,7 +385,7 @@
     color: var(--schlecht);
   }
   .label {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .zusammenfassung {
@@ -410,14 +410,14 @@
   }
   .hinweiskarte p {
     margin: 0.3rem 0 0;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     color: #cdd1dc;
   }
   .titel {
     font-weight: 600;
   }
   .farbe {
-    font-size: 0.72rem;
+    font-size: var(--schrift-klein);
     font-weight: 500;
     color: var(--text-leise);
     border: 1px solid var(--rand);
@@ -427,7 +427,7 @@
   }
   .klein {
     margin-top: 0.6rem;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     padding: 0.3rem 0.7rem;
   }
 
@@ -444,7 +444,7 @@
   .gelernt {
     display: inline-block;
     margin-top: 0.3rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
   }
   .lernen {
     padding: 0.2rem 0.6rem;
@@ -458,7 +458,7 @@
   }
   .meldung {
     color: var(--gut);
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
   }
   .fehlerliste .eintrag {
     width: 100%;
@@ -489,11 +489,11 @@
     color: var(--text-sehr-leise);
   }
   .text {
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .mal {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     font-weight: 700;
     color: var(--schlecht);
     background: var(--schlecht-flaeche);

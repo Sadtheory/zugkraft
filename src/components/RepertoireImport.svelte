@@ -5,6 +5,7 @@
   KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 -->
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { gebiet, mehrzahl, nameAnzeige, sprache, t } from '../sprache/sprache.svelte'
   import RepertoireZiel, { zielRepertoire } from './RepertoireZiel.svelte'
   import { bibliothek } from '../lernen/bibliothek.svelte'
@@ -21,9 +22,11 @@
   interface Props {
     /** schließt den Import, etwa nach dem Übernehmen */
     schliessen: () => void
+    /** holt den Anfang des Imports ins Bild */
+    nachOben?: () => void
   }
 
-  let { schliessen }: Props = $props()
+  let { schliessen, nachOben }: Props = $props()
 
   const MAX_DATEIGROESSE = 10 * 1024 * 1024
 
@@ -52,6 +55,12 @@
   let kapitel = $state<Kapitel[]>([])
   let uebersprungen = $state<string[]>([])
   let ergebnis = $state<string | null>(null)
+  // Nach jedem Schritt (Quelle, Vorschau, Ergebnis) oben anfangen, sonst steht man mitten in der Liste
+  const schritt = $derived(ergebnis ? 'fertig' : kapitel.length ? 'vorschau' : 'quelle')
+  $effect(() => {
+    void schritt
+    untrack(() => nachOben?.())
+  })
   /** kommt der Import aus einer Lichess-Studie? Nur für die Texte */
   let ausStudie = $state(false)
   /** Lichess-Namen der Stellungen, damit Karten ohne Kapitel nach Eröffnungen sortiert werden */
@@ -309,68 +318,6 @@
         {/if}
       </p>
     {/if}
-    {#if kapitel.length > 1}
-      <div class="alle">
-        <label class="wahl">
-          <input
-            type="checkbox"
-            checked={alleAktiv}
-            indeterminate={teilsAktiv}
-            onchange={(e) => alleWaehlen(e.currentTarget.checked)}
-          />
-          <span>{t(`Alle ${kapitel.length} Kapitel`, `All ${kapitel.length} chapters`)}</span>
-        </label>
-        <select value={alleFarbe} onchange={(e) => alleFaerben(e.currentTarget.value)} aria-label={t('Farbe für alle Kapitel', 'Color for all chapters')}>
-          {#if alleFarbe === 'gemischt'}<option value="gemischt">{t('gemischt', 'mixed')}</option>{/if}
-          <option value="white">{t('alle als Weiß', 'all as White')}</option>
-          <option value="black">{t('alle als Schwarz', 'all as Black')}</option>
-        </select>
-      </div>
-    {/if}
-    <ul class="kapitel">
-      {#each kapitel as k, i (i)}
-        <li class:aus={!k.aktiv}>
-          {#if bearbeitet === i}
-            <form
-              class="umbenennen"
-              onsubmit={(e) => {
-                e.preventDefault()
-                e.currentTarget.querySelector('input')?.blur()
-              }}
-            >
-              <input
-                type="text"
-                bind:value={k.name}
-                maxlength="120"
-                aria-label={t(`Name für Kapitel ${i + 1}`, `Name for chapter ${i + 1}`)}
-                oninput={() => (k.nameAus = 'datei')}
-                onblur={() => {
-                  // Ein leerer Name taugt nicht als Kapitel
-                  if (!k.name.trim()) k.name = `${t('Kapitel', 'Chapter')} ${i + 1}`
-                  bearbeitet = null
-                }}
-                {@attach (feld) => feld.select()}
-              />
-            </form>
-          {:else}
-            <span class="wahl">
-              <input type="checkbox" bind:checked={k.aktiv} aria-label={k.name} />
-              <span class="name" title={k.name}>{k.name}</span>
-              {#if k.nameAus === 'lichess'}<span class="herkunft" title={t('Die Datei hat keinen Namen, Zugkraft hat ihn nach der Hauptlinie von Lichess genommen', 'The file has no name, Zugkraft took it from the Lichess main line')}>Lichess</span>{/if}
-              <button type="button" class="stift" aria-label={t(`${k.name} umbenennen`, `Rename ${k.name}`)} title={t('Umbenennen', 'Rename')} onclick={() => (bearbeitet = i)}>✎</button>
-            </span>
-          {/if}
-          <span class="zahlen">
-            {anzahl(anzahlLinien(k.partie.wurzel), 'Linie', 'Linien')} · {anzahl(proKapitel[i].karten.length, 'Karte', 'Karten')}
-          </span>
-          <select bind:value={k.farbe} disabled={!k.aktiv} aria-label={t(`Farbe für ${k.name}`, `Color for ${k.name}`)}>
-            <option value="white">{t('als Weiß', 'as White')}</option>
-            <option value="black">{t('als Schwarz', 'as Black')}</option>
-          </select>
-        </li>
-      {/each}
-    </ul>
-
     <div class="bilanz">
       <div><strong>{vorschau.neu.length}</strong><span>{t('neu', 'new')}</span></div>
       <div><strong>{vorschau.vorhanden}</strong><span>{t('schon da', 'already there')}</span></div>
@@ -444,7 +391,69 @@
         `The ${ausStudie ? 'study' : 'PGN'} has no chapters. The cards are grouped by the Lichess opening names, such as “Grünfeld Defense: Exchange Variation”.`,
       )}</p>
     {/if}
-    <div class="knoepfe">
+    {#if kapitel.length > 1}
+      <div class="alle">
+        <label class="wahl">
+          <input
+            type="checkbox"
+            checked={alleAktiv}
+            indeterminate={teilsAktiv}
+            onchange={(e) => alleWaehlen(e.currentTarget.checked)}
+          />
+          <span>{t(`Alle ${kapitel.length} Kapitel`, `All ${kapitel.length} chapters`)}</span>
+        </label>
+        <select value={alleFarbe} onchange={(e) => alleFaerben(e.currentTarget.value)} aria-label={t('Farbe für alle Kapitel', 'Color for all chapters')}>
+          {#if alleFarbe === 'gemischt'}<option value="gemischt">{t('gemischt', 'mixed')}</option>{/if}
+          <option value="white">{t('alle als Weiß', 'all as White')}</option>
+          <option value="black">{t('alle als Schwarz', 'all as Black')}</option>
+        </select>
+      </div>
+    {/if}
+    <ul class="kapitel">
+      {#each kapitel as k, i (i)}
+        <li class:aus={!k.aktiv}>
+          {#if bearbeitet === i}
+            <form
+              class="umbenennen"
+              onsubmit={(e) => {
+                e.preventDefault()
+                e.currentTarget.querySelector('input')?.blur()
+              }}
+            >
+              <input
+                type="text"
+                bind:value={k.name}
+                maxlength="120"
+                aria-label={t(`Name für Kapitel ${i + 1}`, `Name for chapter ${i + 1}`)}
+                oninput={() => (k.nameAus = 'datei')}
+                onblur={() => {
+                  // Ein leerer Name taugt nicht als Kapitel
+                  if (!k.name.trim()) k.name = `${t('Kapitel', 'Chapter')} ${i + 1}`
+                  bearbeitet = null
+                }}
+                {@attach (feld) => feld.select()}
+              />
+            </form>
+          {:else}
+            <span class="wahl">
+              <input type="checkbox" bind:checked={k.aktiv} aria-label={k.name} />
+              <span class="name" title={k.name}>{k.name}</span>
+              {#if k.nameAus === 'lichess'}<span class="herkunft" title={t('Die Datei hat keinen Namen, Zugkraft hat ihn nach der Hauptlinie von Lichess genommen', 'The file has no name, Zugkraft took it from the Lichess main line')}>Lichess</span>{/if}
+              <button type="button" class="stift" aria-label={t(`${k.name} umbenennen`, `Rename ${k.name}`)} title={t('Umbenennen', 'Rename')} onclick={() => (bearbeitet = i)}>✎</button>
+            </span>
+          {/if}
+          <span class="zahlen">
+            {anzahl(anzahlLinien(k.partie.wurzel), 'Linie', 'Linien')} · {anzahl(proKapitel[i].karten.length, 'Karte', 'Karten')}
+          </span>
+          <select bind:value={k.farbe} disabled={!k.aktiv} aria-label={t(`Farbe für ${k.name}`, `Color for ${k.name}`)}>
+            <option value="white">{t('als Weiß', 'as White')}</option>
+            <option value="black">{t('als Schwarz', 'as Black')}</option>
+          </select>
+        </li>
+      {/each}
+    </ul>
+
+    <div class="knoepfe fest">
       <button type="button" class="primaer" onclick={uebernehmen} disabled={!vorschau.neu.length && !vorschau.vorhanden}>
         {vorschau.neu.length
           ? t(`${anzahl(vorschau.neu.length, 'Karte', 'Karten')} übernehmen`, `Add ${mehrzahl(vorschau.neu.length, '', '', 'card', 'cards')}`)
@@ -536,7 +545,7 @@
 
 <style>
   .import {
-    margin: 0.9rem 0;
+    margin: 0;
     padding: 0.9rem;
     background: var(--flaeche-hoch);
     border: 1px solid var(--rand);
@@ -550,14 +559,14 @@
   }
   h3 {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
   }
   h4 {
     margin: 1.1rem 0 0.4rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
     font-weight: 600;
   }
@@ -571,7 +580,7 @@
   }
   .leise {
     color: var(--text-leise);
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     margin: 0.6rem 0;
   }
   .umschalter {
@@ -598,7 +607,7 @@
   .feld {
     display: block;
     margin: 0.6rem 0;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .feld span {
@@ -615,7 +624,7 @@
     color: var(--text);
     padding: 0.5rem 0.6rem;
     font: inherit;
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
   }
   textarea {
     resize: vertical;
@@ -633,8 +642,6 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    max-height: 14rem;
-    overflow-y: auto;
   }
   .studien button {
     width: 100%;
@@ -652,18 +659,18 @@
   .studien .leise {
     margin: 0;
     white-space: nowrap;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
   }
   .aufteilung {
     margin: -0.2rem 0 0.75rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .kapitelwahl {
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     margin-bottom: 0.5rem;
   }
   .name {
@@ -678,7 +685,7 @@
   }
   .herkunft {
     flex: none;
-    font-size: 0.68rem;
+    font-size: var(--schrift-klein);
     padding: 0.05rem 0.35rem;
     border-radius: 999px;
     background: var(--akzent-dunkel);
@@ -690,7 +697,7 @@
     background: none;
     padding: 0 0.25rem;
     color: var(--text-sehr-leise);
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
   }
   .stift:hover {
     color: var(--akzent);
@@ -701,7 +708,7 @@
   }
   .umbenennen input {
     width: 100%;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     padding: 0.2rem 0.4rem;
   }
   .alle {
@@ -716,15 +723,13 @@
     font-weight: 600;
   }
   .alle select {
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     padding: 0.25rem 0.4rem;
   }
   .kapitel {
     list-style: none;
     margin: 0.4rem 0 0;
     padding: 0;
-    max-height: 16rem;
-    overflow-y: auto;
   }
   .kapitel li {
     display: grid;
@@ -742,18 +747,18 @@
     align-items: center;
     gap: 0.45rem;
     min-width: 0;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .zahlen {
     grid-column: 1;
     padding-left: 1.5rem;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
   }
   .kapitel select {
     grid-column: 2;
     grid-row: 1 / span 2;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     padding: 0.25rem 0.4rem;
   }
   .bilanz {
@@ -773,7 +778,7 @@
     font-size: 1.15rem;
   }
   .bilanz span {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .bilanz .warn strong,
@@ -782,7 +787,7 @@
   }
   .hinweise {
     margin: 0.5rem 0;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .hinweise summary {
@@ -791,7 +796,7 @@
   .hinweise ul {
     margin: 0.35rem 0;
     padding-left: 1.1rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .hinweise p {
@@ -803,8 +808,25 @@
     gap: 0.4rem;
     margin-top: 0.8rem;
   }
+  /* Bleibt beim Scrollen durch viele Kapitel unten stehen */
+  .knoepfe.fest {
+    position: sticky;
+    /* Gleicht den unteren Innenabstand des Reiters aus, sonst scheinen darunter Zeilen durch */
+    bottom: -1.4rem;
+    z-index: 1;
+    margin: 0 -0.9rem -0.9rem;
+    padding: 0.7rem 0.9rem;
+    background: var(--flaeche-hoch);
+    border-top: 1px solid var(--rand);
+    border-radius: 0 0 var(--radius-klein) var(--radius-klein);
+  }
+  @media (max-width: 900px) {
+    .knoepfe.fest {
+      bottom: 0;
+    }
+  }
   .meldung {
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
     margin: 0.7rem 0 0;
   }
   .meldung.gut {

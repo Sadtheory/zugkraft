@@ -221,14 +221,14 @@
   .kopf h3 {
     flex: 1;
     margin: 0;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-leise);
   }
   .kopf button {
     padding: 0.25rem 0.6rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
   }
   ul {
     list-style: none;
@@ -248,11 +248,12 @@
   .mappenname {
     flex: 1;
     font-weight: 700;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     padding: 0.35rem 0.25rem;
   }
   .waehlen {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -270,16 +271,16 @@
     background: var(--flaeche-hoch);
   }
   .name {
-    flex: 1;
+    flex: 1 1 6rem;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .info {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
-    white-space: nowrap;
+    text-align: right;
   }
   .symbol {
     border: none;
@@ -302,7 +303,7 @@
     background: #222;
   }
   .leer {
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-sehr-leise);
     padding: 0.3rem 0.5rem;
   }
@@ -320,14 +321,14 @@
     flex-direction: column;
     gap: 0.2rem;
     flex: 1 1 10rem;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .formular label.radio {
     flex-direction: row;
     align-items: center;
     flex: none;
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
     color: var(--text);
   }
   .farbwahl {
@@ -338,7 +339,7 @@
   .formular input[type='text'],
   .formular select {
     font: inherit;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     color: var(--text);
     background: var(--flaeche);
     border: 1px solid var(--rand);
@@ -358,6 +359,6 @@
   }
   .knoepfe button {
     padding: 0.3rem 0.7rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
   }
 </style>

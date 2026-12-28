@@ -406,7 +406,7 @@
     font-size: 1.15rem;
   }
   h3 {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
@@ -418,22 +418,22 @@
   }
   .steuerung select,
   .steuerung button {
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     padding: 0.3rem 0.6rem;
   }
   .leise {
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .klein {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
   }
   .breit {
     width: 100%;
     margin-top: 0.6rem;
   }
   .meldung {
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
     margin: 0.8rem 0 0;
   }
   .meldung.gut {
@@ -462,7 +462,7 @@
     color: var(--gut);
   }
   .kacheln span {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .befunde {
@@ -485,7 +485,7 @@
     display: flex;
     gap: 0.55rem;
     align-items: flex-start;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     line-height: 1.4;
   }
   .text {
@@ -512,7 +512,7 @@
   }
   .anzahl {
     flex: none;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     font-weight: 700;
     color: var(--text-leise);
     background: var(--grund);
@@ -527,7 +527,7 @@
     margin: 0.55rem 0 0 1.1rem;
   }
   .aktionen button {
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     padding: 0.25rem 0.6rem;
   }
   .aktionen button.fehler {
@@ -542,11 +542,11 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0.4rem 0 0;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .grenze select {
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     padding: 0.15rem 0.3rem;
   }
   .absichten {
@@ -556,7 +556,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
   }
   .absichten li {
     display: flex;
@@ -568,7 +568,7 @@
     background: none;
     border: none;
     padding: 0;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--akzent);
     text-decoration: underline;
     white-space: nowrap;
@@ -580,7 +580,7 @@
   }
   .aufbrett {
     padding: 0.1rem 0.45rem;
-    font-size: 0.72rem;
+    font-size: var(--schrift-klein);
     white-space: nowrap;
   }
   .aufbrett.gewaehlt {
@@ -614,7 +614,7 @@
   .mitte a {
     color: var(--text);
     text-decoration: none;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .mitte a:hover {
     color: var(--akzent);
@@ -632,7 +632,7 @@
     text-align: right;
   }
   .marke {
-    font-size: 0.72rem;
+    font-size: var(--schrift-klein);
     font-weight: 600;
     padding: 0.05rem 0.45rem;
     border-radius: 999px;

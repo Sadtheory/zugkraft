@@ -121,7 +121,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -139,7 +139,7 @@
     background: transparent;
     border-radius: 999px;
     padding: 0.2rem 0.75rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .umschalter button.aktiv {
@@ -159,7 +159,7 @@
     align-items: baseline;
   }
   .eco {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     padding: 0.05rem 0.4rem;
     border-radius: 4px;
     background: var(--akzent-dunkel);
@@ -199,7 +199,7 @@
   }
   .anzahl {
     color: var(--text-leise);
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     text-align: right;
   }
   .balken {
@@ -207,7 +207,7 @@
     height: 18px;
     border-radius: 4px;
     overflow: hidden;
-    font-size: 0.7rem;
+    font-size: var(--schrift-klein);
     line-height: 18px;
     font-weight: 600;
   }
