@@ -93,13 +93,13 @@
     flex-direction: column;
     gap: 0.2rem;
     flex: 1 1 12rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   select,
   input {
     font: inherit;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
     color: var(--text);
     background: var(--grund);
     border: 1px solid var(--rand);

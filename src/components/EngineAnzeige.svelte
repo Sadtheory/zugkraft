@@ -93,7 +93,7 @@
   }
   .hinweis {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .hinweis.schlecht {
@@ -129,7 +129,7 @@
     transition: width 0.3s;
   }
   .tiefe {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -150,7 +150,7 @@
     background: none;
     color: var(--text-leise);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     text-align: left;
   }
   li button:hover {

@@ -367,7 +367,7 @@
   .leise,
   .hinweis-sprache {
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .fehlt {
     color: var(--schlecht);
@@ -382,11 +382,11 @@
   details summary {
     cursor: pointer;
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   pre {
     white-space: pre-wrap;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
     background: var(--flaeche);
     padding: 0.75rem;

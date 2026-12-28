@@ -420,7 +420,7 @@
   }
   h3 {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
@@ -435,11 +435,11 @@
   }
   .leise {
     color: var(--text-leise);
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     margin: 0.6rem 0;
   }
   .klein {
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
   }
   .link {
     border: none;
@@ -452,7 +452,7 @@
   .feld {
     display: block;
     margin: 0.7rem 0;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .feld > span {
@@ -462,7 +462,7 @@
   .feld small {
     display: block;
     margin-top: 0.3rem;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
   }
   input[type='text'],
   select {
@@ -474,7 +474,7 @@
     color: var(--text);
     padding: 0.45rem 0.6rem;
     font: inherit;
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
   }
   input[type='text']:focus {
     outline: none;
@@ -495,7 +495,7 @@
     background: transparent;
     color: var(--text-leise);
     padding: 0.3rem 0.5rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
   }
   .umschalter button.aktiv {
     background: var(--flaeche-hover);
@@ -512,7 +512,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 0.8rem;
     margin: 0.7rem 0;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .regler label span {
@@ -533,7 +533,7 @@
     grid-template-columns: 1fr auto;
     gap: 0.35rem 0.6rem;
     align-items: center;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .spur {
@@ -558,7 +558,7 @@
   }
   .einstieg {
     margin: 0.2rem 0 0.3rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .baum ul {
@@ -580,7 +580,7 @@
     background: none;
     border: none;
     padding: 0.15rem 0.3rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .zug:hover {
@@ -599,7 +599,7 @@
   }
   .info {
     font-weight: 400;
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
     white-space: nowrap;
   }
@@ -620,7 +620,7 @@
     font-size: 1.15rem;
   }
   .bilanz span {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .bilanz .warn strong,
@@ -629,7 +629,7 @@
   }
   .hinweise {
     margin: 0.5rem 0;
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .hinweise summary {
@@ -638,7 +638,7 @@
   .hinweise ul {
     margin: 0.35rem 0;
     padding-left: 1.1rem;
-    font-size: 0.8rem;
+    font-size: var(--schrift-neben);
   }
   .knoepfe {
     display: flex;
@@ -647,7 +647,7 @@
     margin-top: 0.8rem;
   }
   .meldung {
-    font-size: 0.88rem;
+    font-size: var(--schrift-text);
     margin: 0.7rem 0 0;
   }
   .meldung.gut {

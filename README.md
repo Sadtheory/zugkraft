@@ -49,6 +49,7 @@ Jede Lernkarte fragt einen eigenen Zug in einer Stellung ab. Karten entstehen au
 
 - **Linie lernen:** Man spielt auf dem Brett eine Linie ab der Grundstellung und speichert sie mit „als Weiß“ oder „als Schwarz“ in der Leiste direkt unter dem Brett. Die Leiste steht immer da, die Knöpfe gehen ab dem ersten Zug. Jeder eigene Zug der Linie wird eine Karte.
 - **Einstieg:** Ohne Karten führt der Reiter Training mit „Lichess-Studie importieren“ direkt zum Import im Repertoire-Reiter und nennt die anderen Wege zu Karten. Wer sich dort mit „Anmelden und Studien zeigen“ anmeldet, landet danach wieder im Import. „Beispiel ausprobieren“ legt das Repertoire „Beispiel: Italienisch“ mit sieben Karten für Weiß an, es lässt sich mit × wieder löschen. Am Handy steht über dem Brett ein Kasten „So lernst du mit Zugkraft“, der sich schließen lässt.
+- **Lesbarkeit:** Die Schrift wächst mit der Bildschirmbreite (16 bis 20 px) und kommt aus drei Größen in `src/style.css`, keine unter 14 px. Text hat mindestens 4,5:1 Kontrast. `e2e/lesbarkeit.spec.ts` prüft Schriftgröße und abgeschnittene Elemente.
 - **Nichts fällig:** Statt eines grauen Knopfs sagt ein Kasten, wann es weitergeht, etwa „Die nächste Wiederholung ist morgen fällig.“
 - **Partien** braucht eine Lichess-Anmeldung. Ohne Anmeldung zeigt der Reiter ein Schloss.
 - **Aus der Theorie-Auswertung** (Reiter „Partien“, „Meistertheorie“): Eigene Abweichungen lassen sich einzeln oder alle auf einmal übernehmen. Die Karte fragt dann den Theoriezug ab.
@@ -106,7 +107,7 @@ Der Code dazu liegt in `src/repertoire/baum.ts`, `src/components/RepertoireEdito
 Pro Farbe kann es beliebig viele Repertoires geben, etwa ein ganzes 1. e4-Repertoire und ein kleines Experiment mit der London. Ein Klick auf den Namen oben im Reiter öffnet die Bibliothek. Dort legt man Ordner und Repertoires an, benennt sie um, verschiebt sie und löscht sie.
 
 - **Gemeinsame Karten:** Gleicher Zug in gleicher Stellung ist genau eine Karte mit einem Lernstand, auch wenn er in mehreren Repertoires steht. Innerhalb eines Repertoires gibt es pro Stellung einen eigenen Zug, verschiedene Repertoires dürfen verschiedene Züge haben.
-- **Kapitel:** Ein Kapitel beginnt bei einer Stellung, etwa „gegen Sizilianisch“ ab 1. e4 c5. Alle Linien ab dort gehören dazu, auch neue. „+ Kapitel ab hier“ legt eins an der Stellung auf dem Brett an, „Vorschläge“ schlägt Kapitel nach den Lichess-Namen vor. Ein Klick auf ein Kapitel filtert den Baum.
+- **Kapitel:** Ein Kapitel beginnt bei einer Stellung, etwa „gegen Sizilianisch“ ab 1. e4 c5. Alle Linien ab dort gehören dazu, auch neue. „+ Kapitel ab hier“ legt eins an der Stellung auf dem Brett an, „Vorschläge“ schlägt Kapitel nach den Lichess-Namen vor. Ein Klick auf ein Kapitel filtert den Baum. Bis sechs Kapitel stehen als Knöpfe da, ab sieben wird daraus eine Auswahlliste.
 - **Klauen und Import** fragen nach dem Ziel: ein neues oder ein vorhandenes Repertoire. Kapitel einer Lichess-Studie werden auf Wunsch Kapitel im Repertoire.
 - **Training:** „Training starten“ mischt die fälligen Karten aller Repertoires oder fragt nur einen gewählten Ordner, ein Repertoire oder ein Kapitel ab. „▶ Üben“ fragt einen Bereich ganz ab. Die Frage zeigt, aus welchem Repertoire die Karte stammt, und der Zug eines anderen Repertoires zählt nicht als Fehler.
 - **Löschen in Teilen:** Unter „Deine Karten“ im Training löscht × eine ganze Gruppe: einen Ordner samt Repertoires, ein Repertoire, ein Kapitel, eine Eröffnung oder eine Variante. Im Editor löscht „Mit Zügen löschen“ ein Kapitel samt allen Zügen, „Auflösen“ entfernt nur die Einteilung. Vorher sagt eine Rückfrage, wie viele Karten verschwinden. Karten, die auch in einem anderen Repertoire stehen, bleiben dort samt Lernstand.
@@ -126,7 +127,7 @@ Der Code dazu liegt in `src/lernen/bibliothek.svelte.ts`, `src/repertoire/kapite
 
 Ein eigener PGN-Parser (`src/repertoire/pgn.ts`) liest den ganzen Variantenbaum, Kommentare in geschweiften Klammern, Bewertungszeichen und Zugnummern. Lichess-Befehle wie Pfeile (`[%cal …]`) fallen weg. Illegale Züge werden mit ihrer Stelle gemeldet, nur die betroffene Variante fehlt dann. Kapitel mit eigener Startstellung (Aufgaben, Endspiele) werden übersprungen, weil eine Lernkarte die Linie ab der Grundstellung braucht.
 
-Vor dem Übernehmen zeigt eine Vorschau jedes Kapitel mit der Zahl seiner Linien und Karten. Die Farbe kommt aus dem `Orientation`-Kopf von Lichess und lässt sich je Kapitel ändern. Dabei gilt:
+Import und Klauen bekommen den ganzen Reiter, das übrige Repertoire ist solange ausgeblendet. Vor dem Übernehmen zeigt eine Vorschau jedes Kapitel mit der Zahl seiner Linien und Karten. Die Farbe kommt aus dem `Orientation`-Kopf von Lichess und lässt sich je Kapitel ändern. Dabei gilt:
 
 - Jeder eigene Zug wird eine Karte, ein Kommentar dazu erscheint im Training als Erklärung.
 - Stehen in einer Stellung mehrere eigene Züge, gilt der erste, also meist der Zug der Hauptvariante.

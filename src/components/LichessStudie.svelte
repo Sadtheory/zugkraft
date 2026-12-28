@@ -164,7 +164,7 @@
   }
   h3 {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
@@ -178,11 +178,11 @@
   }
   p {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .leise {
     color: var(--text-leise);
-    font-size: 0.82rem;
+    font-size: var(--schrift-neben);
   }
   .gut {
     color: #6fd39b;
@@ -194,13 +194,13 @@
     display: flex;
     gap: 1rem;
     flex-wrap: wrap;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .feld {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    font-size: 0.85rem;
+    font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .feld input,
@@ -215,7 +215,7 @@
   .links {
     margin: 0;
     padding-left: 1.1rem;
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   .links a {
     color: #9db3ff;

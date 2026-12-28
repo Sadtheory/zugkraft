@@ -106,7 +106,7 @@
   }
   h3 {
     margin: 0 0 0.6rem;
-    font-size: 0.78rem;
+    font-size: var(--schrift-klein);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-leise);
@@ -134,7 +134,7 @@
     border-color: var(--akzent);
   }
   .nummer {
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
   }
   .san {
@@ -142,12 +142,12 @@
   }
   .quelle {
     justify-self: end;
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-leise);
   }
   .hilfe {
     margin: 0.6rem 0 0;
-    font-size: 0.75rem;
+    font-size: var(--schrift-klein);
     color: var(--text-sehr-leise);
     text-align: center;
   }

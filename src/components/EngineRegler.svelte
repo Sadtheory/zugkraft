@@ -26,7 +26,7 @@
     cursor: pointer;
     user-select: none;
     color: var(--text-leise);
-    font-size: 0.9rem;
+    font-size: var(--schrift-text);
   }
   input {
     position: absolute;
