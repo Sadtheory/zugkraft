@@ -1253,6 +1253,11 @@
 
   /* Schmale Handys: alle vier Reiter samt Zahl sollen ohne Abschneiden passen */
   @media (max-width: 420px) {
+    /* Angemeldet stehen Name und „Abmelden“ in der Kopfzeile, dann reicht das Logo.
+       Je nach Schriftart des Handys würde „Abmelden“ sonst aus dem Bild ragen. */
+    .kopf:has(.chip) .marke .name {
+      display: none;
+    }
     .reiter {
       gap: 0;
       padding: 0.4rem 0.3rem;

@@ -65,9 +65,12 @@ test('Viele Kapitel stehen in einer Auswahlliste, die auch filtert', async ({ pa
   await expect(page.locator('.kapitelinfo')).toHaveCount(0)
 })
 
-test('Nichts ist abgeschnitten oder kleiner als 14 px', async ({ page }, info) => {
+// Handys bringen verschieden breite Schriften mit, Verdana steht hier für eine breite
+for (const schrift of ['', 'Verdana, "DejaVu Sans"'])
+test(`Nichts ist abgeschnitten oder kleiner als 14 px${schrift && ', auch mit breiter Schrift'}`, async ({ page }, info) => {
   if (info.project.name === 'handy') await page.setViewportSize({ width: 360, height: 740 })
   await vorschauOeffnen(page)
+  if (schrift) await page.addStyleTag({ content: `:root { font-family: ${schrift} !important }` })
   await expect(page.locator('.kapitel .name')).toHaveCount(12)
   expect(await maengel(page)).toEqual([])
   await page.getByRole('button', { name: /Karten übernehmen/ }).click()
