@@ -39,11 +39,13 @@
     laeuft?: boolean
     /** wechselt zum Reiter mit der Theorie-Auswertung */
     zurAnalyse: () => void
+    /** öffnet im Repertoire-Reiter den Import einer Lichess-Studie */
+    zumStudienImport: () => void
     /** Status, Fehlerhinweis und Weiter-Karte für die Anzeige am Brett */
     anzeige?: BrettAnzeige | null
   }
 
-  let { brett, aktiv, laeuft = $bindable(false), zurAnalyse, anzeige = $bindable(null) }: Props = $props()
+  let { brett, aktiv, laeuft = $bindable(false), zurAnalyse, zumStudienImport, anzeige = $bindable(null) }: Props = $props()
 
   // zeigen: eine neue Karte zeigt ihren Zug als Pfeil, man spielt ihn nach
   // gemerkt: der gezeigte Zug wurde nachgespielt, abgefragt wird er am Ende der Runde
@@ -682,10 +684,14 @@
 
     {#if !kartei.karten.length}
       <div class="leer">
-        <p>{t('Du hast noch keine Lernkarten. So bekommst du welche:', 'You have no cards yet. Here is how to get some:')}</p>
+        <div class="beispiel">
+          <p>{t('Du hast dein Repertoire schon als Lichess-Studie? Lies sie einmal ein, dann werden deine Züge zu Lernkarten.', 'You already have your repertoire as a Lichess study? Load it once and your moves become cards.')}</p>
+          <button type="button" class="primaer" onclick={zumStudienImport}>{t('Lichess-Studie importieren', 'Import a Lichess study')}</button>
+        </div>
+        <p>{t('Andere Wege zu Lernkarten:', 'Other ways to get cards:')}</p>
         <ol>
           <li>{t('Spiele auf dem Brett eine Linie aus deinem Repertoire. Tippe dann unter dem Brett auf „als Weiß“ oder „als Schwarz“.', 'Play a line from your repertoire on the board. Then tap “as White” or “as Black” below the board.')}</li>
-          <li>{t('Oder lies unter „Repertoire“ mit „↑ Importieren“ eine PGN-Datei oder eine Lichess-Studie ein.', 'Or load a PGN file or a Lichess study under “Repertoire” with “↑ Import”.')}</li>
+          <li>{t('Oder lies unter „Repertoire“ mit „↥ Importieren“ eine PGN-Datei ein.', 'Or load a PGN file under “Repertoire” with “↥ Import”.')}</li>
           <li>
             {t('Oder übernimm unter', 'Or under')}
             <button type="button" class="link" onclick={zurAnalyse}>{t('Partien → Meistertheorie', 'Games → Master theory')}</button>
@@ -695,7 +701,7 @@
         {#if !beispielDa()}
           <div class="beispiel">
             <p>{t('Erst mal ausprobieren? Das Beispiel legt sieben Karten Italienisch für Weiß an. Mit × unter „Deine Karten“ löschst du es wieder.', 'Want to try it first? The example adds seven Italian Game cards for White. Remove it with × under “Your cards”.')}</p>
-            <button type="button" class="primaer" onclick={() => void beispielAnlegen()}>{t('Beispiel ausprobieren', 'Try an example')}</button>
+            <button type="button" onclick={() => void beispielAnlegen()}>{t('Beispiel ausprobieren', 'Try an example')}</button>
           </div>
         {/if}
       </div>

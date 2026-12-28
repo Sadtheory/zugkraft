@@ -22,6 +22,7 @@
   import type { Vorgabe } from './components/Schachbrett.svelte'
   import type { BrettAnzeige } from './components/Training.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
+  import { importNachAnmeldung } from './lichess/importWunsch'
   import { kartei } from './lernen/kartei.svelte'
   import { bibliothek } from './lernen/bibliothek.svelte'
   import { kartenAusLinie } from './repertoire/karten'
@@ -48,6 +49,7 @@
   const repertoireFarbe = $derived<Farbe>(bibliothek.aktiv?.farbe ?? 'white')
   let brett = $state<ReturnType<typeof Schachbrett> | null>(null)
   let training = $state<ReturnType<typeof Training> | null>(null)
+  let editor = $state<ReturnType<typeof RepertoireEditor> | null>(null)
   let trainingAnzeige = $state<BrettAnzeige | null>(null)
   let theorieAnalyse = $state<ReturnType<typeof TheorieAnalyse> | null>(null)
   let repertoireAbgleich = $state<ReturnType<typeof RepertoireAbgleich> | null>(null)
@@ -299,6 +301,17 @@
     document.querySelector('.rechts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  /** Direkt zum Import einer Lichess-Studie */
+  function zumStudienImport() {
+    reiter = 'repertoire'
+    void editor?.importZeigen()
+  }
+
+  // Wer sich aus dem Import heraus angemeldet hat, landet danach wieder dort
+  $effect(() => {
+    if (anmeldung.benutzer && editor && importNachAnmeldung()) untrack(zumStudienImport)
+  })
+
   /** Legt das Beispiel-Repertoire an und zeigt danach das Training */
   async function beispielLaden() {
     await beispielAnlegen()
@@ -420,6 +433,7 @@
           </ol>
           <div class="einstiegknoepfe">
             {#if !beispielDa()}<button type="button" class="primaer" onclick={beispielLaden}>{t('Beispiel ausprobieren', 'Try an example')}</button>{/if}
+            <button type="button" onclick={zumStudienImport}>{t('Lichess-Studie importieren', 'Import a Lichess study')}</button>
             <button type="button" onclick={zumTraining}>{t('Zum Training ↓', 'To training ↓')}</button>
           </div>
         </section>
@@ -493,10 +507,10 @@
       <div class="inhalt">
         <!-- Alle bleiben eingehängt, damit eine laufende Auswertung beim Wechseln nicht abbricht -->
         <div hidden={reiter !== 'training'}>
-          <Training bind:this={training} bind:laeuft={trainingLaeuft} bind:anzeige={trainingAnzeige} {brett} aktiv={reiter === 'training'} zurAnalyse={() => ((reiter = 'analyse'), (partienGegen = 'theorie'))} />
+          <Training bind:this={training} bind:laeuft={trainingLaeuft} bind:anzeige={trainingAnzeige} {brett} aktiv={reiter === 'training'} zurAnalyse={() => ((reiter = 'analyse'), (partienGegen = 'theorie'))} {zumStudienImport} />
         </div>
         <div hidden={reiter !== 'repertoire'}>
-          <RepertoireEditor {brett} {verlauf} vomStart={startHalbzug === 0} />
+          <RepertoireEditor bind:this={editor} {brett} {verlauf} vomStart={startHalbzug === 0} />
         </div>
         <div hidden={reiter !== 'analyse'}>
           <div class="partien-wahl" role="group" aria-label={t('Partien vergleichen mit', 'Compare games with')}>

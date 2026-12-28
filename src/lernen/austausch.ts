@@ -130,9 +130,14 @@ function pruefeKarte(roh: unknown): Lernkarte | string {
 /** Liest eine Exportdatei und gibt die gültigen Karten zurück */
 export async function einlesen(datei: File): Promise<Einlesen> {
   let daten: unknown
+  const text = await datei.text()
   try {
-    daten = JSON.parse(await datei.text())
+    daten = JSON.parse(text)
   } catch {
+    // Häufige Verwechslung: Hier gehört die Sicherung hin, eine PGN dagegen in den Repertoire-Reiter
+    if (/\.pgn$/i.test(datei.name) || /^\s*\[Event "/m.test(text)) {
+      throw new Error(t('Das ist eine PGN-Datei. Lies sie im Reiter „Repertoire“ mit „↥ Importieren“ ein.', 'This is a PGN file. Load it in the “Repertoire” tab with “↥ Import”.'))
+    }
     throw new Error(t('Die Datei ist kein gültiges JSON.', 'The file is not valid JSON.'))
   }
   if (!istObjekt(daten) || daten.format !== FORMAT || !Array.isArray(daten.karten)) {
