@@ -76,7 +76,7 @@ export async function oeffnen(page: Page) {
   await expect(trainingsReiter(page)).toBeVisible()
 }
 
-/** Liest Karten über „Importieren“ ein, wie eine Exportdatei von einem anderen Gerät */
+/** Liest Karten über „Sicherung einlesen“ ein, wie eine Exportdatei von einem anderen Gerät */
 export async function kartenImportieren(page: Page, karten: Testkarte[]) {
   const datei = {
     format: 'zugkraft-lernkarten',

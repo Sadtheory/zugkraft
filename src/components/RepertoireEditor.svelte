@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { farbeText, mehrzahl, nameAnzeige, sprache, t } from '../sprache/sprache.svelte'
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import type Schachbrett from './Schachbrett.svelte'
   import BaumZweig from './BaumZweig.svelte'
   import Bibliothek from './Bibliothek.svelte'
@@ -44,7 +44,27 @@
   let meldung = $state<string | null>(null)
   let importOffen = $state(false)
   let baumElement = $state<HTMLElement | null>(null)
+  let importElement = $state<HTMLElement | null>(null)
   let diebOffen = $state(false)
+
+  /** Öffnet den Import, etwa vom leeren Training aus */
+  export async function importZeigen() {
+    diebOffen = false
+    studieOffen = false
+    importOffen = true
+    await tick()
+    if (!importElement) return
+    // Am Computer scrollt nur die rechte Spalte, damit das Brett stehen bleibt. Am Handy scrollt die Seite.
+    let spalte = importElement.parentElement
+    const scrollt = (e: HTMLElement) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight
+    while (spalte && !scrollt(spalte)) spalte = spalte.parentElement
+    if (spalte && spalte !== document.documentElement && spalte !== document.body) {
+      spalte.scrollTop += importElement.getBoundingClientRect().top - spalte.getBoundingClientRect().top - 12
+    } else {
+      importElement.scrollIntoView({ block: 'start' })
+    }
+  }
+
   // Ohne Repertoire ist die Bibliothek gleich offen, damit man eins anlegen kann
   let bibliothekOffen = $state(false)
 
@@ -347,7 +367,7 @@
   {/if}
 
   {#if importOffen}
-    <RepertoireImport schliessen={() => (importOffen = false)} />
+    <div bind:this={importElement}><RepertoireImport schliessen={() => (importOffen = false)} /></div>
   {/if}
   {#if diebOffen}
     <RepertoireDieb {brett} {verlauf} schliessen={() => (diebOffen = false)} fertig={() => {}} />

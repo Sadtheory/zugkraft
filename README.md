@@ -48,7 +48,7 @@ Der Code dazu liegt in `src/analyse/` und `src/components/TheorieAnalyse.svelte`
 Jede Lernkarte fragt einen eigenen Zug in einer Stellung ab. Karten entstehen auf zwei Wegen:
 
 - **Linie lernen:** Man spielt auf dem Brett eine Linie ab der Grundstellung und speichert sie mit „als Weiß“ oder „als Schwarz“ in der Leiste direkt unter dem Brett. Die Leiste steht immer da, die Knöpfe gehen ab dem ersten Zug. Jeder eigene Zug der Linie wird eine Karte.
-- **Einstieg:** Ohne Karten erklärt der Reiter Training die drei Wege zu Karten. „Beispiel ausprobieren“ legt das Repertoire „Beispiel: Italienisch“ mit sieben Karten für Weiß an, es lässt sich mit × wieder löschen. Am Handy steht über dem Brett ein Kasten „So lernst du mit Zugkraft“, der sich schließen lässt.
+- **Einstieg:** Ohne Karten führt der Reiter Training mit „Lichess-Studie importieren“ direkt zum Import im Repertoire-Reiter und nennt die anderen Wege zu Karten. Wer sich dort mit „Anmelden und Studien zeigen“ anmeldet, landet danach wieder im Import. „Beispiel ausprobieren“ legt das Repertoire „Beispiel: Italienisch“ mit sieben Karten für Weiß an, es lässt sich mit × wieder löschen. Am Handy steht über dem Brett ein Kasten „So lernst du mit Zugkraft“, der sich schließen lässt.
 - **Nichts fällig:** Statt eines grauen Knopfs sagt ein Kasten, wann es weitergeht, etwa „Die nächste Wiederholung ist morgen fällig.“
 - **Partien** braucht eine Lichess-Anmeldung. Ohne Anmeldung zeigt der Reiter ein Schloss.
 - **Aus der Theorie-Auswertung** (Reiter „Partien“, „Meistertheorie“): Eigene Abweichungen lassen sich einzeln oder alle auf einmal übernehmen. Die Karte fragt dann den Theoriezug ab.
@@ -73,7 +73,7 @@ Der Code dazu liegt in `src/components/Training.svelte`, `src/training/sitzung.t
 
 ### Export und Import
 
-Unter „Sichern und übertragen“ im Trainingsreiter lassen sich alle Karten samt Lernstand als JSON-Datei (`zugkraft-lernkarten-JJJJ-MM-TT.json`) speichern und auf einem anderen Gerät oder in einem anderen Browser wieder einlesen. Beim Einlesen prüft die App jede Karte, indem sie die Linie nachspielt. Karten mit illegalen Zügen werden mit Grund gemeldet und nicht übernommen. Beim Zusammenführen gilt:
+Unter „Sichern und übertragen“ im Trainingsreiter lassen sich alle Karten samt Lernstand mit „Sicherung speichern“ als JSON-Datei (`zugkraft-lernkarten-JJJJ-MM-TT.json`) speichern und auf einem anderen Gerät oder in einem anderen Browser mit „Sicherung einlesen“ wieder einlesen. Wer dort eine PGN wählt, bekommt den Hinweis auf den Import im Repertoire-Reiter. Beim Einlesen prüft die App jede Karte, indem sie die Linie nachspielt. Karten mit illegalen Zügen werden mit Grund gemeldet und nicht übernommen. Beim Zusammenführen gilt:
 
 - Eine Stellung, die es in der Kartei noch nicht gibt, kommt neu dazu.
 - Bei derselben Karte gewinnt der Lernstand mit der jüngeren letzten Wiederholung.
@@ -86,7 +86,7 @@ Der Code dazu liegt in `src/lernen/austausch.ts` und `src/components/KartenAusta
 Alle Karten liegen nur im Browser. Wird der Speicher knapp, darf der Browser sie löschen, Safari sogar nach einigen Wochen ohne Besuch. Zugkraft schützt den Lernstand auf zwei Wegen:
 
 - Sobald es Karten gibt, bittet die App mit `navigator.storage.persist()` um dauerhaften Speicher. Chrome und Edge entscheiden still, Firefox fragt den Nutzer.
-- Ab 20 Karten erscheint im Training der Hinweis „Sichere deine Karten“ mit „Jetzt sichern“ und „Später“. Nach einer Sicherung oder einem „Später“ schweigt er 30 Tage. Jede Sicherung über „Exportieren“ zählt mit.
+- Ab 20 Karten erscheint im Training der Hinweis „Sichere deine Karten“ mit „Jetzt sichern“ und „Später“. Nach einer Sicherung oder einem „Später“ schweigt er 30 Tage. Jede Sicherung über „Sicherung speichern“ zählt mit.
 
 Der Code dazu liegt in `src/lernen/sicherung.svelte.ts`.
 

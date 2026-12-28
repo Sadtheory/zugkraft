@@ -97,7 +97,7 @@
           backup or postponed the reminder, from which move deviations count and which deviations you marked as on
           purpose.
         </li>
-        <li><b>sessionStorage:</b> a check value that is only needed briefly during the Lichess sign-in.</li>
+        <li><b>sessionStorage:</b> a check value that is only needed briefly during the Lichess sign-in, and a note if you want to go back to the import afterwards.</li>
         <li>
           <b>Cache Storage:</b> the files of the app itself, so that it also starts without internet. It contains no
           personal data.
@@ -166,7 +166,7 @@
           du zuletzt eine Sicherung gespeichert oder die Erinnerung verschoben hast, ab welchem Zug Abweichungen zählen
           und welche Abweichungen du als Absicht markiert hast.
         </li>
-        <li><b>sessionStorage:</b> ein Prüfwert, der nur während der Anmeldung bei Lichess kurz gebraucht wird.</li>
+        <li><b>sessionStorage:</b> ein Prüfwert, der nur während der Anmeldung bei Lichess kurz gebraucht wird, und ein Vermerk, falls du danach zum Import zurückwillst.</li>
         <li>
           <b>Cache Storage:</b> die Dateien der App selbst, damit sie auch ohne Internet startet. Darin stehen keine
           persönlichen Daten.

@@ -75,8 +75,8 @@
   <h3>{t('Sichern und übertragen', 'Back up and transfer')}</h3>
   <p class="leise">{t('Speichere deine Karten samt Lernstand als Datei und lies sie auf einem anderen Gerät oder in einem anderen Browser wieder ein.', 'Save your cards with their progress to a file and load them on another device or in another browser.')}</p>
   <div class="knoepfe">
-    <button type="button" onclick={sichern} disabled={!kartei.karten.length}>↓ {t('Exportieren', 'Export')}</button>
-    <button type="button" onclick={() => dateiwahl?.click()} disabled={laeuft}>↑ {t('Importieren', 'Import')}</button>
+    <button type="button" onclick={sichern} disabled={!kartei.karten.length}>↓ {t('Sicherung speichern', 'Save backup')}</button>
+    <button type="button" onclick={() => dateiwahl?.click()} disabled={laeuft}>↑ {t('Sicherung einlesen', 'Load backup')}</button>
     <input bind:this={dateiwahl} type="file" accept="application/json,.json" onchange={dateiGewaehlt} hidden />
   </div>
   {#if meldung}

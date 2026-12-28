@@ -10,6 +10,7 @@
   import { bibliothek } from '../lernen/bibliothek.svelte'
   import { kapitelAnfaenge } from '../repertoire/kapitel'
   import { anmeldung } from '../lichess/anmeldung.svelte'
+  import { importMerken } from '../lichess/importWunsch'
   import { kapitelAlsPgn, LichessFehler, studieAlsPgn, studienLink, studienVon, type StudienInfo } from '../lichess/api'
   import { anzahlLinien, hauptlinie, kapitelNamen, lichessNameDerHauptlinie, kartenAusPartie, lesePgn, vermuteteFarbe, type PgnPartie } from '../repertoire/pgn'
   import { ladeNamensliste, type Namensliste } from '../lernen/namensbaum'
@@ -61,6 +62,12 @@
   $effect(() => {
     if (quelle === 'lichess' && anmeldung.benutzer && studien === null) void studienLaden(anmeldung.benutzer)
   })
+
+  /** Die Anmeldung verlässt die Seite, danach soll der Import wieder offen sein */
+  function anmeldenUndZurueck() {
+    importMerken()
+    anmeldung.anmelden()
+  }
 
   async function studienLaden(benutzer: string) {
     studien = []
@@ -490,7 +497,8 @@
           </ul>
         {/if}
       {:else}
-        <p class="leise">{t('Öffentliche Studien gehen ohne Anmeldung. Meldest du dich oben mit Lichess an, erscheinen hier auch deine privaten Studien.', 'Public studies work without sign-in. If you sign in with Lichess at the top, your private studies appear here too.')}</p>
+        <p class="leise">{t('Öffentliche Studien gehen ohne Anmeldung. Meldest du dich mit Lichess an, erscheinen hier alle deine Studien zum Anklicken, auch die privaten.', 'Public studies work without sign-in. If you sign in with Lichess, all your studies appear here to click, including private ones.')}</p>
+        <button type="button" class="breit" onclick={anmeldenUndZurueck}>{t('Anmelden und Studien zeigen', 'Sign in and show studies')}</button>
       {/if}
     {:else}
       <button type="button" class="breit" onclick={() => dateiwahl?.click()}>{t('PGN-Datei wählen', 'Choose PGN file')}</button>
