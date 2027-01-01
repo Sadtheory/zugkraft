@@ -783,7 +783,7 @@
   }
   .bilanz .warn strong,
   .hinweise.warn summary {
-    color: #fbbf24;
+    color: var(--warnung);
   }
   .hinweise {
     margin: 0.5rem 0;

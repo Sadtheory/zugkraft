@@ -22,6 +22,7 @@
   import type { Vorgabe } from './components/Schachbrett.svelte'
   import type { BrettAnzeige } from './components/Training.svelte'
   import { anmeldung } from './lichess/anmeldung.svelte'
+  import { FARBWELTEN, farbwelt } from './farbwelt.svelte'
   import { importNachAnmeldung } from './lichess/importWunsch'
   import { kartei } from './lernen/kartei.svelte'
   import { bibliothek } from './lernen/bibliothek.svelte'
@@ -335,6 +336,16 @@
   <Zugwahl zuege={zugwahl} waehlen={zugGewaehlt} schliessen={() => (zugwahl = null)} />
 {/if}
 
+{#snippet farbwahl()}
+  <div class="farbwahl" role="group" aria-label={t('Farbwelt', 'Color theme')}>
+    {#each FARBWELTEN as f (f.id)}
+      <button type="button" aria-pressed={farbwelt.aktuell === f.id} aria-label={t(f.de, f.en)} title={t(f.de, f.en)} onclick={() => farbwelt.setzen(f.id)}>
+        <span style:background="linear-gradient(135deg, {f.grund} 50%, {f.akzent} 50%)"></span>
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
 <div class="app" class:engine-an={engine.an}>
   <header class="kopf">
     <div class="marke">
@@ -345,6 +356,8 @@
       </div>
     </div>
     <div class="konto">
+      <!-- Am Handy ist hier kein Platz, dort steht die Farbwahl in der Fußzeile -->
+      <span class="farbwahl-oben">{@render farbwahl()}</span>
       <!-- Sprachwahl: Deutsch bleibt Standard, die Wahl merkt sich der Browser -->
       <div class="sprachwahl" role="group" aria-label={t('Sprache', 'Language')}>
         <button type="button" lang="de" aria-pressed={sprache.aktuell === 'de'} title="Deutsch" onclick={() => sprache.setzen('de')}>DE</button>
@@ -542,6 +555,7 @@
   </main>
 
   <footer class="fuss">
+    <span class="farbwahl-unten">{t('Farben', 'Colors')} {@render farbwahl()}</span>
     <a href={SCHLAGKRAFT} target="_blank" rel="noopener" title={t('Trainingsplan aus deinen Partien', 'Training plan from your games')}>Schlagkraft ↗</a>
     <a href="#datenschutz">{t('Datenschutz', 'Privacy')}</a>
     <a href="#lizenzen">{t('Lizenzen', 'Licenses')}</a>
@@ -577,7 +591,7 @@
     justify-content: space-between;
     padding: 0 1.5rem;
     border-bottom: 1px solid var(--rand);
-    background: rgba(13, 15, 20, 0.75);
+    background: color-mix(in srgb, var(--grund) 78%, transparent);
     backdrop-filter: blur(10px);
     position: sticky;
     top: 0;
@@ -595,8 +609,8 @@
     height: 38px;
     border-radius: 10px;
     font-size: 1.5rem;
-    background: linear-gradient(145deg, var(--akzent), #4f6bd8);
-    color: #0d0f14;
+    background: linear-gradient(145deg, var(--akzent-hell), var(--akzent));
+    color: var(--auf-akzent);
   }
   .name {
     font-weight: 700;
@@ -638,6 +652,35 @@
     background: var(--flaeche-hoch);
     color: inherit;
   }
+  .farbwahl {
+    display: inline-flex;
+    gap: 0.1rem;
+  }
+  .farbwahl button {
+    display: grid;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: none;
+  }
+  .farbwahl button span {
+    width: 1.3rem;
+    height: 1.3rem;
+    border: 1px solid var(--rand-hell);
+    border-radius: 50%;
+  }
+  .farbwahl button[aria-pressed='true'] {
+    border-color: var(--akzent);
+  }
+  .farbwahl-unten {
+    display: none;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--text-leise);
+  }
   .chip {
     display: inline-flex;
     align-items: center;
@@ -660,7 +703,7 @@
     padding: 0.6rem 1.5rem;
     background: var(--schlecht-flaeche);
     color: var(--schlecht);
-    border-bottom: 1px solid rgba(248, 113, 113, 0.3);
+    border-bottom: 1px solid color-mix(in srgb, var(--schlecht) 30%, transparent);
   }
 
   /* ---------- Bühne: Brett genau in der Mitte ---------- */
@@ -687,12 +730,12 @@
   }
   .trainingsstatus.gut {
     background: var(--gut-flaeche);
-    border-color: rgba(74, 222, 128, 0.35);
+    border-color: color-mix(in srgb, var(--gut) 35%, transparent);
     color: var(--gut);
   }
   .trainingsstatus.schlecht {
     background: var(--schlecht-flaeche);
-    border-color: rgba(248, 113, 113, 0.35);
+    border-color: color-mix(in srgb, var(--schlecht) 35%, transparent);
     color: var(--schlecht);
   }
   .brettstapel {
@@ -765,7 +808,7 @@
     padding: 0.7rem;
     border-radius: var(--radius-klein);
     background: var(--akzent);
-    color: #0b0f1a;
+    color: var(--auf-akzent);
     font-weight: 700;
     text-align: center;
   }
@@ -890,7 +933,7 @@
     border-radius: 6px;
   }
   .zugliste li:nth-child(odd) {
-    background: rgba(255, 255, 255, 0.025);
+    background: color-mix(in srgb, var(--text) 3%, transparent);
   }
   .nr {
     color: var(--text-sehr-leise);
@@ -914,7 +957,7 @@
   }
   .zug.aktiv {
     background: var(--akzent);
-    color: #0b0e14;
+    color: var(--auf-akzent);
   }
   .zug.zukunft {
     color: var(--text-sehr-leise);
@@ -933,7 +976,7 @@
     gap: 0.25rem;
     padding: 0.5rem;
     border-bottom: 1px solid var(--rand);
-    background: rgba(0, 0, 0, 0.15);
+    background: color-mix(in srgb, var(--grund) 45%, transparent);
   }
   .reiter button {
     flex: 1 1 auto;
@@ -955,7 +998,7 @@
     padding: 0 0.35rem;
     border-radius: 999px;
     background: var(--akzent);
-    color: #0d0f14;
+    color: var(--auf-akzent);
     font-size: var(--schrift-klein);
     font-weight: 700;
   }
@@ -1152,6 +1195,19 @@
     }
     .unterzeile {
       display: none;
+    }
+    .farbwahl-oben {
+      display: none;
+    }
+    .farbwahl-unten {
+      display: inline-flex;
+    }
+    .farbwahl button {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .fuss {
+      align-items: center;
     }
     .kopf {
       padding-inline: 1rem;

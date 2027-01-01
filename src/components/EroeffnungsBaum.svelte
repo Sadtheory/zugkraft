@@ -139,7 +139,7 @@
     font-weight: 600;
   }
   .zeile.aktiv {
-    background: rgba(124, 156, 255, 0.18);
+    background: color-mix(in srgb, var(--akzent) 18%, transparent);
   }
   .zeile.aktiv .text {
     color: var(--text);

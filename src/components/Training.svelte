@@ -866,7 +866,7 @@
   }
   /* Schwierige Karten: oft vergessene Züge in Bernstein */
   .schwer {
-    color: #fbbf24;
+    color: var(--warnung);
     font-weight: 600;
     font-size: var(--schrift-klein);
     white-space: nowrap;
@@ -878,15 +878,15 @@
     gap: 0.75rem;
     margin: 0.6rem 0 0;
     padding: 0.55rem 0.7rem;
-    border: 1px solid rgba(251, 191, 36, 0.35);
+    border: 1px solid color-mix(in srgb, var(--warnung) 35%, transparent);
     border-radius: var(--radius-klein);
-    background: rgba(251, 191, 36, 0.06);
+    background: color-mix(in srgb, var(--warnung) 6%, transparent);
     font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
   .schwierige strong {
     display: block;
-    color: #fbbf24;
+    color: var(--warnung);
   }
   .schwierige button {
     flex-shrink: 0;
@@ -1058,7 +1058,7 @@
   .ergebnis {
     text-align: center;
     background: var(--gut-flaeche);
-    border: 1px solid rgba(74, 222, 128, 0.3);
+    border: 1px solid color-mix(in srgb, var(--gut) 30%, transparent);
     border-radius: var(--radius);
     padding: 1rem;
     margin-bottom: 1rem;
@@ -1166,7 +1166,7 @@
   .anderes {
     margin: 0.4rem 0 0;
     font-size: var(--schrift-neben);
-    color: #fbbf24;
+    color: var(--warnung);
   }
   .vorbereitung {
     font-size: var(--schrift-klein);
@@ -1243,7 +1243,7 @@
   }
   .leiste div {
     height: 100%;
-    background: linear-gradient(90deg, var(--akzent), #a5b8ff);
+    background: linear-gradient(90deg, var(--akzent), var(--akzent-hell));
     transition: width 0.3s;
   }
   .gut {

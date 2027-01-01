@@ -337,7 +337,7 @@
   }
   .leiste div {
     height: 100%;
-    background: linear-gradient(90deg, var(--akzent), #a5b8ff);
+    background: linear-gradient(90deg, var(--akzent), var(--akzent-hell));
     border-radius: 3px;
     transition: width 0.3s;
   }
@@ -411,7 +411,7 @@
   .hinweiskarte p {
     margin: 0.3rem 0 0;
     font-size: var(--schrift-text);
-    color: #cdd1dc;
+    color: var(--text);
   }
   .titel {
     font-weight: 600;

@@ -135,7 +135,7 @@
     aspect-ratio: 1;
     padding: 6px;
     border-radius: 10px;
-    background: linear-gradient(145deg, #2a3142, #161a23);
+    background: linear-gradient(145deg, var(--flaeche-hover), var(--flaeche));
     box-shadow: var(--schatten);
   }
   .brett {
