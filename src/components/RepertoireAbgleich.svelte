@@ -13,6 +13,9 @@
   import { kartei } from '../lernen/kartei.svelte'
   import { gleicheAb, type Abgleich, type AbgleichPartie, type Abweichungsgruppe, type Befund, type Lueckengruppe } from '../analyse/repertoireAbgleich'
   import { zugTextKurz } from '../repertoire/pgn'
+  import Liniennetz from './Liniennetz.svelte'
+  import { baueBaum, baumAusLinie, findeKnoten, type Knoten } from '../repertoire/baum'
+  import { familieImBaum, familienFarbe, familienName } from '../repertoire/familie'
   import type { Farbe, Lernkarte } from '../repertoire/typen'
 
   interface Props {
@@ -158,6 +161,17 @@
     return linie.length ? t(`Nach ${zugTextKurz(linie, 6)}`, `After ${zugTextKurz(linie, 6)}`) : t('Im ersten Zug', 'On the first move')
   }
 
+  /** Der Weg bis zur Abweichung und wie es im Repertoire weitergegangen wäre */
+  function weg(linie: string[], farbe: Farbe): Knoten {
+    let k = findeKnoten(baueBaum(kartei.karten, farbe), linie)
+    for (let i = 0; i < 3 && k?.kinder.length; i++) k = k.kinder[0]
+    return baumAusLinie(k?.pfad ?? linie, farbe)
+  }
+  const familie = (linie: string[], farbe: Farbe) => familieImBaum(baumAusLinie(linie, farbe))
+
+  /** Der Eintrag, der sein Netz zeigt: der gewählte, am Anfang die häufigste Abweichung */
+  const mitNetz = $derived(gewaehlt ?? (abgleich?.abweichungen[0] ? `a|${abgleich.abweichungen[0].karte.id}|${abgleich.abweichungen[0].gespielt}` : null))
+
   function prozent(teil: number, ganz: number): string {
     return ganz ? `${Math.round((teil / ganz) * 100)} %` : '–'
   }
@@ -253,7 +267,8 @@
         <ul class="befunde">
           {#each a.abweichungen as ab (ab.karte.id + ab.gespielt)}
             {@const schluessel = `a|${ab.karte.id}|${ab.gespielt}`}
-            <li class:gewaehlt={gewaehlt === schluessel}>
+            {@const f = familie([...ab.linie, ab.karte.san], ab.karte.farbe)}
+            <li class:gewaehlt={gewaehlt === schluessel} class="mitlinie" style="--linie: {familienFarbe(f)}" title={familienName(f)}>
               <div class="zeile">
                 <span class="punkt schlecht"></span>
                 <span class="text">
@@ -267,6 +282,9 @@
                 </span>
                 <span class="anzahl" title={t('so oft in deinen Partien', 'this often in your games')}>{ab.anzahl}×</span>
               </div>
+              {#if mitNetz === schluessel}
+                <Liniennetz wurzel={weg(ab.linie, ab.karte.farbe)} jetzt={kartei.jetzt} umweg={{ nach: ab.linie.join(' '), san: ab.gespielt }} />
+              {/if}
               <div class="aktionen">
                 <button type="button" onclick={() => zeigeAbweichung(ab)}>{t('Auf dem Brett', 'On the board')}</button>
                 {#if istFaellig(ab.karte)}
@@ -307,7 +325,8 @@
         <ul class="befunde">
           {#each a.luecken as l (l.farbe + l.linie.join(' ') + l.gegnerzug)}
             {@const schluessel = `l|${l.linie.join(' ')}|${l.gegnerzug}`}
-            <li class:gewaehlt={gewaehlt === schluessel}>
+            {@const f = familie([...l.linie, l.gegnerzug], l.farbe)}
+            <li class:gewaehlt={gewaehlt === schluessel} class="mitlinie" style="--linie: {familienFarbe(f)}" title={familienName(f)}>
               <div class="zeile">
                 <span class="punkt warn"></span>
                 <span class="text">
@@ -319,6 +338,9 @@
                 </span>
                 <span class="anzahl" title={t('so oft in deinen Partien', 'this often in your games')}>{l.anzahl}×</span>
               </div>
+              {#if mitNetz === schluessel}
+                <Liniennetz wurzel={weg(l.linie, l.farbe)} jetzt={kartei.jetzt} umweg={{ nach: l.linie.join(' '), san: l.gegnerzug }} />
+              {/if}
               <div class="aktionen">
                 <button type="button" onclick={() => zeigeLuecke(l)}>{t('Auf dem Brett', 'On the board')}</button>
                 <button type="button" onclick={() => antwortErgaenzen(l)}>{t('Antwort ergänzen', 'Add an answer')}</button>
@@ -394,6 +416,10 @@
 </section>
 
 <style>
+  /* Der Balken links trägt die Farbe der Eröffnung, dieselbe wie im Netz */
+  .befunde li.mitlinie.mitlinie {
+    border-left: 5px solid var(--linie);
+  }
   .kopf {
     display: flex;
     align-items: center;
@@ -473,6 +499,8 @@
     gap: 0.5rem;
   }
   .befunde li {
+    /* Das Netz scrollt in sich, es soll den Eintrag nicht breiter machen */
+    min-width: 0;
     padding: 0.65rem 0.75rem;
     background: var(--flaeche-hoch);
     border: 1px solid var(--rand);

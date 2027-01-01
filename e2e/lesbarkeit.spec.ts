@@ -26,7 +26,8 @@ function maengel(page: Page) {
       const r = e.getBoundingClientRect()
       if (!r.width || !r.height || e.closest('.cg-wrap')) continue
       const text = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent!.trim()).join('')
-      if (r.right > breite + 1) liste.push(`ragt hinaus: ${e.className} ${text}`)
+      // Das Liniennetz scrollt in seinem eigenen Rahmen, nur der Rahmen selbst muss passen
+      if (r.right > breite + 1 && !e.closest('.netz svg')) liste.push(`ragt hinaus: ${e.className} ${text}`)
       if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 1) liste.push(`abgeschnitten: ${e.textContent}`)
       if (text && parseFloat(getComputedStyle(e).fontSize) < 14) liste.push(`zu klein: ${text}`)
     }

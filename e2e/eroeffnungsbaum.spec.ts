@@ -22,7 +22,7 @@ test('Klick auf einen Namen stellt die Linie aufs Brett und markiert den Zug rec
   await name(page, 'Morphy Defense').click()
   await expect(page.locator('.zugliste .zug.aktiv')).toHaveText('a6')
   await expect(page.locator('.eroeffnungen .zeile.aktiv')).toContainText('Morphy Defense')
-  await expect(page.locator('.rechts .zug.aktiv')).toContainText('a6')
+  await expect(page.locator('.rechts .halt.hier:visible')).toHaveAttribute('data-zug', 'e4 e5 Nf3 Nc6 Bb5 a6')
 })
 
 test('Beim Klauen stehen nur die gespielten Eröffnungen im Baum', async ({ page }) => {

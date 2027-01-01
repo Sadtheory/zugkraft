@@ -46,6 +46,18 @@ export function baueBaum(karten: Lernkarte[], farbe: Farbe): Knoten {
   return wurzel
 }
 
+/** Ein Baum aus einer einzigen Linie, etwa der Weg zu einer Abweichung */
+export function baumAusLinie(zuege: string[], farbe: Farbe): Knoten {
+  const wurzel: Knoten = { san: '', pfad: [], eigener: false, kinder: [], karten: 0 }
+  let knoten = wurzel
+  zuege.forEach((san, i) => {
+    const kind: Knoten = { san, pfad: zuege.slice(0, i + 1), eigener: farbeVonHalbzug(i) === farbe, kinder: [], karten: 0 }
+    knoten.kinder.push(kind)
+    knoten = kind
+  })
+  return wurzel
+}
+
 function zaehleUndSortiere(knoten: Knoten): number {
   knoten.karten = (knoten.karte ? 1 : 0) + knoten.kinder.reduce((summe, k) => summe + zaehleUndSortiere(k), 0)
   knoten.kinder.sort((a, b) => b.karten - a.karten)

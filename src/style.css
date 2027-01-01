@@ -31,6 +31,16 @@
   --feld-hell: #c9d5d3;
   --feld-dunkel: #78929a;
 
+  /* Linienfarben der Eröffnungen, die Zuordnung steht in src/repertoire/familie.ts */
+  --linie-0: #eb9791;
+  --linie-1: #8dbbea;
+  --linie-2: #90cda3;
+  --linie-3: #e0b383;
+  --linie-4: #c4abe6;
+  --linie-5: #5cc3cf;
+  --linie-6: #e79cc6;
+  --linie-7: #a9b8c4;
+
   /* ---------- für alle Farbwelten ---------- */
   --gut-flaeche: color-mix(in srgb, var(--gut) 10%, transparent);
   --schlecht-flaeche: color-mix(in srgb, var(--schlecht) 10%, transparent);
@@ -72,6 +82,15 @@
   --warnung: #fbbf24;
   --feld-hell: #c3cbdc;
   --feld-dunkel: #6f7c9a;
+  /* Linienfarben der Eröffnungen, die Zuordnung steht in src/repertoire/familie.ts */
+  --linie-0: #f09aa2;
+  --linie-1: #82c0ee;
+  --linie-2: #8fd0ab;
+  --linie-3: #e6b688;
+  --linie-4: #cba9ec;
+  --linie-5: #5fc8d6;
+  --linie-6: #ec9ccb;
+  --linie-7: #a7b3c6;
 }
 
 /* Nebel: gedämpft hell, ohne reines Weiß */
@@ -95,6 +114,15 @@
   --warnung: #6b4606;
   --feld-hell: #e3eae7;
   --feld-dunkel: #8ba5a4;
+  /* Linienfarben der Eröffnungen, die Zuordnung steht in src/repertoire/familie.ts */
+  --linie-0: #a93f45;
+  --linie-1: #2b629c;
+  --linie-2: #225c3c;
+  --linie-3: #8a5518;
+  --linie-4: #70489a;
+  --linie-5: #0f6670;
+  --linie-6: #a0396f;
+  --linie-7: #52636b;
   --schatten: 0 20px 60px rgba(29, 46, 44, 0.3);
 }
 

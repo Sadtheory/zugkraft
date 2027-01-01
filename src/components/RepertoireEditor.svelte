@@ -8,6 +8,9 @@
   import { tick, untrack } from 'svelte'
   import type Schachbrett from './Schachbrett.svelte'
   import BaumZweig from './BaumZweig.svelte'
+  import Liniennetz from './Liniennetz.svelte'
+  import { baumansicht } from '../baumansicht.svelte'
+  import { familienFarbe, familienIm, familienName, nurFamilie } from '../repertoire/familie'
   import Bibliothek from './Bibliothek.svelte'
   import RepertoireImport from './RepertoireImport.svelte'
   import RepertoireDieb from './RepertoireDieb.svelte'
@@ -195,6 +198,21 @@
   const aktuell = $derived(vomStart ? findeKnoten(baum, verlauf) : undefined)
   const amZug = $derived<Farbe>(verlauf.length % 2 === 0 ? 'white' : 'black')
   const aktivSchluessel = $derived(vomStart ? verlauf.join(' ') : '')
+
+  // ----- Eröffnungsfamilien: jede hat im Netz ihre Farbe und lässt sich einzeln zeigen -----
+  let familie = $state<number | null>(null)
+  const familien = $derived(familienIm(baum))
+  const netzBaum = $derived(familie !== null && familien.some((f) => f.familie === familie) ? nurFamilie(baum, familie) : baum)
+
+  // Führt das Brett in eine andere Familie, zeigt das Netz wieder alle
+  $effect(() => {
+    void aktivSchluessel
+    // Nur ein Zug auf dem Brett zählt, nicht die Wahl der Familie selbst
+    untrack(() => {
+      if (aktuell?.pfad.length && familie !== null && !findeKnoten(netzBaum, aktuell.pfad)) familie = null
+    })
+  })
+
   const kartenHier = $derived(vomStart && verlauf.length ? kartenImZweig(bibliothek.aktivKarten, farbe, verlauf) : [])
 
   // Der aktuelle Zug im Baum bleibt im sichtbaren Bereich, auch beim Blättern mit den Pfeiltasten
@@ -450,6 +468,29 @@
   {/if}
 
   {#if baum.kinder.length}
+    <div class="ansichtswahl" role="group" aria-label={t('Ansicht des Repertoires', 'Repertoire view')}>
+      <button type="button" aria-pressed={baumansicht.aktuell === 'netz'} onclick={() => baumansicht.setzen('netz')}>{t('Netz', 'Map')}</button>
+      <button type="button" aria-pressed={baumansicht.aktuell === 'liste'} onclick={() => baumansicht.setzen('liste')}>{t('Liste', 'List')}</button>
+    </div>
+    {#if baumansicht.aktuell === 'netz'}
+    {#if familien.length > 1}
+      <div class="familien" role="group" aria-label={t('Eröffnungen', 'Openings')}>
+        {#each familien as f (f.familie)}
+          <button type="button" style="--linie: {familienFarbe(f.familie)}" aria-pressed={familie === f.familie} onclick={() => (familie = familie === f.familie ? null : f.familie)}>
+            <strong>{familienName(f.familie)}</strong>
+            <span>{mehrzahl(f.linien, 'Linie', 'Linien', 'line', 'lines')}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+    <Liniennetz wurzel={netzBaum} aktiv={aktivSchluessel} jetzt={kartei.jetzt} {waehlen} />
+    <p class="legende">
+      {t(
+        'Große Halte sind deine Züge, kleine die des Gegners. Gefüllt heißt fällig. Ein Klick stellt die Stellung aufs Brett, „+“ zeigt weitere Linien.',
+        'Large stops are your moves, small ones your opponent’s. Filled means due. Click a stop to put it on the board, “+” shows more lines.',
+      )}
+    </p>
+    {:else}
     <div class="baum" bind:this={baumElement}>
       {#each baum.kinder as kind (kind.san)}
         <BaumZweig knoten={kind} aktiv={aktivSchluessel} jetzt={kartei.jetzt} {waehlen} />
@@ -458,6 +499,7 @@
     <p class="legende">
       {#if sprache.aktuell === 'en'}<strong>Bold</strong> are your moves, grey your opponent’s. A blue dot means the card is due.{:else}<strong>Fett</strong> sind deine Züge, grau die des Gegners. Ein blauer Punkt heißt: Die Karte ist fällig.{/if}
     </p>
+    {/if}
   {:else}
     <div class="leer">
       <p>
@@ -664,6 +706,56 @@
   .meldung {
     margin-top: 0.6rem !important;
     color: var(--gut);
+  }
+  .ansichtswahl {
+    display: inline-flex;
+    margin-bottom: 0.8rem;
+    border: 1px solid var(--rand);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .ansichtswahl button {
+    border: none;
+    border-radius: 0;
+    padding: 0.3rem 1rem;
+    font-size: var(--schrift-neben);
+    background: transparent;
+    color: var(--text-leise);
+  }
+  .ansichtswahl button[aria-pressed='true'] {
+    background: var(--akzent-dunkel);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .familien {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+  }
+  .familien button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0.35rem 0.5rem;
+    border: none;
+    border-top: 5px solid var(--linie);
+    border-radius: 0;
+    background: none;
+    text-align: left;
+    font-size: var(--schrift-neben);
+    line-height: 1.35;
+  }
+  .familien button:hover,
+  .familien button[aria-pressed='true'] {
+    background: var(--flaeche-hoch);
+  }
+  .familien button[aria-pressed='true'] {
+    border-top-width: 9px;
+    padding-top: calc(0.35rem - 4px);
+  }
+  .familien span {
+    color: var(--text-leise);
   }
   .baum {
     padding: 0.3rem 0.2rem;
