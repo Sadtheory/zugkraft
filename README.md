@@ -260,13 +260,17 @@ src/
 
 ## Hosting
 
-Die App läuft auf [Railway](https://railway.com). Railway baut bei jedem Push auf `main` mit `npm run build` und liefert den Ordner `dist` mit `serve` als Single-Page-App aus (siehe `railway.json`). Die Node-Version steht in `.node-version`.
+Die App liegt bei GitHub Pages: [sadtheory.github.io/zugkraft](https://sadtheory.github.io/zugkraft/). Bei jedem Push auf `main` prüft `.github/workflows/pruefung.yml` den Stand und stellt ihn bereit, wenn alle Tests bestehen. Im Repo muss dafür unter Settings → Pages die Quelle „GitHub Actions“ gewählt sein. Alle Pfade sind relativ, die App läuft also unter jeder Adresse.
+
+Die alte Adresse bei Railway zeigt denselben Build mit einem Hinweis auf den Umzug (`src/umzug.ts`, `src/components/Umzug.svelte`). Der Lernstand liegt im Browser und hängt an der Adresse, deshalb nimmt man ihn als Sicherungsdatei mit. Railway liefert `dist` mit `serve` aus (siehe `railway.json`). Ist die alte Seite abgeschaltet, können diese Dateien und der Railway-Abschnitt im Datenschutz weg.
 
 Der Lichess-Login braucht dafür keine Einstellung, weil die Rückleitungsadresse aus der aktuellen Adresse der Seite gebildet wird.
 
 ### Sicherheits-Header
 
-`serve` liest die Datei `serve.json` (über `--config ../serve.json`, der Pfad gilt relativ zu `dist`) und schickt bei jeder Antwort diese Header mit:
+GitHub Pages erlaubt keine eigenen Header. Der Build schreibt deshalb die Content-Security-Policy und die Referrer-Policy aus `serve.json` als Meta-Tags in die Seite (siehe `vite.config.ts`). HTTPS erzwingt GitHub. Das Einbetten lässt sich ohne Header nicht verbieten, darum startet `src/main.ts` die App in einem fremden Rahmen nicht.
+
+Der Rest dieses Abschnitts gilt für Railway. `serve` liest die Datei `serve.json` (über `--config ../serve.json`, der Pfad gilt relativ zu `dist`) und schickt bei jeder Antwort diese Header mit:
 
 - **Content-Security-Policy:** Skripte, Stile, Bilder und der Stockfish-Worker kommen nur von der eigenen Seite. Verbindungen sind nur zu `lichess.org` und `explorer.lichess.ovh` erlaubt. So könnte eingeschleuster Code den Lichess-Token nicht an fremde Server schicken. `'wasm-unsafe-eval'` braucht Stockfish für WebAssembly, `'unsafe-inline'` bei den Stilen braucht chessground für die Figurenpositionen. `eval` bleibt verboten.
 - **frame-ancestors 'none' und X-Frame-Options: DENY:** Keine fremde Seite darf Zugkraft einbetten.
@@ -286,7 +290,7 @@ Kommt ein neuer externer Dienst dazu, muss seine Adresse in `connect-src` einget
 
 Die Fußzeile der App verlinkt das Schwesterprojekt [Schlagkraft](https://sadtheory.github.io/schlagkraft/), Datenschutz und Lizenzen. Der Reiter „Partien“ weist ebenfalls auf Schlagkraft hin, das aus allen Partiephasen einen Trainingsplan macht. Die Seiten sind auch direkt über `#datenschutz` und `#lizenzen` erreichbar. Ein Impressum gibt es nicht, weil Zugkraft ein kostenloses Hobbyprojekt ohne Werbung ist. Die Kontaktadresse steht in `src/rechtliches/angaben.ts`.
 
-Railway verarbeitet Server-Logs im Auftrag. Dafür muss der Auftragsverarbeitungsvertrag (DPA) von Railway im Konto angenommen sein.
+GitHub speichert die IP-Adressen der Besucher aus Sicherheitsgründen, das steht in der Datenschutzerklärung. Solange die alte Seite läuft, verarbeitet Railway Server-Logs im Auftrag. Dafür muss der Auftragsverarbeitungsvertrag (DPA) von Railway im Konto angenommen sein.
 
 ## Lokal entwickeln
 

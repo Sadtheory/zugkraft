@@ -10,7 +10,12 @@
 const SEITE = 'zugkraft-seite-v1'
 const DATEIEN = 'zugkraft-dateien-v1'
 const HOECHSTENS = 60
-const GRUNDAUSSTATTUNG = ['/', '/farbwelt.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png']
+// Volle Adressen ab dem Ordner der App, etwa https://name.github.io/zugkraft/
+const WURZEL = self.registration.scope
+const GRUNDAUSSTATTUNG = ['', 'farbwelt.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'].map((d) => WURZEL + d)
+
+/** Sucht nur im eigenen Speicher, unter derselben Adresse können weitere Projekte liegen */
+const gespeichert = async (name, anfrage) => (await caches.open(name)).match(anfrage)
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -22,11 +27,11 @@ self.addEventListener('install', (e) => {
 })
 
 self.addEventListener('activate', (e) => {
-  // Speicher älterer Versionen dieses Service Workers aufräumen
+  // Speicher älterer Versionen aufräumen, aber nur die von Zugkraft
   e.waitUntil(
     caches
       .keys()
-      .then((namen) => Promise.all(namen.filter((n) => n !== SEITE && n !== DATEIEN).map((n) => caches.delete(n))))
+      .then((namen) => Promise.all(namen.filter((n) => n.startsWith('zugkraft-') && n !== SEITE && n !== DATEIEN).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   )
 })
@@ -40,20 +45,21 @@ async function aufraeumen() {
 
 async function seiteHolen(anfrage) {
   try {
-    const antwort = await fetch(anfrage)
+    // no-cache: GitHub Pages erlaubt dem Browser sonst zehn Minuten lang den alten Stand
+    const antwort = await fetch(anfrage.url, { cache: 'no-cache' })
     if (antwort.ok) {
       const kopie = antwort.clone()
-      void caches.open(SEITE).then((c) => c.put('/', kopie))
+      void caches.open(SEITE).then((c) => c.put(WURZEL, kopie))
     }
     return antwort
   } catch {
-    return (await caches.match('/')) ?? Response.error()
+    return (await gespeichert(SEITE, WURZEL)) ?? Response.error()
   }
 }
 
 async function dateiHolen(anfrage) {
-  const gespeichert = await caches.match(anfrage)
-  if (gespeichert) return gespeichert
+  const bekannt = await gespeichert(DATEIEN, anfrage)
+  if (bekannt) return bekannt
   const antwort = await fetch(anfrage)
   if (antwort.ok) {
     const kopie = antwort.clone()
@@ -69,12 +75,13 @@ self.addEventListener('fetch', (e) => {
   const anfrage = e.request
   if (anfrage.method !== 'GET') return
   const url = new URL(anfrage.url)
-  if (url.origin !== self.location.origin) return
+  if (!url.href.startsWith(WURZEL)) return
+  const adresse = url.origin + url.pathname
   if (anfrage.mode === 'navigate') {
     e.respondWith(seiteHolen(anfrage))
-  } else if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/engine/')) {
+  } else if (adresse.startsWith(WURZEL + 'assets/') || adresse.startsWith(WURZEL + 'engine/')) {
     e.respondWith(dateiHolen(anfrage))
-  } else if (GRUNDAUSSTATTUNG.includes(url.pathname) || url.pathname.endsWith('.png')) {
-    e.respondWith(caches.match(anfrage).then((g) => g ?? fetch(anfrage)))
+  } else if (GRUNDAUSSTATTUNG.includes(adresse) || url.pathname.endsWith('.png')) {
+    e.respondWith(gespeichert(SEITE, anfrage).then((g) => g ?? fetch(anfrage)))
   }
 })
