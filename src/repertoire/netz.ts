@@ -104,6 +104,19 @@ function offeneAbzweige(wurzel: Knoten, aktiv: string, vonHand: ReadonlySet<stri
   return offen
 }
 
+/** Schlüssel aller Abzweige auf dem Weg zu diesen Zügen. Sind sie offen, ist jedes Ziel zu sehen. */
+export function abzweigeZu(wurzel: Knoten, ziele: Iterable<string>): string[] {
+  const offen = new Set<string>()
+  for (const ziel of ziele) {
+    let k: Knoten | undefined = wurzel
+    while (k) {
+      if (k.kinder.length > 1) offen.add(schluesselVon(k))
+      k = k.kinder.find((kind) => aufWeg(schluesselVon(kind), ziel))
+    }
+  }
+  return [...offen]
+}
+
 /**
  * Berechnet den Netzplan.
  * @param aktiv Stellung auf dem Brett, Züge mit Leerzeichen verbunden

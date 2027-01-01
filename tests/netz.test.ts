@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { baueBaum, type Knoten } from '../src/repertoire/baum'
 import { kartenAusLinie } from '../src/repertoire/karten'
 import { familieVon, familienIm, nurFamilie } from '../src/repertoire/familie'
-import { baueNetz, ZEILEN_VON_SELBST, type Netz } from '../src/repertoire/netz'
+import { abzweigeZu, baueNetz, ZEILEN_VON_SELBST, type Netz } from '../src/repertoire/netz'
 
 const baum = (...linien: string[]) => baueBaum(linien.flatMap((l) => kartenAusLinie(l.split(' '), 'white')), 'white')
 const halt = (n: Netz, s: string) => n.halte.find((h) => h.schluessel === s)
@@ -18,6 +18,13 @@ function kuenstlich(breit: number, tief: number, pfad: string[] = []): Knoten {
 }
 
 describe('Liniennetz', () => {
+  it('zeigt mit abzweigeZu jeden gesuchten Zug, auch tief in einem großen Baum', () => {
+    const w = kuenstlich(3, 6)
+    const ziel = 'z2 z1 z2 z2 z1 z2'
+    expect(halt(baueNetz(w, ''), ziel)).toBeUndefined()
+    expect(halt(baueNetz(w, '', new Set(abzweigeZu(w, [ziel]))), ziel)).toBeDefined()
+  })
+
   it('führt die Hauptlinie geradeaus und Abzweige nach unten', () => {
     const n = baueNetz(baum('e4 e5 Nf3 Nc6 Bb5', 'e4 e5 Nf3 d6 d4', 'e4 c5 Nf3'), '')
     expect(halt(n, 'e4 e5')!.y).toBe(halt(n, 'e4')!.y)

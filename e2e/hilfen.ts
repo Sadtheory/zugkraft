@@ -70,6 +70,11 @@ export function trainingsReiter(page: Page) {
   return page.getByRole('navigation', { name: 'Ansicht wählen' }).getByRole('button', { name: /^Training( \d+)?( \+\d+)?$/ })
 }
 
+/** Import und Export liegen in einem Menü, sobald das Repertoire Linien hat */
+export async function menueOeffnen(page: Page) {
+  await page.locator('.menue summary').click()
+}
+
 /** Öffnet die App mit leerer Kartei */
 export async function oeffnen(page: Page) {
   await page.goto('/')

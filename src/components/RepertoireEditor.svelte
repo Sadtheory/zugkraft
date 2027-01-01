@@ -9,6 +9,7 @@
   import type Schachbrett from './Schachbrett.svelte'
   import BaumZweig from './BaumZweig.svelte'
   import Liniennetz from './Liniennetz.svelte'
+  import NetzFenster from './NetzFenster.svelte'
   import { baumansicht } from '../baumansicht.svelte'
   import { familienFarbe, familienIm, familienName, nurFamilie } from '../repertoire/familie'
   import Bibliothek from './Bibliothek.svelte'
@@ -199,6 +200,9 @@
   const amZug = $derived<Farbe>(verlauf.length % 2 === 0 ? 'white' : 'black')
   const aktivSchluessel = $derived(vomStart ? verlauf.join(' ') : '')
 
+  let netzGross = $state(false)
+  let menueOffen = $state(false)
+
   // ----- Eröffnungsfamilien: jede hat im Netz ihre Farbe und lässt sich einzeln zeigen -----
   let familie = $state<number | null>(null)
   const familien = $derived(familienIm(baum))
@@ -291,6 +295,31 @@
   }
   const titel = () => (kapitel ? `${rep?.name}: ${kapitel.name}` : (rep?.name ?? t('Mein Repertoire', 'My repertoire')))
 </script>
+
+<svelte:window
+  onclick={(e) => {
+    // Jede Wahl und jeder Klick daneben schließt das Menü, nur der Klick auf seinen Kopf nicht
+    if (menueOffen && !(e.target as Element).closest?.('.menue summary')) menueOffen = false
+  }}
+/>
+
+{#snippet hereinholen()}
+  <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title={t('Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen', 'Take over another person’s repertoire from their Lichess games')}>{t('Von Spieler übernehmen', 'Copy from a player')}</button>
+  <button type="button" class="importknopf" onclick={importZeigen}>↥ {t('Importieren', 'Import')}</button>
+{/snippet}
+
+{#snippet familienwahl()}
+  {#if familien.length > 1}
+    <div class="familien" role="group" aria-label={t('Eröffnungen', 'Openings')}>
+      {#each familien as f (f.familie)}
+        <button type="button" style="--linie: {familienFarbe(f.familie)}" aria-pressed={familie === f.familie} onclick={() => (familie = familie === f.familie ? null : f.familie)}>
+          <strong>{familienName(f.familie)}</strong>
+          <span>{mehrzahl(f.linien, 'Linie', 'Linien', 'line', 'lines')}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
 
 <section>
   <!-- Import und Übernehmen von Spielern bekommen den ganzen Reiter. Kapitel, Kennzahlen und Baum stören dabei nur. -->
@@ -389,14 +418,19 @@
         {mehrzahl(baum.karten, 'Karte', 'Karten', 'card', 'cards')} · {mehrzahl(anzahlLinien(baum), 'Linie', 'Linien', 'line', 'lines')} · {t('bis Zug', 'to move')} {tiefe(baum)}
       {/if}
     </p>
-      <span class="knopfreihe">
-        <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title={t('Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen', 'Take over another person’s repertoire from their Lichess games')}>{t('Von Spieler übernehmen', 'Copy from a player')}</button>
-        <button type="button" class="importknopf" onclick={importZeigen}>↥ {t('Importieren', 'Import')}</button>
-        {#if baum.kinder.length}
-        <button type="button" class="importknopf" onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ {t('Als PGN-Datei', 'As PGN file')}</button>
-        <button type="button" class="importknopf" onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen} title={t('Direkt als Lichess-Studie anlegen, ein Kapitel pro Eröffnung', 'Create directly as a Lichess study, one chapter per opening')}>→ {t('Als Lichess-Studie', 'As Lichess study')}</button>
-        {/if}
-      </span>
+      {#if baum.kinder.length}
+        <!-- Mit Linien zählt das Netz, da reicht ein Menü. Ohne Linien stehen die Knöpfe offen da, siehe unten. -->
+        <details class="menue" bind:open={menueOffen}>
+          <summary>{t('Import und Export', 'Import and export')} <span aria-hidden="true">▾</span></summary>
+          <div class="eintraege">
+            {@render hereinholen()}
+            <button type="button" class="importknopf" onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ {t('Als PGN-Datei', 'As PGN file')}</button>
+            <button type="button" class="importknopf" onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen} title={t('Direkt als Lichess-Studie anlegen, ein Kapitel pro Eröffnung', 'Create directly as a Lichess study, one chapter per opening')}>→ {t('Als Lichess-Studie', 'As Lichess study')}</button>
+          </div>
+        </details>
+      {:else}
+        <span class="knopfreihe">{@render hereinholen()}</span>
+      {/if}
   </div>
 
   {#if exportMeldung}<p class="exportmeldung">{exportMeldung}</p>{/if}
@@ -468,21 +502,30 @@
   {/if}
 
   {#if baum.kinder.length}
+    <div class="netzkopf">
     <div class="ansichtswahl" role="group" aria-label={t('Ansicht des Repertoires', 'Repertoire view')}>
       <button type="button" aria-pressed={baumansicht.aktuell === 'netz'} onclick={() => baumansicht.setzen('netz')}>{t('Netz', 'Map')}</button>
       <button type="button" aria-pressed={baumansicht.aktuell === 'liste'} onclick={() => baumansicht.setzen('liste')}>{t('Liste', 'List')}</button>
     </div>
-    {#if baumansicht.aktuell === 'netz'}
-    {#if familien.length > 1}
-      <div class="familien" role="group" aria-label={t('Eröffnungen', 'Openings')}>
-        {#each familien as f (f.familie)}
-          <button type="button" style="--linie: {familienFarbe(f.familie)}" aria-pressed={familie === f.familie} onclick={() => (familie = familie === f.familie ? null : f.familie)}>
-            <strong>{familienName(f.familie)}</strong>
-            <span>{mehrzahl(f.linien, 'Linie', 'Linien', 'line', 'lines')}</span>
-          </button>
-        {/each}
-      </div>
+    {#if baumansicht.aktuell === 'netz'}<button type="button" class="importknopf" onclick={() => (netzGross = true)}>⤢ {t('Groß anzeigen', 'Show large')}</button>{/if}
+    </div>
+    {#if netzGross}
+      <NetzFenster titel={rep ? nameAnzeige(rep.name) : t('Liniennetz', 'Line map')} schliessen={() => (netzGross = false)}>
+        {@render familienwahl()}
+        <Liniennetz
+          wurzel={netzBaum}
+          aktiv={aktivSchluessel}
+          jetzt={kartei.jetzt}
+          waehlen={(pfad) => {
+            netzGross = false
+            waehlen(pfad)
+          }}
+        />
+        <p class="legende">{t('Ein Klick auf einen Halt schließt das Fenster und stellt die Stellung aufs Brett.', 'Click a stop to close this window and put the position on the board.')}</p>
+      </NetzFenster>
     {/if}
+    {#if baumansicht.aktuell === 'netz'}
+    {@render familienwahl()}
     <Liniennetz wurzel={netzBaum} aktiv={aktivSchluessel} jetzt={kartei.jetzt} {waehlen} />
     <p class="legende">
       {t(
@@ -667,6 +710,43 @@
     flex-wrap: wrap;
     gap: 0.35rem;
   }
+  .menue {
+    position: relative;
+    /* Auch in einer eigenen Zeile rechts, sonst ragt die Liste am Handy links hinaus */
+    margin-left: auto;
+  }
+  .menue summary {
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--rand);
+    border-radius: var(--radius-klein);
+    background: var(--flaeche-hoch);
+    font-size: var(--schrift-neben);
+    cursor: pointer;
+    list-style: none;
+  }
+  .menue summary::-webkit-details-marker {
+    display: none;
+  }
+  .menue summary:hover {
+    background: var(--flaeche-hover);
+  }
+  .eintraege {
+    position: absolute;
+    right: 0;
+    z-index: 5;
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.3rem;
+    padding: 0.4rem;
+    background: var(--flaeche);
+    border: 1px solid var(--rand-hell);
+    border-radius: var(--radius-klein);
+    box-shadow: var(--schatten);
+  }
+  .eintraege .importknopf {
+    padding: 0.45rem 0.7rem;
+    text-align: left;
+  }
   .importknopf {
     padding: 0.25rem 0.65rem;
     font-size: var(--schrift-neben);
@@ -707,9 +787,16 @@
     margin-top: 0.6rem !important;
     color: var(--gut);
   }
+  .netzkopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.8rem;
+  }
   .ansichtswahl {
     display: inline-flex;
-    margin-bottom: 0.8rem;
     border: 1px solid var(--rand);
     border-radius: 999px;
     overflow: hidden;

@@ -8,7 +8,7 @@
   import { t } from '../sprache/sprache.svelte'
   import { zugMitNummer, type Knoten } from '../repertoire/baum'
   import { familienFarbe } from '../repertoire/familie'
-  import { aufWeg, baueNetz } from '../repertoire/netz'
+  import { abzweigeZu, aufWeg, baueNetz } from '../repertoire/netz'
   import { kurzeFen } from '../repertoire/typen'
   import { fenNach, GRUNDSTELLUNG, ladeNamensliste, type Namensliste } from '../lernen/namensbaum'
 
@@ -23,15 +23,20 @@
     geheim?: boolean
     /** in der Partie gespielter Zug, der nach diesem Halt vom Netz abweicht */
     umweg?: { nach: string; san: string } | null
+    /** Rückblick nach einer Runde: diese Züge waren falsch und tragen ein Kreuz */
+    fehler?: ReadonlySet<string> | null
   }
 
-  let { wurzel, aktiv = '', jetzt, waehlen, geheim = false, umweg = null }: Props = $props()
+  let { wurzel, aktiv = '', jetzt, waehlen, geheim = false, umweg = null, fehler = null }: Props = $props()
 
   const vonHand = new SvelteSet<string>()
-  const faellig = (k: Knoten) => !!k.karte && new Date(k.karte.fsrs.due) <= jetzt
+  const faellig = (k: Knoten) => !fehler && !!k.karte && new Date(k.karte.fsrs.due) <= jetzt
   const verdeckt = (k: Knoten) => geheim && faellig(k)
 
-  const netz = $derived(baueNetz(wurzel, umweg?.nach ?? aktiv, vonHand, verdeckt))
+  const falsch = (k: Knoten) => !!fehler?.has(k.pfad.join(' '))
+
+  const offen = $derived(fehler ? new Set([...vonHand, ...abzweigeZu(wurzel, fehler)]) : vonHand)
+  const netz = $derived(baueNetz(wurzel, umweg?.nach ?? aktiv, offen, (k) => verdeckt(k) || falsch(k)))
   const abzweig = $derived(umweg ? netz.halte.find((h) => h.schluessel === umweg.nach) : undefined)
 
   let namen = $state.raw<Namensliste | null>(null)
@@ -58,6 +63,7 @@
   function beschriftung(k: Knoten): string {
     if (!k.pfad.length) return t('Grundstellung', 'Starting position')
     const zug = verdeckt(k) ? t('Zug, der heute dran ist', 'Move due today') : zugMitNummer(k.pfad)
+    if (falsch(k)) return `${zug}, ${t('war falsch', 'was wrong')}`
     return faellig(k) && !geheim ? `${zug}, ${t('fällig', 'due')}` : zug
   }
 
@@ -90,6 +96,23 @@
     if (!umweg && aktiv && (oben < 50 || oben > spalte.clientHeight - 40)) spalte.scrollTop += oben - spalte.clientHeight / 2
   })
 
+  // Ein weicher Rand zeigt, auf welcher Seite das Netz weitergeht
+  let mehrLinks = $state(false)
+  let mehrRechts = $state(false)
+  function raenderPruefen() {
+    if (!rahmen) return
+    mehrLinks = rahmen.scrollLeft > 4
+    mehrRechts = rahmen.scrollLeft + rahmen.clientWidth < rahmen.scrollWidth - 4
+  }
+  $effect(() => {
+    void breite
+    if (!rahmen) return
+    raenderPruefen()
+    const waechter = new ResizeObserver(raenderPruefen)
+    waechter.observe(rahmen)
+    return () => waechter.disconnect()
+  })
+
   // Mit der Maus ziehen verschiebt das Netz, am Handy geht das von selbst mit dem Finger
   let zug: { x: number; links: number } | null = null
   let gezogen = false
@@ -116,7 +139,7 @@
 
 <svelte:window onpointermove={ziehen} onpointerup={() => (zug = null)} onpointercancel={() => (zug = null)} />
 
-<div class="netz" bind:this={rahmen} onpointerdown={anfassen} onclickcapture={klickSchlucken} role="presentation">
+<div class="netz" class:mehrlinks={mehrLinks} class:mehrrechts={mehrRechts} bind:this={rahmen} onscroll={raenderPruefen} onpointerdown={anfassen} onclickcapture={klickSchlucken} role="presentation">
   <svg
     viewBox="0 0 {breite} {hoehe}"
     style="width: {breite / 16}rem; height: {hoehe / 16}rem"
@@ -146,6 +169,7 @@
         class="halt"
         class:eigen={k.eigener}
         class:faellig={faellig(k)}
+        class:falsch={falsch(k)}
         class:hier={h.schluessel === (umweg?.nach ?? aktiv) && (!!aktiv || !!umweg)}
         class:fest={!waehlen}
         class:matt={!!umweg && !aufWeg(h.schluessel, umweg.nach)}
@@ -159,6 +183,7 @@
         <!-- Unsichtbar und größer als der Halt, damit man ihn auch mit dem Finger trifft -->
         <rect class="flaeche" x={h.x - 27} y={h.y - 30} width="54" height="42" />
         <circle cx={h.x} cy={h.y} r={k.eigener || h.schluessel === aktiv ? 9 : 5} />
+        {#if falsch(k)}<path class="kreuz" d="M{h.x - 3.5} {h.y - 3.5}l7 7m0 -7l-7 7" />{/if}
         <text x={h.x} y={h.y - 15} text-anchor="middle">{k.pfad.length ? (verdeckt(k) ? '?' : k.san) : t('Start', 'Start')}</text>
       </g>
       {#if h.versteckt}
@@ -208,6 +233,16 @@
     overscroll-behavior-x: contain;
     cursor: grab;
   }
+  .netz.mehrlinks {
+    --links: 2.5rem;
+  }
+  .netz.mehrrechts {
+    --rechts: 2.5rem;
+  }
+  .netz.mehrlinks,
+  .netz.mehrrechts {
+    mask-image: linear-gradient(to right, transparent, #000 var(--links, 0rem), #000 calc(100% - var(--rechts, 0rem)), transparent);
+  }
   .netz:active {
     cursor: grabbing;
   }
@@ -252,6 +287,17 @@
   }
   .halt.faellig circle {
     fill: var(--text);
+  }
+  .halt.falsch circle {
+    fill: var(--schlecht);
+  }
+  .halt.falsch text {
+    fill: var(--schlecht);
+  }
+  .halt .kreuz {
+    stroke: var(--flaeche);
+    stroke-width: 2.5;
+    pointer-events: none;
   }
   .halt.hier circle {
     fill: var(--akzent);

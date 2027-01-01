@@ -71,6 +71,12 @@ test('Neue Karten erst zeigen, dann abfragen, mit Fehler und Pfeilen', async ({ 
   await expect(fehler).toContainText('1. ?')
   await expect(fehler.locator('.richtig')).toHaveText('e4')
   await expect(fehler.locator('.gespielt')).toHaveText('statt d4')
+  // Das Netz der Runde markiert denselben Zug mit einem Kreuz
+  const netz = page.locator('.rundenfehler .netz')
+  await expect(netz.locator('.halt.falsch')).toHaveAttribute('data-zug', 'e4')
+  await expect(netz.locator('[data-zug="e4 e5 Nf3"]')).toBeVisible()
+  await netz.locator('.halt.falsch').click()
+  await expect(page.locator('.zugliste button.zug.zukunft')).toHaveText('e4')
   await fehler.getByRole('button').click()
   // Die Stellung vor dem Zug steht auf dem Brett, der richtige Zug wartet hinter „Vor“
   await expect(page.locator('.zugliste button.zug.zukunft')).toHaveText('e4')

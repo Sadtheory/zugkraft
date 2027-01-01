@@ -139,9 +139,9 @@ Die Oberfläche dazu steckt in `src/components/RepertoireImport.svelte`.
 
 Mit den Pfeiltasten geht man auf dem Brett Zug für Zug zurück (←) und vor (→), Pos1 und Ende springen an den Anfang und ans Ende. Unter dem Brett gibt es dafür auch die Knöpfe „Zurück“ und „Vor“. Das Brett merkt sich die Linie: Nimmt man Züge zurück, stehen sie grau in der Zugliste und lassen sich mit → oder per Klick wieder vorspielen. Ein Klick auf einen Zug in der Liste springt direkt dorthin.
 
-Beim Vorgehen zählen der nächste Zug der gemerkten Linie und die Züge aus dem eigenen Repertoire. Im Reiter „Repertoire“ gilt die dort gezeigte Farbe, sonst beide. Gibt es zwei oder mehr Fortsetzungen, erscheint ein Fenster „Welcher Zug?“. Darin wählt man mit ↑ und ↓ und bestätigt mit Enter, mit → oder per Mausklick. Die Ziffern 1 bis 9 wählen direkt, Esc schließt das Fenster. Ist die Ansicht „Klauen“ mit einer Vorschau offen, zählen auch die geklauten Züge, so lässt sich das fremde Repertoire vor dem Übernehmen Zug für Zug durchgehen. Im Reiter „Explorer“ kommen dessen Züge mit ihrem Anteil dazu, die häufigsten zuerst. Das klappt auch in Stellungen, die nicht ab der Grundstellung entstanden sind. Gibt es dort vier oder mehr Fortsetzungen, erscheint kein Fenster, sondern → spielt gleich den meistgespielten Zug. Hat man zuvor Züge zurückgenommen, folgt → stattdessen der gemerkten Linie.
+Beim Vorgehen zählen der nächste Zug der gemerkten Linie und die Züge aus dem eigenen Repertoire. Im Reiter „Repertoire“ gilt die dort gezeigte Farbe, sonst beide. Gibt es zwei oder mehr Fortsetzungen, erscheint ein Fenster „Welcher Zug?“. Darin wählt man mit ↑ und ↓ und bestätigt mit Enter, mit → oder per Mausklick. Die Ziffern 1 bis 9 wählen direkt, Esc schließt das Fenster. Ist die Ansicht „Von Spieler übernehmen“ mit einer Vorschau offen, zählen auch die Züge dieser Person, so lässt sich das fremde Repertoire vor dem Übernehmen Zug für Zug durchgehen. Im Reiter „Explorer“ kommen dessen Züge mit ihrem Anteil dazu, die häufigsten zuerst. Das klappt auch in Stellungen, die nicht ab der Grundstellung entstanden sind. Gibt es dort vier oder mehr Fortsetzungen, erscheint kein Fenster, sondern → spielt gleich den meistgespielten Zug. Hat man zuvor Züge zurückgenommen, folgt → stattdessen der gemerkten Linie.
 
-Im Reiter „Repertoire“ wechseln ↑ und ↓ zwischen den Varianten des Baums: Von der Stellung aufwärts wird die nächste Abzweigung gesucht und dort der vorige oder nächste Zug genommen. Der aktuelle Zug im Baum bleibt dabei im Blick. Ist die Spieler-Vorschau offen, gelten ↑ und ↓ für ihren Baum, und der Zug auf dem Brett ist dort markiert. Im Namensfeld der Klau-Ansicht und während des Ladens steuern die Pfeiltasten ebenfalls das Brett.
+Im Reiter „Repertoire“ wechseln ↑ und ↓ zwischen den Varianten des Baums: Von der Stellung aufwärts wird die nächste Abzweigung gesucht und dort der vorige oder nächste Zug genommen. Der aktuelle Zug im Baum bleibt dabei im Blick. Ist die Spieler-Vorschau offen, gelten ↑ und ↓ für ihren Baum, und der Zug auf dem Brett ist dort markiert. Im Namensfeld dieser Ansicht und während des Ladens steuern die Pfeiltasten ebenfalls das Brett.
 
 Der Knopf „Grundstellung“ vergisst die gemerkte Linie und beginnt frisch, die Taste Pos1 springt nur an den Anfang und behält sie.
 
@@ -163,7 +163,7 @@ Die Namen stammen aus der freien Eröffnungsliste von Lichess ([lichess-org/ches
 
 ## PGN-Export
 
-Ein Repertoire lässt sich als PGN-Datei herunterladen, für eine Lichess-Studie oder für ChessBase. Im Repertoire-Editor exportiert „↓ Als PGN-Datei“ die gewählte Farbe, in der Spieler-Vorschau „↓ Als PGN-Datei“ das geklaute Repertoire. Jede Linie kommt in das Kapitel des Lichess-Namens, unter dem sie endet, wie im Eröffnungsbaum. Abzweigungen innerhalb eines Kapitels werden Varianten. Jedes Kapitel trägt Eröffnung, Kapitelname (`ChapterName`) und Brettausrichtung im Kopf, Kommentare der Lernkarten und des Klauens kommen mit. Eine Lichess-Studie fasst höchstens 64 Kapitel, darauf weist die Meldung nach dem Export hin.
+Ein Repertoire lässt sich als PGN-Datei herunterladen, für eine Lichess-Studie oder für ChessBase. Im Repertoire-Editor exportiert „↓ Als PGN-Datei“ die gewählte Farbe, in der Spieler-Vorschau „↓ Als PGN-Datei“ das Repertoire der anderen Person. Jede Linie kommt in das Kapitel des Lichess-Namens, unter dem sie endet, wie im Eröffnungsbaum. Abzweigungen innerhalb eines Kapitels werden Varianten. Jedes Kapitel trägt Eröffnung, Kapitelname (`ChapterName`) und Brettausrichtung im Kopf, Kommentare der Lernkarten und der Vorschau kommen mit. Eine Lichess-Studie fasst höchstens 64 Kapitel, darauf weist die Meldung nach dem Export hin.
 
 ### Direkt an eine Lichess-Studie senden
 
@@ -179,7 +179,7 @@ Danach wählt man den Einstieg, etwa „Schwarz gegen 1. e4“, und welcher Zug 
 - **Erfolgreichste:** der Zug, mit dem sie hier die meisten Punkte holt. Ein Zug mit wenigen Partien wird dabei vorsichtig bewertet, damit ein einzelner Sieg nicht als 100 % zählt.
 - **Neueste:** der Zug aus ihrer jüngsten Partie in dieser Stellung.
 
-Für die Gegnerzüge bleiben alle Antworten, die oft genug vorkamen. Zwei Regler legen fest, bis zu welchem Zug geklaut wird und wie viele Partien eine Linie mindestens braucht. Die Vorschau zeigt den Baum mit Statistik, ein Klick auf einen Zug zeigt die Stellung auf dem Brett. Übernommen werden nur neue Karten. Wo man selbst schon etwas anderes spielt, bleibt das eigene Repertoire unverändert. Jede Karte bekommt eine Erklärung, die im Training erscheint, etwa wie oft die Person den Zug gespielt hat und wie viele Punkte er brachte.
+Für die Gegnerzüge bleiben alle Antworten, die oft genug vorkamen. Zwei Regler legen fest, bis zu welchem Zug übernommen wird und wie viele Partien eine Linie mindestens braucht. Die Vorschau zeigt den Baum mit Statistik, ein Klick auf einen Zug zeigt die Stellung auf dem Brett. Übernommen werden nur neue Karten. Wo man selbst schon etwas anderes spielt, bleibt das eigene Repertoire unverändert. Jede Karte bekommt eine Erklärung, die im Training erscheint, etwa wie oft die Person den Zug gespielt hat und wie viele Punkte er brachte.
 
 Der Code liegt in `src/analyse/dieb.ts` und `src/components/RepertoireDieb.svelte`. Die Prüfung gegen die Kartei teilt sich die Ansicht mit dem PGN-Import (`src/repertoire/vorschau.ts`).
 
@@ -260,7 +260,7 @@ src/
 
 ## Liniennetz
 
-Das Repertoire lässt sich als Netz oder als Liste ansehen. Im Netz ist jede Linie eine Strecke und jeder Zug ein Halt. Die Farbe steht für die Eröffnung, etwa Rot für Offene Spiele und Blau für Sizilianisch (`src/repertoire/familie.ts`). `src/repertoire/netz.ts` berechnet die Anordnung, klappt tiefe Zweige ein und faltet lange Strecken ohne Abzweig. `src/components/Liniennetz.svelte` zeichnet es. Im Training erscheinen die Linien von heute mit „?“ statt der Lösung, bei den Partien die Stelle, an der man abgebogen ist.
+Das Repertoire lässt sich als Netz oder als Liste ansehen. Im Netz ist jede Linie eine Strecke und jeder Zug ein Halt. Die Farbe steht für die Eröffnung, etwa Rot für Offene Spiele und Blau für Sizilianisch (`src/repertoire/familie.ts`). `src/repertoire/netz.ts` berechnet die Anordnung, klappt tiefe Zweige ein und faltet lange Strecken ohne Abzweig. `src/components/Liniennetz.svelte` zeichnet es. „Groß anzeigen“ öffnet es in einem eigenen Fenster. Im Training erscheinen die Linien von heute mit „?“ statt der Lösung, nach der Runde tragen falsch beantwortete Züge ein Kreuz, bei den Partien die Stelle, an der man abgebogen ist.
 
 ## Hosting
 
@@ -312,7 +312,7 @@ Danach läuft die App unter http://localhost:5173.
 
 ## Stand
 
-Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor, der Import aus Lichess-Studien und PGN, der Abgleich eigener Partien mit dem Repertoire, die Analyse mit Stockfish 19 im Browser sowie das Klauen fremder Repertoires funktionieren.
+Brett, Lichess-Login, Opening Explorer, Theorie-Auswertung, das Training mit Lernkarten, der Repertoire-Editor, der Import aus Lichess-Studien und PGN, der Abgleich eigener Partien mit dem Repertoire, die Analyse mit Stockfish 19 im Browser sowie das Übernehmen fremder Repertoires funktionieren.
 
 ## Hinweis
 
@@ -324,7 +324,7 @@ Die Engine in `public/engine/` ist Stockfish.js und steht unter der GPL-3.0. Sie
 
 ## Tests
 
-`npm test` startet die Testsuite mit Vitest, `npm run test:watch` lässt sie bei jeder Änderung neu laufen. Die Tests liegen im Ordner `tests` und prüfen die Logik hinter Lernkarten, Wiederholungsplan, Training, Kartenordnern, Repertoirebaum, PGN-Import, Abgleich und Klauen.
+`npm test` startet die Testsuite mit Vitest, `npm run test:watch` lässt sie bei jeder Änderung neu laufen. Die Tests liegen im Ordner `tests` und prüfen die Logik hinter Lernkarten, Wiederholungsplan, Training, Kartenordnern, Repertoirebaum, PGN-Import, Abgleich und Übernehmen von Spielern.
 
 `npm run e2e` startet die End-to-End-Tests mit Playwright. Ein Browser spielt dabei Training, Weiter-Karte, Pfeiltasten, Kartenordner und Partien-Abgleich durch, jeweils am Computer und in Handygröße. Lichess wird dabei nachgestellt, es braucht also kein Konto und kein Internet. `npm run e2e:ui` zeigt die Abläufe in einem Fenster zum Zuschauen. Beim ersten Mal lädt `npx playwright install chromium` den Testbrowser.
 

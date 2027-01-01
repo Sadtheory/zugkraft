@@ -2,7 +2,7 @@
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.6 (Anthropic)
 
 import { expect, test, type Page } from '@playwright/test'
-import { lichessNachstellen, oeffnen, trainingsReiter } from './hilfen'
+import { lichessNachstellen, menueOeffnen, oeffnen, trainingsReiter } from './hilfen'
 
 // Zwölf Kapitel, die sich ab dem zweiten Zug unterscheiden
 const ANTWORTEN = ['e5', 'c5', 'e6', 'c6', 'd5', 'd6', 'g6', 'Nf6', 'Nc6', 'b6', 'a6', 'h6']
@@ -48,6 +48,7 @@ test('Der Import bekommt den ganzen Reiter, und der Knopf zum Übernehmen bleibt
 
   // Beim zweiten Import liegen die vorhandenen Kapitel nicht mehr darüber
   await expect(page.getByRole('group', { name: 'Kapitel' })).toBeVisible()
+  await menueOeffnen(page)
   await page.getByRole('button', { name: '↥ Importieren' }).click()
   await expect(page.getByRole('heading', { name: 'Linien importieren' })).toBeInViewport()
   await expect(page.getByRole('group', { name: 'Kapitel' })).toHaveCount(0)
