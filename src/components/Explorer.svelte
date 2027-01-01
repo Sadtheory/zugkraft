@@ -75,6 +75,7 @@
 
   {#if !anmeldung.token}
     <p class="leise">{t('Melde dich mit Lichess an, um die häufigsten Züge in jeder Stellung zu sehen.', 'Sign in with Lichess to see the most played moves in every position.')}</p>
+    <button type="button" class="primaer" onclick={() => anmeldung.anmelden()}>{t('Mit Lichess anmelden', 'Sign in with Lichess')}</button>
   {:else if fehler}
     <p class="fehler">{t('Opening Explorer nicht erreichbar', 'Opening Explorer unreachable')}: {fehler}</p>
   {:else if !daten}

@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { farbeText, nameAnzeige, sprache, t } from './sprache/sprache.svelte'
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import Schachbrett from './components/Schachbrett.svelte'
   import Explorer from './components/Explorer.svelte'
   import TheorieAnalyse from './components/TheorieAnalyse.svelte'
@@ -27,7 +27,8 @@
   import { kartei } from './lernen/kartei.svelte'
   import { bibliothek } from './lernen/bibliothek.svelte'
   import { kartenAusLinie } from './repertoire/karten'
-  import { beispielAnlegen, beispielDa } from './lernen/beispiel'
+  import Willkommen from './components/Willkommen.svelte'
+  import { beispielAnlegen } from './lernen/beispiel'
   import { sicherung } from './lernen/sicherung.svelte'
   import { installation } from './pwa/installation.svelte'
   import type { Farbe } from './repertoire/typen'
@@ -137,7 +138,7 @@
       const gemerkt = brett?.gemerkterZug()
       if (gemerkt) dazu(gemerkt, t('gemerkte Linie', 'remembered line'))
       // Eine offene Klau-Vorschau zählt wie ein Repertoire
-      if (diebVorschau.name) diebVorschau.folgezuege(verlauf).forEach((san) => dazu(san, t(`geklaut von ${diebVorschau.name}`, `stolen from ${diebVorschau.name}`)))
+      if (diebVorschau.name) diebVorschau.folgezuege(verlauf).forEach((san) => dazu(san, t(`von ${diebVorschau.name}`, `from ${diebVorschau.name}`)))
       if (reiter === 'repertoire') {
         const knoten = findeKnoten(baueBaum(bibliothek.aktivKarten, repertoireFarbe), verlauf)
         knoten?.kinder.forEach((k) => dazu(k.san, bibliothek.aktiv ? nameAnzeige(bibliothek.aktiv.name) : 'Repertoire'))
@@ -262,6 +263,7 @@
   async function linieSpeichern(farbe: Farbe) {
     const ziel = await bibliothek.standard(farbe)
     const { neu, vorhanden } = await bibliothek.linienAufnehmen(ziel.id, kartenAusLinie(verlauf, farbe))
+    eigeneAnleitung = false
     speicherMeldung =
       neu === 0 && vorhanden === 0
         ? t(`In dieser Linie hat ${farbeText(farbe)} noch keinen Zug gespielt.`, `${farbeText(farbe)} has not made a move in this line yet.`)
@@ -296,11 +298,33 @@
   }
   const einstiegZeigen = $derived(kartei.geladen && !kartei.karten.length && !trainingLaeuft && !einstiegZu)
 
-  /** Zum Training wechseln und es am Handy in den Blick holen */
-  function zumTraining() {
-    reiter = 'training'
-    document.querySelector('.rechts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  /** Geladen, aber noch keine einzige Karte: Dann blendet Zugkraft alles aus, was erst später gebraucht wird */
+  const ohneKarten = $derived(kartei.geladen && !kartei.karten.length)
+
+  /** Am Handy liegt das Brett sonst womöglich außerhalb des Bildes */
+  function zumBrett() {
+    document.querySelector('.brettstapel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
+
+  /** Nach „Eigene Züge eingeben“ führt die Leiste unter dem Brett Schritt für Schritt */
+  let eigeneAnleitung = $state(false)
+  async function eigeneZuege() {
+    reiter = 'training'
+    einstiegZu = true
+    brett?.neu()
+    eigeneAnleitung = true
+    await tick()
+    zumBrett()
+  }
+  const lernText = $derived(
+    eigeneAnleitung
+      ? kannSpeichern
+        ? t('Linie fertig? Dann wähle, welche Farbe du spielst:', 'Line complete? Then choose which color you play:')
+        : t('Spiel auf dem Brett die Züge deiner Eröffnung, auch die des Gegners.', 'Play the moves of your opening on the board, including your opponent’s.')
+      : kannSpeichern
+        ? t('Diese Linie lernen:', 'Learn this line:')
+        : t('Spiele Züge, dann lerne sie:', 'Play moves, then learn them:'),
+  )
 
   /** Direkt zum Import einer Lichess-Studie */
   function zumStudienImport() {
@@ -313,10 +337,14 @@
     if (anmeldung.benutzer && editor && importNachAnmeldung()) untrack(zumStudienImport)
   })
 
-  /** Legt das Beispiel-Repertoire an und zeigt danach das Training */
+  /** Legt das Beispiel-Repertoire an und startet sofort die erste Runde */
   async function beispielLaden() {
+    reiter = 'training'
     await beispielAnlegen()
-    zumTraining()
+    await tick()
+    void training?.starten()
+    await tick()
+    zumBrett()
   }
 
   // Meldung verschwindet, sobald sich die Linie ändert
@@ -406,13 +434,14 @@
             {/each}
           </ol>
         {:else}
-          <p class="leise">{t('Ziehe eine Figur, um eine Stellung zu erkunden. Im Reiter „Explorer“ siehst du, was dort gespielt wird.', 'Move a piece to explore a position. The “Explorer” tab shows what is played there.')}</p>
+          <p class="leise">{t('Hier stehen die Züge, die du auf dem Brett spielst. Im Reiter „Explorer“ siehst du, was andere in der Stellung spielen.', 'The moves you play on the board appear here. The “Explorer” tab shows what others play in the position.')}</p>
         {/if}
-        <p class="tastenhilfe">
+        {#if !ohneKarten || zugpaare.length}<p class="tastenhilfe">
           {t('← → Zug zurück und vor · Pos1 und Ende springen', '← → move back and forward · Home and End jump')}{#if reiter === 'repertoire'}{t(' · ↑ ↓ Variante wechseln', ' · ↑ ↓ switch variation')}{:else if reiter === 'analyse'}{t(' · ↑ ↓ nächster Eintrag', ' · ↑ ↓ next entry')}{/if}
-        </p>
+        </p>{/if}
       </section>
 
+      {#if !ohneKarten || diebVorschau.wurzel}
       <section class="karte eroeffnungen">
         <div class="kopfzeile">
           <h2>{diebVorschau.wurzel ? t(`Eröffnungen von ${diebVorschau.name}`, `Openings of ${diebVorschau.name}`) : t('Eröffnungen', 'Openings')}</h2>
@@ -431,24 +460,15 @@
         />
         <p class="tastenhilfe">{t('Ein neuer Name bei Lichess beginnt ein neues Blatt. Ein Klick stellt die Linie aufs Brett und zeigt ihre Züge im Reiter „Repertoire“.', 'A new Lichess name starts a new leaf. A click puts the line on the board and shows its moves in the “Repertoire” tab.')}</p>
       </section>
+      {/if}
     </aside>
 
     <section class="mitte">
       {#if einstiegZeigen}
         <!-- Nur am Handy: Dort steht das Training ganz unten, neue Nutzer sähen sonst nur ein Brett -->
-        <section class="einstieg" aria-label={t("So geht's", 'How it works')}>
+        <section class="einstieg" aria-label={t('Erste Schritte', 'First steps')}>
           <button type="button" class="zu" onclick={einstiegSchliessen} aria-label={t('Hinweis schließen', 'Close hint')}>×</button>
-          <h2>{t('So lernst du mit Zugkraft', 'How to learn with Zugkraft')}</h2>
-          <ol>
-            <li>{t('Spiele auf dem Brett die Züge deiner Eröffnung.', 'Play the moves of your opening on the board.')}</li>
-            <li>{t('Tippe unter dem Brett auf „als Weiß“ oder „als Schwarz“. Jeder deiner Züge wird eine Lernkarte.', 'Tap “as White” or “as Black” below the board. Each of your moves becomes a card.')}</li>
-            <li>{t('Übe die Karten im Training. Zugkraft fragt sie in wachsenden Abständen ab.', 'Practice the cards in Training. Zugkraft asks them at growing intervals.')}</li>
-          </ol>
-          <div class="einstiegknoepfe">
-            {#if !beispielDa()}<button type="button" class="primaer" onclick={beispielLaden}>{t('Beispiel ausprobieren', 'Try an example')}</button>{/if}
-            <button type="button" onclick={zumStudienImport}>{t('Lichess-Studie importieren', 'Import a Lichess study')}</button>
-            <button type="button" onclick={zumTraining}>{t('Zum Training ↓', 'To training ↓')}</button>
-          </div>
+          <Willkommen beispiel={beispielLaden} studie={zumStudienImport} eigene={eigeneZuege} />
         </section>
       {/if}
       {#if trainingAnzeige}
@@ -488,9 +508,9 @@
       <!-- Der Platz bleibt immer frei, damit das Brett beim ersten Zug nicht springt -->
       <div class="lernplatz">
         {#if !trainingLaeuft && reiter !== 'repertoire'}
-          <section class="lernleiste" aria-label={t('Linie lernen', 'Learn line')}>
+          <section class="lernleiste" class:gefuehrt={eigeneAnleitung} aria-label={t('Linie lernen', 'Learn line')}>
             <span class="lerntext" class:meldung={!!speicherMeldung} aria-live="polite">
-              {speicherMeldung ?? (kannSpeichern ? t('Diese Linie lernen:', 'Learn this line:') : t('Spiele Züge, dann lerne sie:', 'Play moves, then learn them:'))}
+              {speicherMeldung ?? lernText}
             </span>
             <button type="button" disabled={!kannSpeichern} onclick={() => linieSpeichern('white')} title={t('Jeder weiße Zug dieser Linie wird eine Lernkarte', 'Each White move of this line becomes a card')}>{t('als Weiß', 'as White')}</button>
             <button type="button" disabled={!kannSpeichern} onclick={() => linieSpeichern('black')} title={t('Jeder schwarze Zug dieser Linie wird eine Lernkarte', 'Each Black move of this line becomes a card')}>{t('als Schwarz', 'as Black')}</button>
@@ -520,7 +540,7 @@
       <div class="inhalt">
         <!-- Alle bleiben eingehängt, damit eine laufende Auswertung beim Wechseln nicht abbricht -->
         <div hidden={reiter !== 'training'}>
-          <Training bind:this={training} bind:laeuft={trainingLaeuft} bind:anzeige={trainingAnzeige} {brett} aktiv={reiter === 'training'} zurAnalyse={() => ((reiter = 'analyse'), (partienGegen = 'theorie'))} {zumStudienImport} />
+          <Training bind:this={training} bind:laeuft={trainingLaeuft} bind:anzeige={trainingAnzeige} {brett} aktiv={reiter === 'training'} {beispielLaden} {eigeneZuege} {zumStudienImport} begruessungOben={einstiegZeigen} />
         </div>
         <div hidden={reiter !== 'repertoire'}>
           <RepertoireEditor bind:this={editor} {brett} {verlauf} vomStart={startHalbzug === 0} />
@@ -1032,6 +1052,13 @@
     font-size: var(--schrift-neben);
     color: var(--text-leise);
   }
+  .lernleiste.gefuehrt {
+    flex-wrap: wrap;
+    border-color: var(--akzent);
+  }
+  .gefuehrt .lerntext {
+    color: var(--text);
+  }
   .lerntext.meldung {
     color: var(--gut);
   }
@@ -1256,17 +1283,10 @@
       background: var(--flaeche);
       font-size: var(--schrift-text);
     }
-    .einstieg h2 {
-      margin: 0 1.5rem 0.4rem 0;
-      font-size: var(--schrift-text);
-    }
-    .einstieg ol {
-      margin: 0;
-      padding-left: 1.2rem;
-      color: var(--text-leise);
-    }
-    .einstieg li {
-      margin-bottom: 0.25rem;
+    /* Platz für das × neben der Überschrift */
+    .einstieg :global(h2) {
+      margin-right: 1.5rem;
+      font-size: 1.2rem;
     }
     .einstieg .zu {
       position: absolute;
@@ -1277,12 +1297,6 @@
       border-color: transparent;
       color: var(--text-leise);
       font-size: 1.1rem;
-    }
-    .einstiegknoepfe {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.6rem;
     }
     /* Kein leerer Platz zwischen Brett und Reitern, wenn es nichts zu lernen gibt */
     .lernplatz {

@@ -22,7 +22,7 @@ test('Knopf im leeren Training führt zur Studie, danach liegen die Karten im Tr
     return route.fulfill({ headers, body: STUDIE })
   })
   await oeffnen(page)
-  await page.locator('.leer').getByRole('button', { name: 'Lichess-Studie importieren' }).click()
+  await page.locator('.willkommen:visible').getByRole('button', { name: 'Lichess-Studie importieren' }).click()
 
   await expect(page.getByRole('heading', { name: 'Linien importieren' })).toBeInViewport()
   await page.locator('.studien').getByRole('button', { name: /Mein Repertoire/ }).click()
@@ -44,7 +44,7 @@ test('Nach der Anmeldung aus dem Import heraus ist der Import wieder offen, aber
     return route.fulfill({ contentType: 'text/html', body: '<p>Anmeldeseite</p>' })
   })
   await oeffnen(page)
-  await page.locator('.leer').getByRole('button', { name: 'Lichess-Studie importieren' }).click()
+  await page.locator('.willkommen:visible').getByRole('button', { name: 'Lichess-Studie importieren' }).click()
   await page.getByRole('button', { name: 'Anmelden und Studien zeigen' }).click()
   await expect(page.getByText('Anmeldeseite')).toBeVisible()
 
@@ -59,7 +59,7 @@ test('Am Computer bleibt das Brett beim Öffnen des Imports ganz sichtbar', asyn
   test.skip(info.project.name !== 'computer', 'Am Handy steht das Brett über dem Import')
   await lichessNachstellen(page)
   await oeffnen(page)
-  await page.locator('.leer').getByRole('button', { name: 'Lichess-Studie importieren' }).click()
+  await page.locator('.willkommen:visible').getByRole('button', { name: 'Lichess-Studie importieren' }).click()
   await expect(page.getByRole('heading', { name: 'Linien importieren' })).toBeInViewport()
   expect(await page.evaluate(() => scrollY)).toBe(0)
 })

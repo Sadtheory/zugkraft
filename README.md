@@ -48,7 +48,7 @@ Der Code dazu liegt in `src/analyse/` und `src/components/TheorieAnalyse.svelte`
 Jede Lernkarte fragt einen eigenen Zug in einer Stellung ab. Karten entstehen auf zwei Wegen:
 
 - **Linie lernen:** Man spielt auf dem Brett eine Linie ab der Grundstellung und speichert sie mit „als Weiß“ oder „als Schwarz“ in der Leiste direkt unter dem Brett. Die Leiste steht immer da, die Knöpfe gehen ab dem ersten Zug. Jeder eigene Zug der Linie wird eine Karte.
-- **Einstieg:** Ohne Karten führt der Reiter Training mit „Lichess-Studie importieren“ direkt zum Import im Repertoire-Reiter und nennt die anderen Wege zu Karten. Wer sich dort mit „Anmelden und Studien zeigen“ anmeldet, landet danach wieder im Import. „Beispiel ausprobieren“ legt das Repertoire „Beispiel: Italienisch“ mit sieben Karten für Weiß an, es lässt sich mit × wieder löschen. Am Handy steht über dem Brett ein Kasten „So lernst du mit Zugkraft“, der sich schließen lässt.
+- **Einstieg:** Ohne Karten begrüßt Zugkraft mit drei Wegen (`src/components/Willkommen.svelte`), am Computer im Reiter Training, am Handy über dem Brett. „Beispiel ausprobieren“ legt das Repertoire „Beispiel: Italienisch“ mit sieben Karten für Weiß an und startet sofort. „Lichess-Studie importieren“ öffnet den Import, wer sich dort anmeldet, landet danach wieder im Import. „Eigene Züge eingeben“ führt in der Leiste unter dem Brett weiter. Leere Bereiche bleiben bis zur ersten Karte ausgeblendet. Nach der ersten Runde erklärt Zugkraft, wie es weitergeht. Eigene Züge landen nie im Beispiel-Repertoire.
 - **Lesbarkeit:** Die Schrift wächst mit der Bildschirmbreite (16 bis 20 px) und kommt aus drei Größen in `src/style.css`, keine unter 14 px. Text hat mindestens 4,5:1 Kontrast. `e2e/lesbarkeit.spec.ts` prüft Schriftgröße und abgeschnittene Elemente.
 - **Nichts fällig:** Statt eines grauen Knopfs sagt ein Kasten, wann es weitergeht, etwa „Die nächste Wiederholung ist morgen fällig.“
 - **Partien** braucht eine Lichess-Anmeldung. Ohne Anmeldung zeigt der Reiter ein Schloss.
@@ -108,10 +108,10 @@ Pro Farbe kann es beliebig viele Repertoires geben, etwa ein ganzes 1. e4-Repert
 
 - **Gemeinsame Karten:** Gleicher Zug in gleicher Stellung ist genau eine Karte mit einem Lernstand, auch wenn er in mehreren Repertoires steht. Innerhalb eines Repertoires gibt es pro Stellung einen eigenen Zug, verschiedene Repertoires dürfen verschiedene Züge haben.
 - **Kapitel:** Ein Kapitel beginnt bei einer Stellung, etwa „gegen Sizilianisch“ ab 1. e4 c5. Alle Linien ab dort gehören dazu, auch neue. „+ Kapitel ab hier“ legt eins an der Stellung auf dem Brett an, „Vorschläge“ schlägt Kapitel nach den Lichess-Namen vor. Ein Klick auf ein Kapitel filtert den Baum. Bis sechs Kapitel stehen als Knöpfe da, ab sieben wird daraus eine Auswahlliste.
-- **Klauen und Import** fragen nach dem Ziel: ein neues oder ein vorhandenes Repertoire. Kapitel einer Lichess-Studie werden auf Wunsch Kapitel im Repertoire.
+- **Übernehmen von Spielern und Import** fragen nach dem Ziel: ein neues oder ein vorhandenes Repertoire. Kapitel einer Lichess-Studie werden auf Wunsch Kapitel im Repertoire.
 - **Training:** „Training starten“ mischt die fälligen Karten aller Repertoires oder fragt nur einen gewählten Ordner, ein Repertoire oder ein Kapitel ab. „▶ Üben“ fragt einen Bereich ganz ab. Die Frage zeigt, aus welchem Repertoire die Karte stammt, und der Zug eines anderen Repertoires zählt nicht als Fehler.
 - **Löschen in Teilen:** Unter „Deine Karten“ im Training löscht × eine ganze Gruppe: einen Ordner samt Repertoires, ein Repertoire, ein Kapitel, eine Eröffnung oder eine Variante. Im Editor löscht „Mit Zügen löschen“ ein Kapitel samt allen Zügen, „Auflösen“ entfernt nur die Einteilung. Vorher sagt eine Rückfrage, wie viele Karten verschwinden. Karten, die auch in einem anderen Repertoire stehen, bleiben dort samt Lernstand.
-- **Feste Ordner „Weiß“ und „Schwarz“:** Diese beiden Ordner gibt es immer, auch leer. Man kann sie umbenennen, aber nicht löschen. Ein × im Training leert sie nur. Beim Import und beim Klauen schlägt „Im Ordner“ den Ordner der gewählten Farbe vor, bis man selbst einen anderen wählt. Leere Ordner erscheinen im Training nicht.
+- **Feste Ordner „Weiß“ und „Schwarz“:** Diese beiden Ordner gibt es immer, auch leer. Man kann sie umbenennen, aber nicht löschen. Ein × im Training leert sie nur. Beim Import und beim Übernehmen von einem Spieler schlägt „Im Ordner“ den Ordner der gewählten Farbe vor, bis man selbst einen anderen wählt. Leere Ordner erscheinen im Training nicht.
 - Karten ohne ausdrückliches Ziel landen im Repertoire „Eigene Linien“ im Ordner ihrer Farbe. Frühere Repertoires „Weiß“ und „Schwarz“ ohne Ordner ziehen beim Start dorthin um und heißen dann ebenfalls „Eigene Linien“. Die Sicherungsdatei enthält Ordner, Repertoires und Kapitel. Feste Ordner aus einer Sicherung gehen in die eigenen festen Ordner.
 
 Der Code dazu liegt in `src/lernen/bibliothek.svelte.ts`, `src/repertoire/kapitel.ts`, `src/components/Bibliothek.svelte` und `src/components/RepertoireZiel.svelte`.
@@ -127,7 +127,7 @@ Der Code dazu liegt in `src/lernen/bibliothek.svelte.ts`, `src/repertoire/kapite
 
 Ein eigener PGN-Parser (`src/repertoire/pgn.ts`) liest den ganzen Variantenbaum, Kommentare in geschweiften Klammern, Bewertungszeichen und Zugnummern. Lichess-Befehle wie Pfeile (`[%cal …]`) fallen weg. Illegale Züge werden mit ihrer Stelle gemeldet, nur die betroffene Variante fehlt dann. Kapitel mit eigener Startstellung (Aufgaben, Endspiele) werden übersprungen, weil eine Lernkarte die Linie ab der Grundstellung braucht.
 
-Import und Klauen bekommen den ganzen Reiter, das übrige Repertoire ist solange ausgeblendet. Vor dem Übernehmen zeigt eine Vorschau jedes Kapitel mit der Zahl seiner Linien und Karten. Die Farbe kommt aus dem `Orientation`-Kopf von Lichess und lässt sich je Kapitel ändern. Dabei gilt:
+Import und Übernehmen von Spielern bekommen den ganzen Reiter, das übrige Repertoire ist solange ausgeblendet. Vor dem Übernehmen zeigt eine Vorschau jedes Kapitel mit der Zahl seiner Linien und Karten. Die Farbe kommt aus dem `Orientation`-Kopf von Lichess und lässt sich je Kapitel ändern. Dabei gilt:
 
 - Jeder eigene Zug wird eine Karte, ein Kommentar dazu erscheint im Training als Erklärung.
 - Stehen in einer Stellung mehrere eigene Züge, gilt der erste, also meist der Zug der Hauptvariante.
@@ -141,7 +141,7 @@ Mit den Pfeiltasten geht man auf dem Brett Zug für Zug zurück (←) und vor (�
 
 Beim Vorgehen zählen der nächste Zug der gemerkten Linie und die Züge aus dem eigenen Repertoire. Im Reiter „Repertoire“ gilt die dort gezeigte Farbe, sonst beide. Gibt es zwei oder mehr Fortsetzungen, erscheint ein Fenster „Welcher Zug?“. Darin wählt man mit ↑ und ↓ und bestätigt mit Enter, mit → oder per Mausklick. Die Ziffern 1 bis 9 wählen direkt, Esc schließt das Fenster. Ist die Ansicht „Klauen“ mit einer Vorschau offen, zählen auch die geklauten Züge, so lässt sich das fremde Repertoire vor dem Übernehmen Zug für Zug durchgehen. Im Reiter „Explorer“ kommen dessen Züge mit ihrem Anteil dazu, die häufigsten zuerst. Das klappt auch in Stellungen, die nicht ab der Grundstellung entstanden sind. Gibt es dort vier oder mehr Fortsetzungen, erscheint kein Fenster, sondern → spielt gleich den meistgespielten Zug. Hat man zuvor Züge zurückgenommen, folgt → stattdessen der gemerkten Linie.
 
-Im Reiter „Repertoire“ wechseln ↑ und ↓ zwischen den Varianten des Baums: Von der Stellung aufwärts wird die nächste Abzweigung gesucht und dort der vorige oder nächste Zug genommen. Der aktuelle Zug im Baum bleibt dabei im Blick. Ist die Klau-Vorschau offen, gelten ↑ und ↓ für ihren Baum, und der Zug auf dem Brett ist dort markiert. Im Namensfeld der Klau-Ansicht und während des Ladens steuern die Pfeiltasten ebenfalls das Brett.
+Im Reiter „Repertoire“ wechseln ↑ und ↓ zwischen den Varianten des Baums: Von der Stellung aufwärts wird die nächste Abzweigung gesucht und dort der vorige oder nächste Zug genommen. Der aktuelle Zug im Baum bleibt dabei im Blick. Ist die Spieler-Vorschau offen, gelten ↑ und ↓ für ihren Baum, und der Zug auf dem Brett ist dort markiert. Im Namensfeld der Klau-Ansicht und während des Ladens steuern die Pfeiltasten ebenfalls das Brett.
 
 Der Knopf „Grundstellung“ vergisst die gemerkte Linie und beginnt frisch, die Taste Pos1 springt nur an den Anfang und behält sie.
 
@@ -157,21 +157,21 @@ Im Reiter „Partien“ legt „Auf dem Brett“ eine eigene Partie auf das Bret
 
 Links unter der Zugliste ordnet der Kasten „Eröffnungen“ die Linien nach ihren Lichess-Namen. Die Regel: Ändert sich nach einem Zug der Name, den Lichess der Stellung gibt, beginnt ein neues Blatt. Stellungen ohne eigenen Namen erben den Namen davor. Springt Lichess auf einen allgemeineren Namen zurück, etwa nach 3. d4 wieder auf „Sicilian Defense“, entsteht kein neues Blatt. Links stehen nur Namen. Ein Klick stellt die Linie aufs Brett und markiert ihren Zug rechts im Zugbaum.
 
-Ohne Klauen zeigt der Baum das eigene Repertoire, mit einem Schalter für Weiß und Schwarz. Beim Klauen zeigt er nur die Eröffnungen, die die Person gespielt hat, passend zu den Reglern der Vorschau. Im Training ist er nicht anklickbar.
+Sonst zeigt der Baum das eigene Repertoire, mit einem Schalter für Weiß und Schwarz. In der Spieler-Vorschau zeigt er nur die Eröffnungen, die die Person gespielt hat, passend zu den Reglern der Vorschau. Im Training ist er nicht anklickbar.
 
 Die Namen stammen aus der freien Eröffnungsliste von Lichess ([lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0). `scripts/eroeffnungen-erzeugen.mjs` macht daraus `src/daten/eroeffnungen.json` (Stellung → Name). Die App lädt diese Datei erst, wenn der Baum sie braucht.
 
 ## PGN-Export
 
-Ein Repertoire lässt sich als PGN-Datei herunterladen, für eine Lichess-Studie oder für ChessBase. Im Repertoire-Editor exportiert „↓ PGN“ die gewählte Farbe, in der Klau-Vorschau „↓ Als PGN“ das geklaute Repertoire. Jede Linie kommt in das Kapitel des Lichess-Namens, unter dem sie endet, wie im Eröffnungsbaum. Abzweigungen innerhalb eines Kapitels werden Varianten. Jedes Kapitel trägt Eröffnung, Kapitelname (`ChapterName`) und Brettausrichtung im Kopf, Kommentare der Lernkarten und des Klauens kommen mit. Eine Lichess-Studie fasst höchstens 64 Kapitel, darauf weist die Meldung nach dem Export hin.
+Ein Repertoire lässt sich als PGN-Datei herunterladen, für eine Lichess-Studie oder für ChessBase. Im Repertoire-Editor exportiert „↓ Als PGN-Datei“ die gewählte Farbe, in der Spieler-Vorschau „↓ Als PGN-Datei“ das geklaute Repertoire. Jede Linie kommt in das Kapitel des Lichess-Namens, unter dem sie endet, wie im Eröffnungsbaum. Abzweigungen innerhalb eines Kapitels werden Varianten. Jedes Kapitel trägt Eröffnung, Kapitelname (`ChapterName`) und Brettausrichtung im Kopf, Kommentare der Lernkarten und des Klauens kommen mit. Eine Lichess-Studie fasst höchstens 64 Kapitel, darauf weist die Meldung nach dem Export hin.
 
 ### Direkt an eine Lichess-Studie senden
 
-„→ Lichess-Studie“ in der Klau-Vorschau und „→ Studie“ im Repertoire-Editor schicken dieselben Kapitel direkt zu Lichess. Wahlweise entsteht eine neue Studie (Name und Sichtbarkeit frei, Standard privat) oder die Kapitel kommen in eine bestehende. Bei einer neuen Studie löscht Zugkraft danach das leere Startkapitel, das Lichess mitliefert. Mehr als 63 Kapitel verteilt Zugkraft auf mehrere Studien mit „(Teil 2)“ und so weiter. Dafür braucht die Anmeldung das Recht `study:write`. Wer sich früher nur mit `study:read` angemeldet hat, bekommt im Fenster den Knopf „Neu anmelden“. Lichess erlaubt 30 neue Studien am Tag.
+„→ Als Lichess-Studie“ in der Spieler-Vorschau und „→ Als Lichess-Studie“ im Repertoire-Editor schicken dieselben Kapitel direkt zu Lichess. Wahlweise entsteht eine neue Studie (Name und Sichtbarkeit frei, Standard privat) oder die Kapitel kommen in eine bestehende. Bei einer neuen Studie löscht Zugkraft danach das leere Startkapitel, das Lichess mitliefert. Mehr als 63 Kapitel verteilt Zugkraft auf mehrere Studien mit „(Teil 2)“ und so weiter. Dafür braucht die Anmeldung das Recht `study:write`. Wer sich früher nur mit `study:read` angemeldet hat, bekommt im Fenster den Knopf „Neu anmelden“. Lichess erlaubt 30 neue Studien am Tag.
 
-## Repertoire klauen
+## Repertoire von einem Spieler übernehmen
 
-Im Reiter „Repertoire“ öffnet der Knopf „Klauen“ eine Ansicht, mit der man das Repertoire einer anderen Person übernimmt. Man gibt ihren Lichess-Namen ein, wählt die Farbe, die Zeitkontrollen und wie viele Partien (100, 300 oder 1000) geladen werden. Zugkraft lädt die öffentlichen Partien und legt sie zu einem Zugbaum mit Statistik zusammen.
+Im Reiter „Repertoire“ öffnet der Knopf „Von Spieler übernehmen“ eine Ansicht, mit der man das Repertoire einer anderen Person übernimmt. Man gibt ihren Lichess-Namen ein, wählt die Farbe, die Zeitkontrollen und wie viele Partien (100, 300 oder 1000) geladen werden. Zugkraft lädt die öffentlichen Partien und legt sie zu einem Zugbaum mit Statistik zusammen.
 
 Danach wählt man den Einstieg, etwa „Schwarz gegen 1. e4“, und welcher Zug genommen wird, wenn die Person am Zug ist:
 

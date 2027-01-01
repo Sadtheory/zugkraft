@@ -9,6 +9,9 @@
   import { bibliothek } from '../lernen/bibliothek.svelte'
   import { sicherung } from '../lernen/sicherung.svelte'
 
+  /** Ohne Karten gibt es nichts zu sichern, dann bleibt nur das Einlesen */
+  let { knapp = false }: { knapp?: boolean } = $props()
+
   let dateiwahl = $state<HTMLInputElement | null>(null)
   let meldung = $state<{ text: string; art: 'gut' | 'schlecht' } | null>(null)
   let details = $state<string[]>([])
@@ -72,10 +75,14 @@
 </script>
 
 <section class="austausch">
+  {#if knapp}
+  <p class="leise">{t('Du nutzt Zugkraft schon auf einem anderen Gerät? Lies hier deine Sicherung ein.', 'Already using Zugkraft on another device? Load your backup here.')}</p>
+  {:else}
   <h3>{t('Sichern und übertragen', 'Back up and transfer')}</h3>
   <p class="leise">{t('Speichere deine Karten samt Lernstand als Datei und lies sie auf einem anderen Gerät oder in einem anderen Browser wieder ein.', 'Save your cards with their progress to a file and load them on another device or in another browser.')}</p>
+  {/if}
   <div class="knoepfe">
-    <button type="button" onclick={sichern} disabled={!kartei.karten.length}>↓ {t('Sicherung speichern', 'Save backup')}</button>
+    {#if !knapp}<button type="button" onclick={sichern}>↓ {t('Sicherung speichern', 'Save backup')}</button>{/if}
     <button type="button" onclick={() => dateiwahl?.click()} disabled={laeuft}>↑ {t('Sicherung einlesen', 'Load backup')}</button>
     <input bind:this={dateiwahl} type="file" accept="application/json,.json" onchange={dateiGewaehlt} hidden />
   </div>

@@ -12,7 +12,7 @@ test('Eigenes Repertoire als PGN mit einem Kapitel pro Eröffnung', async ({ pag
   await page.getByRole('button', { name: 'Repertoire', exact: true }).click()
 
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: '↓ PGN' }).click()
+  await page.getByRole('button', { name: '↓ Als PGN-Datei' }).click()
   const datei = await download
   // Vorhandene Karten landen im Repertoire „Eigene Linien“ für Weiß
   expect(datei.suggestedFilename()).toBe('zugkraft-eigene-linien-weiss.pgn')
@@ -29,14 +29,14 @@ test('Geklautes Repertoire als PGN', async ({ page }) => {
   ])
   await oeffnen(page)
   await page.getByRole('button', { name: 'Repertoire', exact: true }).click()
-  await page.getByRole('button', { name: 'Klauen' }).click()
+  await page.getByRole('button', { name: 'Von Spieler übernehmen' }).click()
   await page.getByPlaceholder('etwa DrNykterstein').fill('Testerin')
   await page.locator('form').getByRole('button', { name: 'Weiß', exact: true }).click()
   await page.getByRole('button', { name: 'Partien laden' }).click()
   await page.getByRole('slider').last().fill('1')
 
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: '↓ Als PGN' }).click()
+  await page.getByRole('button', { name: '↓ Als PGN-Datei' }).click()
   const datei = await download
   expect(datei.suggestedFilename()).toBe('zugkraft-repertoire-von-testerin-weiss.pgn')
   const text = readFileSync(await datei.path(), 'utf-8')

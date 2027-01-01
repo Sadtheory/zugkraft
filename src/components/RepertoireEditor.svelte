@@ -275,7 +275,7 @@
 </script>
 
 <section>
-  <!-- Import und Klauen bekommen den ganzen Reiter. Kapitel, Kennzahlen und Baum stören dabei nur. -->
+  <!-- Import und Übernehmen von Spielern bekommen den ganzen Reiter. Kapitel, Kennzahlen und Baum stören dabei nur. -->
   {#if importOffen}
     <div bind:this={importElement}><RepertoireImport schliessen={() => (importOffen = false)} nachOben={importZeigen} /></div>
   {:else if diebOffen}
@@ -372,10 +372,12 @@
       {/if}
     </p>
       <span class="knopfreihe">
-        <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title={t('Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen', 'Take over another person’s repertoire from their Lichess games')}>{t('Klauen', 'Steal')}</button>
+        <button type="button" class="importknopf" onclick={() => (diebOffen = true)} title={t('Repertoire einer anderen Person aus ihren Lichess-Partien übernehmen', 'Take over another person’s repertoire from their Lichess games')}>{t('Von Spieler übernehmen', 'Copy from a player')}</button>
         <button type="button" class="importknopf" onclick={importZeigen}>↥ {t('Importieren', 'Import')}</button>
-        <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ PGN</button>
-        <button type="button" class="importknopf" disabled={!baum.kinder.length} onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen} title={t('Direkt als Lichess-Studie anlegen, ein Kapitel pro Eröffnung', 'Create directly as a Lichess study, one chapter per opening')}>→ {t('Studie', 'Study')}</button>
+        {#if baum.kinder.length}
+        <button type="button" class="importknopf" onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ {t('Als PGN-Datei', 'As PGN file')}</button>
+        <button type="button" class="importknopf" onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen} title={t('Direkt als Lichess-Studie anlegen, ein Kapitel pro Eröffnung', 'Create directly as a Lichess study, one chapter per opening')}>→ {t('Als Lichess-Studie', 'As Lichess study')}</button>
+        {/if}
       </span>
   </div>
 
@@ -384,7 +386,8 @@
     <LichessStudie wurzel={() => ausRepertoireBaum(baum)} titel={titel()} {farbe} schliessen={() => (studieOffen = false)} />
   {/if}
 
-  <!-- Abgleich der Brett-Linie mit dem Repertoire -->
+  <!-- Abgleich der Brett-Linie mit dem Repertoire. Ganz ohne Repertoire und Züge reicht der Text darunter. -->
+  {#if rep || verlauf.length || meldung}
   <div class="status">
     {#if !vomStart}
       <p>{t('Diese Stellung stammt nicht aus einer Linie ab der Grundstellung. Klick auf einen Zug im Baum oder auf „Grundstellung“.', 'This position does not come from a line starting at the initial position. Click a move in the tree or “Start position”.')}</p>
@@ -444,6 +447,7 @@
     {/if}
     {#if meldung}<p class="meldung">{meldung}</p>{/if}
   </div>
+  {/if}
 
   {#if baum.kinder.length}
     <div class="baum" bind:this={baumElement}>

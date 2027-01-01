@@ -193,15 +193,12 @@
         {/if}
         <ul>
           {#each reps as r (r.id)}{@render repZeile(r)}{/each}
-          {#if !reps.length}<li class="leer">{t('Noch leer. Über ✎ bei einem Repertoire kannst du es hierher verschieben.', 'Still empty. Use ✎ on a repertoire to move it here.')}</li>{/if}
+          {#if !reps.length && bibliothek.repertoires.length}<li class="leer">{t('Noch leer. Über ✎ bei einem Repertoire kannst du es hierher verschieben.', 'Still empty. Use ✎ on a repertoire to move it here.')}</li>{/if}
         </ul>
       </li>
     {/each}
     {#each bibliothek.imOrdner(null) as r (r.id)}{@render repZeile(r)}{/each}
   </ul>
-  {#if !bibliothek.repertoires.length}
-    <p class="leer">{t('Noch kein Repertoire. Lege eins an oder übernimm eine Linie vom Brett.', 'No repertoire yet. Create one or add a line from the board.')}</p>
-  {/if}
 </section>
 
 <style>

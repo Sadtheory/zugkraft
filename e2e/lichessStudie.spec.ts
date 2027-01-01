@@ -26,12 +26,12 @@ async function studienNachstellen(page: Page, rechte: string) {
 async function klauVorschauOeffnen(page: Page) {
   await oeffnen(page)
   await page.getByRole('button', { name: 'Repertoire', exact: true }).click()
-  await page.getByRole('button', { name: 'Klauen' }).click()
+  await page.getByRole('button', { name: 'Von Spieler übernehmen' }).click()
   await page.getByPlaceholder('etwa DrNykterstein').fill('Testerin')
   await page.locator('form').getByRole('button', { name: 'Weiß', exact: true }).click()
   await page.getByRole('button', { name: 'Partien laden' }).click()
   await page.getByRole('slider').last().fill('1')
-  await page.getByRole('button', { name: '→ Lichess-Studie' }).click()
+  await page.getByRole('button', { name: '→ Als Lichess-Studie' }).click()
 }
 
 const PARTIEN = [partie('a1', 'e4 c5 Nf3 d6 d4 cxd4', 'white'), partie('a2', 'e4 e6 d4 d5 Nc3', 'white')]
