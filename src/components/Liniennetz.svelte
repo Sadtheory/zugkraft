@@ -256,9 +256,10 @@
   .halt.hier circle {
     fill: var(--akzent);
   }
-  .halt:focus-visible,
-  .mehr:focus-visible,
-  .falte:focus-visible {
+  /* Browser umranden SVG-Elemente auch nach einem Mausklick. Die Tastatur zeigt den Fokus am dickeren Rand. */
+  .halt:focus,
+  .mehr:focus,
+  .falte:focus {
     outline: none;
   }
   .halt:not(.fest):hover circle,

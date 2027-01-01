@@ -22,6 +22,9 @@ test('Repertoire als Netz: Halt anklicken, Eröffnung wählen, zur Liste wechsel
   await netz.getByRole('button', { name: '2. Nf3, fällig' }).first().click()
   await expect(zuege(page)).toHaveText(['e4', 'e5', 'Nf3'])
   await expect(netz.locator('.halt.hier')).toHaveAttribute('data-zug', 'e4 e5 Nf3')
+  // Nach dem Klick kein Rahmen vom Browser
+  await expect(netz.locator('.halt.hier')).toBeFocused()
+  await expect(netz.locator('.halt.hier')).toHaveCSS('outline-style', 'none')
 
   // Offene Spiele und Sizilianisch haben verschiedene Linienfarben
   const farben = await netz.locator('path').evaluateAll((p) => new Set(p.map((x) => getComputedStyle(x).stroke)).size)
