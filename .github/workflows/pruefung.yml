@@ -7,6 +7,10 @@ on:
   push:
     branches: [main]
 
+# Der Lauf liest nur, er darf am Repo nichts ändern
+permissions:
+  contents: read
+
 jobs:
   pruefen:
     runs-on: ubuntu-latest
