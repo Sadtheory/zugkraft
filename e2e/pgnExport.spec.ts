@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { kartenAus, kartenImportieren, lichessNachstellen, oeffnen, partie } from './hilfen'
+import { kartenAus, kartenImportieren, lichessNachstellen, menueOeffnen, oeffnen, partie } from './hilfen'
 
 test('Eigenes Repertoire als PGN mit einem Kapitel pro Eröffnung', async ({ page }) => {
   await lichessNachstellen(page)
@@ -12,6 +12,7 @@ test('Eigenes Repertoire als PGN mit einem Kapitel pro Eröffnung', async ({ pag
   await page.getByRole('button', { name: 'Repertoire', exact: true }).click()
 
   const download = page.waitForEvent('download')
+  await menueOeffnen(page)
   await page.getByRole('button', { name: '↓ Als PGN-Datei' }).click()
   const datei = await download
   // Vorhandene Karten landen im Repertoire „Eigene Linien“ für Weiß

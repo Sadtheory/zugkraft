@@ -14,14 +14,14 @@
   import { bibliothek } from '../lernen/bibliothek.svelte'
   import { istNeu, istSchwer, SCHWER_AB_VERGESSEN } from '../srs/scheduler'
   import { heuteDran, NEU_PRO_TAG_WAHL, tagesplan } from '../srs/tagesplan'
-  import type { Lernkarte } from '../repertoire/typen'
+  import type { Farbe, Lernkarte } from '../repertoire/typen'
   import Willkommen from './Willkommen.svelte'
   import { nurBeispiel } from '../lernen/beispiel'
   import { erinnerungNoetig, sicherung } from '../lernen/sicherung.svelte'
   import { exportieren } from '../lernen/austausch'
   import { SvelteSet } from 'svelte/reactivity'
   import Liniennetz from './Liniennetz.svelte'
-  import { baueBaum } from '../repertoire/baum'
+  import { baueBaum, type Knoten } from '../repertoire/baum'
 
   /** Was die App während einer Runde direkt am Brett zeigt, damit man am Handy nicht scrollen muss */
   export interface BrettAnzeige {
@@ -201,6 +201,27 @@
   }
   let rundenFehler = $state<RundenFehler[]>([])
 
+  /** Abgefragte Linien der Runde je Farbe, die falschen Züge darin. Farben ohne Fehler bleiben weg. */
+  let rundenNetze = $state.raw<{ farbe: Farbe; wurzel: Knoten; fehler: Set<string> }[]>([])
+
+  function netzeSammeln(): typeof rundenNetze {
+    const karten = [...new Map((sitzung?.verlauf ?? []).map((a) => [a.karte.id, a.karte])).values()]
+    return (['white', 'black'] as const)
+      .map((farbe) => ({
+        farbe,
+        wurzel: baueBaum(karten, farbe),
+        fehler: new Set(rundenFehler.filter((f) => f.karte.farbe === farbe).map((f) => [...f.karte.linie, f.karte.san].join(' '))),
+      }))
+      .filter((n) => n.fehler.size)
+  }
+
+  /** Ein falscher Halt zeigt die Frage mit der Lösung, jeder andere nur seine Stellung */
+  function haltZeigen(pfad: string[], farbe: Farbe) {
+    const f = rundenFehler.find((r) => r.karte.farbe === farbe && [...r.karte.linie, r.karte.san].join(' ') === pfad.join(' '))
+    if (f) fehlerZeigen(f)
+    else brett?.setzeLinie(pfad, farbe)
+  }
+
   function fehlerSammeln(): RundenFehler[] {
     const nachKarte = new Map<string, RundenFehler>()
     for (const a of sitzung?.verlauf ?? []) {
@@ -230,6 +251,7 @@
     ansicht = 0
     if (!karte || !brett) {
       rundenFehler = fehlerSammeln()
+      rundenNetze = netzeSammeln()
       phase = 'fertig'
       brett?.sperren(false)
       return
@@ -598,6 +620,10 @@
         {#if rundenFehler.length}
           <div class="rundenfehler">
             <h3>{t('Das hattest du falsch', 'What you got wrong')}</h3>
+            {#each rundenNetze as n (n.farbe)}
+              {#if rundenNetze.length > 1}<p class="netzfarbe">{t(`Mit ${farbeText(n.farbe)}`, `As ${farbeText(n.farbe)}`)}</p>{/if}
+              <Liniennetz wurzel={n.wurzel} jetzt={kartei.jetzt} fehler={n.fehler} waehlen={(pfad) => haltZeigen(pfad, n.farbe)} />
+            {/each}
             <ul>
               {#each rundenFehler as f (f.karte.id)}
                 <li>

@@ -2,7 +2,7 @@
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.6 (Anthropic)
 
 import { expect, test, type Page } from '@playwright/test'
-import { kartenAus, kartenImportieren, lichessNachstellen, oeffnen, partie, trainingsReiter } from './hilfen'
+import { kartenAus, kartenImportieren, lichessNachstellen, menueOeffnen, oeffnen, partie, trainingsReiter } from './hilfen'
 
 const waehle = (page: Page, name: string) => page.getByRole('group', { name: 'Farbwelt' }).getByRole('button', { name }).click()
 
@@ -84,6 +84,8 @@ for (const name of ['Petrol', 'Nachtblau', 'Nebel']) {
     await nav.getByRole('button', { name: 'Repertoire' }).click()
     await page.locator('.repwahl').click()
     await expect(page.getByRole('region', { name: 'Bibliothek' })).toBeVisible()
+    expect.soft(await schwacheTexte(page)).toEqual([])
+    await menueOeffnen(page)
     expect.soft(await schwacheTexte(page)).toEqual([])
     await page.getByRole('button', { name: '↥ Importieren' }).click()
     expect.soft(await schwacheTexte(page)).toEqual([])
