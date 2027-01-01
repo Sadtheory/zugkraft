@@ -525,6 +525,9 @@
     background: var(--akzent-dunkel);
     color: var(--text);
   }
+  .kapitel.aktiv .anzahl {
+    color: inherit;
+  }
   .kapitel.neu {
     border-style: dashed;
     color: var(--text-leise);
@@ -635,7 +638,7 @@
     margin: 0;
   }
   .warnung {
-    color: #fbbf24;
+    color: var(--warnung);
   }
   .knoepfe {
     display: flex;
@@ -652,7 +655,7 @@
   }
   .gefahr:hover:not(:disabled) {
     background: var(--schlecht-flaeche);
-    border-color: rgba(248, 113, 113, 0.4);
+    border-color: color-mix(in srgb, var(--schlecht) 40%, transparent);
   }
   .meldung {
     margin-top: 0.6rem !important;

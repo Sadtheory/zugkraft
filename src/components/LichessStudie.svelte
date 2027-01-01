@@ -152,7 +152,7 @@
     padding: 0.9rem 1rem;
     border: 1px solid var(--rand);
     border-radius: var(--radius, 10px);
-    background: rgba(255, 255, 255, 0.02);
+    background: color-mix(in srgb, var(--text) 3%, transparent);
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
@@ -185,10 +185,10 @@
     font-size: var(--schrift-neben);
   }
   .gut {
-    color: #6fd39b;
+    color: var(--gut);
   }
   .schlecht {
-    color: #f87171;
+    color: var(--schlecht);
   }
   .wahl {
     display: flex;
@@ -218,7 +218,7 @@
     font-size: var(--schrift-text);
   }
   .links a {
-    color: #9db3ff;
+    color: var(--akzent);
   }
   .primaer {
     align-self: flex-start;

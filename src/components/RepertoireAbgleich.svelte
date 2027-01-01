@@ -502,7 +502,7 @@
     background: var(--schlecht);
   }
   .punkt.warn {
-    background: #fbbf24;
+    background: var(--warnung);
   }
   .rot {
     color: var(--schlecht);
@@ -646,7 +646,7 @@
     color: var(--schlecht);
   }
   .marke.warn {
-    color: #fbbf24;
+    color: var(--warnung);
   }
   .marke.leise {
     color: var(--text-sehr-leise);

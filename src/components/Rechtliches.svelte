@@ -92,7 +92,7 @@
       <ul>
         <li><b>IndexedDB:</b> cards with their progress, repertoires, folders and chapters.</li>
         <li>
-          <b>localStorage:</b> the Lichess access token after sign-in, the last chosen repertoire, the training range,
+          <b>localStorage:</b> the Lichess access token after sign-in, the last chosen repertoire, the color theme, the training range,
           whether Stockfish is on, the chosen language, whether the welcome hint is closed, when you last saved a
           backup or postponed the reminder, from which move deviations count and which deviations you marked as on
           purpose.
@@ -161,7 +161,7 @@
       <ul>
         <li><b>IndexedDB:</b> Lernkarten mit Lernstand, Repertoires, Ordner und Kapitel.</li>
         <li>
-          <b>localStorage:</b> der Zugangsschlüssel von Lichess nach der Anmeldung, das zuletzt gewählte Repertoire, der
+          <b>localStorage:</b> der Zugangsschlüssel von Lichess nach der Anmeldung, das zuletzt gewählte Repertoire, die Farbwelt, der
           Trainingsbereich, ob Stockfish an ist, die gewählte Sprache, ob der Einstiegshinweis geschlossen ist, wann
           du zuletzt eine Sicherung gespeichert oder die Erinnerung verschoben hast, ab welchem Zug Abweichungen zählen
           und welche Abweichungen du als Absicht markiert hast.

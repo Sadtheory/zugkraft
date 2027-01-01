@@ -10,7 +10,7 @@
 const SEITE = 'zugkraft-seite-v1'
 const DATEIEN = 'zugkraft-dateien-v1'
 const HOECHSTENS = 60
-const GRUNDAUSSTATTUNG = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png']
+const GRUNDAUSSTATTUNG = ['/', '/farbwelt.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png']
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

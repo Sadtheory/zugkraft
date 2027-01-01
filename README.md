@@ -197,10 +197,17 @@ Unter dem Brett schaltet ein Regler **Stockfish 19** ein und aus. Die Engine lä
 
 Genutzt wird die Variante „lite single-threaded“ aus Stockfish.js (etwa 1,8 MB). Sie braucht keine besonderen Server-Header und läuft in jedem aktuellen Browser, auch auf dem Handy. Sie ist schwächer als die volle Engine mit ihrem 94-MB-Netz, aber immer noch weit stärker als jeder Mensch. Die Engine-Dateien liegen unverändert in `public/engine/`, Herkunft, Prüfsummen und Lizenz stehen dort in `HERKUNFT.md` und `COPYING.txt`. Der Code dazu liegt in `src/engine/stockfish.svelte.ts`, `src/components/EngineRegler.svelte` und `src/components/EngineAnzeige.svelte`.
 
+## Farbwelten
+
+Drei Farbwelten stehen zur Wahl: Petrol (Standard), Nachtblau (das ursprüngliche Aussehen) und Nebel (gedämpft hell). Die Knöpfe sind oben rechts in der Kopfzeile, am Handy in der Fußzeile. Die Wahl merkt sich der Browser.
+
+Die Farben stehen in `src/style.css`, umgeschaltet wird in `src/farbwelt.svelte.ts`. `public/farbwelt.js` setzt die Wahl schon vor dem ersten Zeichnen. Neue Styles nutzen die Variablen statt fester Farben. `e2e/farbwelt.spec.ts` misst den Kontrast in allen dreien.
+
 ## Sprache
 
 Die Oberfläche ist auf Deutsch. Oben rechts in der Kopfzeile stellt der Schalter „DE | EN“ auf Englisch um, ohne Neuladen. Die Wahl merkt sich der Browser.
 
+  farbwelt.svelte.ts      Farbwelten Petrol, Nachtblau und Nebel
 - Jeder Text steht direkt im Code als Paar `t('Deutsch', 'English')` aus `src/sprache/sprache.svelte.ts`. Svelte zeichnet bei einem Wechsel alles neu.
 - Gespeicherte Daten bleiben unverändert. Feste Namen wie die Ordner „Weiß“ und „Schwarz“ oder „Eigene Linien“ werden nur in der Anzeige übersetzt.
 - Was Zugkraft beim Anlegen selbst benennt, etwa ein neues Repertoire, bekommt den Namen in der gerade gewählten Sprache.

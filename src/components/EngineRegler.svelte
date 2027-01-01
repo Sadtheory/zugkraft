@@ -59,7 +59,7 @@
   }
   input:checked + .schiene .knopf {
     transform: translateX(14px);
-    background: #0d0f14;
+    background: var(--auf-akzent);
   }
   input:focus-visible + .schiene {
     outline: 2px solid var(--akzent);
