@@ -1,4 +1,5 @@
-# Prüft jeden Pull Request und jeden Stand von main: Typen, Build, Logiktests und Browsertests
+# Prüft jeden Pull Request und jeden Stand von main: Typen, Build, Logiktests und Browsertests.
+# Nur ein Stand von main, der alles besteht, geht danach zu GitHub Pages.
 # KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 name: Prüfung
 
@@ -7,7 +8,7 @@ on:
   push:
     branches: [main]
 
-# Der Lauf liest nur, er darf am Repo nichts ändern
+# Der Lauf liest nur, allein der Schritt zu GitHub Pages darf mehr
 permissions:
   contents: read
 
@@ -40,3 +41,26 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      - name: Seite für GitHub Pages bereitlegen
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: dist
+
+  bereitstellen:
+    needs: pruefen
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    concurrency:
+      group: pages
+    steps:
+      - name: Bei GitHub Pages bereitstellen
+        id: seite
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

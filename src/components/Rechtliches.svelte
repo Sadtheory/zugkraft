@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import { ALTE_SEITE } from '../umzug'
   import { ANGABEN, QUELLCODE } from '../rechtliches/angaben'
   import { sprache, t } from '../sprache/sprache.svelte'
   import chessjsLizenz from '../../node_modules/chess.js/LICENSE?raw'
@@ -77,6 +78,7 @@
         {@render mail()}.
       </p>
 
+      {#if ALTE_SEITE}
       <h2>Hosting at Railway</h2>
       <p>
         The site is hosted by Railway Corporation in the USA. When you open it, the server stores technically necessary
@@ -86,6 +88,16 @@
         agreement with Railway. More in
         <a href="https://railway.com/legal/privacy" target="_blank" rel="noopener">Railway's privacy policy</a>.
       </p>
+      {:else}
+      <h2>Hosting at GitHub Pages</h2>
+      <p>
+        The site is hosted by GitHub Pages. The provider is GitHub, Inc. in the USA, in the EU GitHub B.V. in the
+        Netherlands. GitHub logs your IP address for security when you visit. This serves the secure operation of the
+        site. The legal basis is Art. 6(1)(f) GDPR. The data may be transferred to the USA. GitHub is certified under the
+        EU-U.S. Data Privacy Framework and also relies on the EU Commission's standard contractual clauses. More in
+        <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub's privacy statement</a>.
+      </p>
+      {/if}
 
       <h2>Storage in your browser</h2>
       <p>Zugkraft only stores what it needs to work, and only on your device:</p>
@@ -146,6 +158,7 @@
         {@render mail()}.
       </p>
 
+      {#if ALTE_SEITE}
       <h2>Hosting bei Railway</h2>
       <p>
         Die Seite liegt bei der Railway Corporation in den USA. Beim Aufruf speichert der Server
@@ -155,6 +168,17 @@
         EU-Kommission im Auftragsverarbeitungsvertrag mit Railway. Mehr steht in der
         <a href="https://railway.com/legal/privacy" target="_blank" rel="noopener">Datenschutzerklärung von Railway</a>.
       </p>
+      {:else}
+      <h2>Hosting bei GitHub Pages</h2>
+      <p>
+        Die Seite liegt bei GitHub Pages. Anbieter ist GitHub, Inc. in den USA, in der EU die GitHub B.V. in den
+        Niederlanden. GitHub speichert beim Aufruf deine IP-Adresse aus Sicherheitsgründen. Das dient dem sicheren Betrieb
+        der Seite. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Die Daten können in die USA übermittelt werden. GitHub
+        ist nach dem EU-US Data Privacy Framework zertifiziert und stützt sich außerdem auf die Standardvertragsklauseln
+        der EU-Kommission. Mehr steht in der
+        <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">Datenschutzerklärung von GitHub</a>.
+      </p>
+      {/if}
 
       <h2>Speicherung in deinem Browser</h2>
       <p>Zugkraft speichert nur, was es zum Funktionieren braucht, und zwar nur auf deinem Gerät:</p>
@@ -208,7 +232,7 @@
       <p>
         Zugkraft is free software under the GNU General Public License version 3 or later. The full source code is on
         <a href={QUELLCODE} target="_blank" rel="noopener">GitHub</a>, the license text
-        <a href="/engine/COPYING.txt" target="_blank" rel="noopener">here</a>.
+        <a href="./engine/COPYING.txt" target="_blank" rel="noopener">here</a>.
       </p>
       <p>
         Zugkraft is a private project. It uses the public API of
@@ -254,7 +278,7 @@
       <p>
         Zugkraft ist freie Software unter der GNU General Public License Version 3 oder neuer. Den vollständigen
         Quellcode gibt es auf <a href={QUELLCODE} target="_blank" rel="noopener">GitHub</a>, den Lizenztext
-        <a href="/engine/COPYING.txt" target="_blank" rel="noopener">hier</a>.
+        <a href="./engine/COPYING.txt" target="_blank" rel="noopener">hier</a>.
       </p>
       <p>
         Zugkraft ist ein privates Projekt. Es nutzt die öffentliche Schnittstelle von

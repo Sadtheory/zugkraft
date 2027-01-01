@@ -76,7 +76,7 @@
 
 <section class="austausch">
   {#if knapp}
-  <p class="leise">{t('Du nutzt Zugkraft schon auf einem anderen Gerät? Lies hier deine Sicherung ein.', 'Already using Zugkraft on another device? Load your backup here.')}</p>
+  <p class="leise">{t('Du nutzt Zugkraft schon auf einem anderen Gerät oder unter der alten Adresse? Lies hier deine Sicherung ein.', 'Already using Zugkraft on another device or at the old address? Load your backup here.')}</p>
   {:else}
   <h3>{t('Sichern und übertragen', 'Back up and transfer')}</h3>
   <p class="leise">{t('Speichere deine Karten samt Lernstand als Datei und lies sie auf einem anderen Gerät oder in einem anderen Browser wieder ein.', 'Save your cards with their progress to a file and load them on another device or in another browser.')}</p>

@@ -28,6 +28,8 @@
   import { bibliothek } from './lernen/bibliothek.svelte'
   import { kartenAusLinie } from './repertoire/karten'
   import Willkommen from './components/Willkommen.svelte'
+  import Umzug from './components/Umzug.svelte'
+  import { ALTE_SEITE } from './umzug'
   import { beispielAnlegen } from './lernen/beispiel'
   import { sicherung } from './lernen/sicherung.svelte'
   import { installation } from './pwa/installation.svelte'
@@ -406,6 +408,7 @@
   {#if anmeldung.fehler}
     <p class="banner">{anmeldung.fehler}</p>
   {/if}
+  {#if ALTE_SEITE && !trainingLaeuft}<Umzug />{/if}
 
   <main class="buehne" class:trainiert={trainingLaeuft}>
     <aside class="links">
