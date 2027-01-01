@@ -1,9 +1,9 @@
 // Export und Import der Lernkarten als JSON-Datei, etwa für ein anderes Gerät
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
-import { Chess } from 'chess.js'
 import type { Card } from 'ts-fsrs'
 import { t } from '../sprache/sprache.svelte'
+import { fenNach, GRUNDSTELLUNG } from './namensbaum'
 import { kartenId, kurzeFen, type Farbe, type Kartenquelle, type Lernkarte, type Mappe, type Repertoire } from '../repertoire/typen'
 
 const FORMAT = 'zugkraft-lernkarten'
@@ -94,24 +94,35 @@ function pruefeKarte(roh: unknown): Lernkarte | string {
   if (!istObjekt(fsrs)) return t('Lernstand fehlt', 'progress missing')
 
   // Linie nachspielen und prüfen, ob die richtige Farbe am Zug ist und der Zug legal ist
-  const brett = new Chess()
-  try {
-    for (const z of linie as string[]) brett.move(z)
-  } catch {
+  // Karten eines Repertoires teilen sich viele Züge, fenNach rechnet jeden davon nur einmal
+  let fen: string | null = GRUNDSTELLUNG
+  for (const z of linie as string[]) fen = fen && fenNach(fen, z)
+  if (!fen) {
     return t(`Linie ${(linie as string[]).join(' ')} ist nicht legal`, `line ${(linie as string[]).join(' ')} is not legal`)
   }
-  if ((brett.turn() === 'w' ? 'white' : 'black') !== farbe) return t('falsche Farbe am Zug', 'wrong side to move')
-  const stellung = kurzeFen(brett.fen())
-  try {
-    brett.move(san)
-  } catch {
+  if ((fen.split(' ')[1] === 'w' ? 'white' : 'black') !== farbe) return t('falsche Farbe am Zug', 'wrong side to move')
+  const stellung = kurzeFen(fen)
+  if (!fenNach(fen, san)) {
     return t(`Zug ${san} ist in dieser Stellung nicht legal`, `move ${san} is not legal in this position`)
   }
 
   const due = datum(fsrs.due)
   if (!due) return t('Fälligkeitsdatum fehlt', 'due date missing')
   const lastReview = fsrs.last_review == null ? undefined : (datum(fsrs.last_review) ?? undefined)
-  if (typeof fsrs.state !== 'number' || typeof fsrs.reps !== 'number') return t('Lernstand unvollständig', 'progress incomplete')
+  // Nur bekannte Felder mit echten Zahlen übernehmen, eine kaputte Datei soll den Lernplan nicht verderben
+  const zahl = (w: unknown): number => (typeof w === 'number' && Number.isFinite(w) && w >= 0 ? w : 0)
+  if (![0, 1, 2, 3].includes(fsrs.state as number) || typeof fsrs.reps !== 'number') return t('Lernstand unvollständig', 'progress incomplete')
+  const geprueft: Card = {
+    due,
+    stability: zahl(fsrs.stability),
+    difficulty: zahl(fsrs.difficulty),
+    elapsed_days: zahl(fsrs.elapsed_days),
+    scheduled_days: zahl(fsrs.scheduled_days),
+    reps: zahl(fsrs.reps),
+    lapses: zahl(fsrs.lapses),
+    state: fsrs.state as Card['state'],
+    last_review: lastReview,
+  }
 
   return {
     id: kartenId(farbe as Farbe, stellung, san),
@@ -123,7 +134,7 @@ function pruefeKarte(roh: unknown): Lernkarte | string {
     quelle: QUELLEN.includes(quelle as Kartenquelle) ? (quelle as Kartenquelle) : 'brett',
     eroeffnung: typeof eroeffnung === 'string' ? eroeffnung : undefined,
     kommentar: typeof kommentar === 'string' ? kommentar : undefined,
-    fsrs: { ...(fsrs as unknown as Card), due, last_review: lastReview },
+    fsrs: geprueft,
   }
 }
 
