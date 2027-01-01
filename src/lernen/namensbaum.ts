@@ -33,7 +33,7 @@ export interface Namensknoten {
 
 let geladen: Promise<Namensliste> | null = null
 
-const GRUNDSTELLUNG = new Chess().fen()
+export const GRUNDSTELLUNG = new Chess().fen()
 const brett = new Chess()
 
 /**
@@ -46,7 +46,7 @@ const zugSpeicher = new Map<string, string>()
 const MAX_ZUEGE = 200_000
 
 /** Die volle FEN nach dem Zug, oder null, wenn der Zug in der Stellung nicht geht */
-function fenNach(fen: string, san: string): string | null {
+export function fenNach(fen: string, san: string): string | null {
   const schluessel = `${fen}|${san}`
   let ergebnis = zugSpeicher.get(schluessel)
   if (ergebnis === undefined) {

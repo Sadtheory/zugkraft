@@ -31,11 +31,6 @@ export interface Ordner {
 /** Die Züge einer Karte samt Antwort */
 const weg = (k: Lernkarte) => [...k.linie, k.san]
 
-/** Ist a der Anfang von b? */
-function istAnfang(a: string[], b: string[]): boolean {
-  return a.length <= b.length && a.every((san, i) => b[i] === san)
-}
-
 /** Schreibt Züge ab einem Halbzug lesbar, etwa "2. Nf3 Nc6" oder "1... e5 2. Nf3" */
 function zuegeText(zuege: string[], ab: number): string {
   return zuege
@@ -58,34 +53,60 @@ function lichessName(name: string | undefined): string | null {
   return name.includes(':') || EROEFFNUNGSWORT.test(name) ? name : null
 }
 
-/** Eröffnung und Variante einer Karte */
-function einordnen(karte: Lernkarte, alle: Lernkarte[]): [string, string] {
-  let name = lichessName(karte.eroeffnung)
-  if (!name) {
-    // Von der tiefsten benannten Karte derselben Linie erben
-    const eigenerWeg = weg(karte)
-    let bester = -1
-    for (const k of alle) {
-      const n = lichessName(k.eroeffnung)
-      if (!n || k.farbe !== karte.farbe) continue
-      const w = weg(k)
-      if ((istAnfang(w, eigenerWeg) || istAnfang(eigenerWeg, w)) && w.length > bester) {
-        bester = w.length
-        name = n
-      }
+/** Nachschlagewerk über alle Karten einer Farbe, Schlüssel ist jeweils eine Zugfolge ab der Grundstellung */
+interface Verzeichnis {
+  /** Name der Karte, die genau diese Züge hat */
+  name: Map<string, string>
+  /** Name der tiefsten benannten Karte, die mit diesen Zügen beginnt */
+  tiefsterName: Map<string, { laenge: number; name: string }>
+}
+
+/** Alle Anfänge einer Zugfolge als Schlüssel, der kürzeste zuerst */
+function anfaenge(zuege: string[]): string[] {
+  let bisher = ''
+  return zuege.map((san) => (bisher += `${san} `))
+}
+
+/**
+ * Trägt jede Karte einmal unter allen Anfängen ihrer Linie ein. Danach genügt pro Karte
+ * ein Nachschlagen. Jede mit jeder zu vergleichen dauert bei 1500 Karten zu lange.
+ */
+function verzeichnis(alle: Lernkarte[]): Verzeichnis {
+  const v: Verzeichnis = { name: new Map(), tiefsterName: new Map() }
+  for (const k of alle) {
+    const w = weg(k)
+    const name = lichessName(k.eroeffnung)
+    const schluessel = anfaenge(w)
+    for (const s of schluessel) {
+      if (name && w.length > (v.tiefsterName.get(s)?.laenge ?? 0)) v.tiefsterName.set(s, { laenge: w.length, name })
     }
+    const ganz = schluessel[schluessel.length - 1]
+    if (name && !v.name.has(ganz)) v.name.set(ganz, name)
+  }
+  return v
+}
+
+/** Eröffnung und Variante einer Karte */
+function einordnen(karte: Lernkarte, alle: Lernkarte[], v: Verzeichnis): [string, string] {
+  let name = lichessName(karte.eroeffnung)
+  const schluessel = anfaenge(weg(karte))
+  const ganz = schluessel[schluessel.length - 1]
+  if (!name) {
+    // Von der tiefsten benannten Karte derselben Linie erben: erst dahinter suchen, dann davor
+    name = v.tiefsterName.get(ganz)?.name ?? null
+    for (let i = schluessel.length - 1; i >= 0 && !name; i--) name = v.name.get(schluessel[i]) ?? null
   }
   if (name) {
     const [eroeffnung, ...rest] = name.split(':')
     return [eroeffnung.trim(), rest.join(':').trim() || t('Hauptlinie', 'Main line')]
   }
   // Ohne Namen: der erste Zug ist die Eröffnung, die nächsten zwei die Variante.
-  // Maßgeblich ist die längste Linie, die diese Karte fortsetzt, damit frühe Karten
-  // im selben Ordner landen wie die späteren ihrer Variante.
+  // Frühe Karten haben noch keine drei Züge. Sie folgen der ersten Linie, die sie
+  // fortsetzt, und landen so im selben Ordner wie die späteren Karten dieser Variante.
   let w = weg(karte)
-  for (const k of alle) {
-    const kw = weg(k)
-    if (k.farbe === karte.farbe && kw.length > w.length && istAnfang(w, kw)) w = kw
+  for (let i = 0; i < alle.length && w.length < 3; i++) {
+    const kw = weg(alle[i])
+    if (kw.length > w.length && w.every((san, j) => kw[j] === san)) w = kw
   }
   const eroeffnung = zuegeText(w.slice(0, 1), 0)
   const variante = w.length > 1 ? zuegeText(w.slice(1, 3), 1) : t('Erster Zug', 'First move')
@@ -106,8 +127,9 @@ export function kartenOrdner(karten: Lernkarte[]): Ordner[] {
       karten: eigene,
       unterordner: [],
     }
+    const nachschlagen = verzeichnis(eigene)
     for (const karte of eigene) {
-      const [eroeffnung, variante] = einordnen(karte, eigene)
+      const [eroeffnung, variante] = einordnen(karte, eigene, nachschlagen)
       let e = farbOrdner.unterordner.find((o) => o.name === eroeffnung)
       if (!e) {
         e = { schluessel: `${farbe}|${eroeffnung}`, name: eroeffnung, ebene: 'eroeffnung', karten: [], unterordner: [] }

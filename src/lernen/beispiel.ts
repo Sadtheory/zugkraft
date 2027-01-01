@@ -4,10 +4,9 @@
 // Neue Nutzer sollen das Training sofort sehen können, ohne erst eine Linie zu
 // spielen. Das Beispiel ist ein eigenes Repertoire und lässt sich mit × wieder löschen.
 
-import { bibliothek } from './bibliothek.svelte'
+import { kartei } from './kartei.svelte'
+import { BEISPIELNAME, bibliothek } from './bibliothek.svelte'
 import { kartenAusLinie } from '../repertoire/karten'
-
-export const BEISPIELNAME = 'Beispiel: Italienisch'
 
 /** Drei kurze Linien, zusammen sieben Lernkarten für Weiß */
 const LINIEN = [
@@ -16,15 +15,16 @@ const LINIEN = [
   ['e4', 'e5', 'Nf3', 'd6', 'd4'],
 ]
 
-/** true, solange das Beispiel-Repertoire existiert */
-export function beispielDa(): boolean {
-  return bibliothek.repertoires.some((r) => r.name === BEISPIELNAME)
+/** true, wenn es nur Karten aus dem Beispiel gibt, also noch nichts Eigenes */
+export function nurBeispiel(): boolean {
+  const rep = bibliothek.repertoires.find((r) => r.name === BEISPIELNAME)
+  return !!rep && kartei.karten.length > 0 && kartei.karten.every((k) => rep.kartenIds.includes(k.id))
 }
 
-/** Legt das Beispiel-Repertoire im Ordner "Weiß" an und gibt die Zahl der Karten zurück */
-export async function beispielAnlegen(): Promise<number> {
-  if (beispielDa()) return 0
-  const rep = await bibliothek.anlegen(BEISPIELNAME, 'white', bibliothek.farbOrdner('white')?.id ?? null)
-  const { neu, vorhanden } = await bibliothek.linienAufnehmen(rep.id, LINIEN.flatMap((l) => kartenAusLinie(l, 'white', 'Italian Game')))
-  return neu + vorhanden
+/** Legt das Beispiel-Repertoire im Ordner "Weiß" an oder füllt ein vorhandenes wieder auf */
+export async function beispielAnlegen(): Promise<void> {
+  const rep =
+    bibliothek.repertoires.find((r) => r.name === BEISPIELNAME) ??
+    (await bibliothek.anlegen(BEISPIELNAME, 'white', bibliothek.farbOrdner('white')?.id ?? null))
+  await bibliothek.linienAufnehmen(rep.id, LINIEN.flatMap((l) => kartenAusLinie(l, 'white', 'Italian Game')))
 }

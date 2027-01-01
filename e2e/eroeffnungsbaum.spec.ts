@@ -32,7 +32,7 @@ test('Beim Klauen stehen nur die gespielten Eröffnungen im Baum', async ({ page
   ])
   await oeffnen(page)
   await page.getByRole('button', { name: 'Repertoire', exact: true }).click()
-  await page.getByRole('button', { name: 'Klauen' }).click()
+  await page.getByRole('button', { name: 'Von Spieler übernehmen' }).click()
   await page.getByPlaceholder('etwa DrNykterstein').fill('Testerin')
   await page.locator('form').getByRole('button', { name: 'Weiß', exact: true }).click()
   await page.getByRole('button', { name: 'Partien laden' }).click()

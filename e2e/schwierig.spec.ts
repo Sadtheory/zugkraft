@@ -1,11 +1,21 @@
 // Schwierige Karten: oft vergessene Züge markieren und gezielt üben, Kopfzeile am Handy
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { kartenAus, kartenImportieren, oeffnen, warteAufFrage, ziehe } from './hilfen'
 
 const morgen = new Date(Date.now() + 86_400_000)
 const linie = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']
+
+/** Klappt alle Ordner auf, ihr Inhalt entsteht erst dabei */
+async function allesAufklappen(page: Page) {
+  const zu = page.locator('details.ordner:not([open]) > summary:visible')
+  await expect(async () => {
+    if (await zu.count()) await zu.first().click({ position: { x: 8, y: 8 } })
+    await expect(page.locator('.kartenliste').first()).toBeVisible({ timeout: 200 })
+    await expect(zu).toHaveCount(0, { timeout: 200 })
+  }).toPass({ timeout: 10_000 })
+}
 
 test('Oft vergessene Karten sind markiert und lassen sich gezielt üben', async ({ page }) => {
   await oeffnen(page)
@@ -17,6 +27,7 @@ test('Oft vergessene Karten sind markiert und lassen sich gezielt üben', async 
   await expect(hinweis).toContainText('1 schwierige Karte')
   await expect(hinweis).toContainText('Diese Züge hast du schon mindestens 3-mal vergessen.')
   await expect(page.locator('.ordner.mappe > summary .anzahl .schwer')).toHaveText('⚑ 1')
+  await allesAufklappen(page)
   await expect(page.locator('.kartenliste .schwer')).toHaveText('⚑ 3×')
   await expect(page.locator('.kartenliste .schwer')).toHaveCount(1)
 
@@ -31,6 +42,7 @@ test('Oft vergessene Karten sind markiert und lassen sich gezielt üben', async 
 test('Ohne oft vergessene Karten bleibt der Hinweis weg', async ({ page }) => {
   await oeffnen(page)
   await kartenImportieren(page, kartenAus(linie, 'white', { gelernt: true, vergessen: 2 }))
+  await allesAufklappen(page)
   await expect(page.locator('.schwierige')).toHaveCount(0)
   await expect(page.locator('.kartenliste .schwer')).toHaveCount(0)
 })

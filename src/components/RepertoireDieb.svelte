@@ -242,7 +242,7 @@
 
 <section class="dieb">
   <div class="kopf">
-    <h3>{t('Repertoire klauen', 'Steal a repertoire')}</h3>
+    <h3>{t('Repertoire von einem Spieler übernehmen', 'Copy a repertoire from a player')}</h3>
     <button type="button" class="schliessen" onclick={schliessen} aria-label={t('Schließen', 'Close')}>×</button>
   </div>
 
@@ -250,7 +250,7 @@
     <p class="meldung gut">{ergebnis}</p>
     <div class="knoepfe">
       <button type="button" class="primaer" onclick={schliessen}>{t('Zum Repertoire', 'Go to repertoire')}</button>
-      <button type="button" onclick={zurueck}>{t('Noch jemanden beklauen', 'Steal from someone else')}</button>
+      <button type="button" onclick={zurueck}>{t('Von noch jemandem übernehmen', 'Copy from someone else')}</button>
     </div>
   {:else if baum && beute && karten && vorschau}
     <p class="leise">
@@ -339,8 +339,8 @@
       <button type="button" class="primaer" disabled={!vorschau.neu.length && !vorschau.vorhanden} onclick={uebernehmen}>
         {t(`${vorschau.neu.length} ${vorschau.neu.length === 1 ? 'Karte' : 'Karten'} übernehmen`, `Add ${mehrzahl(vorschau.neu.length, '', '', 'card', 'cards')}`)}
       </button>
-      <button type="button" onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ {t('Als PGN', 'As PGN')}</button>
-      <button type="button" onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen}>→ {t('Lichess-Studie', 'Lichess study')}</button>
+      <button type="button" onclick={pgnExport} title={t('Für eine Lichess-Studie oder ChessBase: ein Kapitel pro Eröffnung', 'For a Lichess study or ChessBase: one chapter per opening')}>↓ {t('Als PGN-Datei', 'As PGN file')}</button>
+      <button type="button" onclick={() => (studieOffen = !studieOffen)} aria-expanded={studieOffen}>→ {t('Als Lichess-Studie', 'As Lichess study')}</button>
     </div>
     {#if exportMeldung}<p class="meldung">{exportMeldung}</p>{/if}
     {#if studieOffen && beutePgn}

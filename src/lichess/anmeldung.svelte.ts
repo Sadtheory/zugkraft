@@ -16,8 +16,15 @@ class Anmeldung {
 
   /** Beim Start: Rückleitung von Lichess auswerten oder gespeicherten Token laden */
   async starten(): Promise<void> {
+    let neu: string | null = null
     try {
-      this.token = (await rueckleitungVerarbeiten()) ?? gespeicherterToken()
+      neu = await rueckleitungVerarbeiten()
+    } catch (fehler) {
+      // Eine gescheiterte Rückleitung beendet eine bestehende Anmeldung nicht
+      this.fehler = (fehler as Error).message
+    }
+    try {
+      this.token = neu ?? gespeicherterToken()
       if (this.token) {
         const { id, username } = await konto(this.token)
         this.benutzer = username

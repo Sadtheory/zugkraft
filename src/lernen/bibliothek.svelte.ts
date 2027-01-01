@@ -24,6 +24,8 @@ const AKTIV_SCHLUESSEL = 'zugkraft-aktives-repertoire'
 export const FARBNAME: Record<Farbe, string> = { white: 'Weiß', black: 'Schwarz' }
 /** Name des Repertoires, in das Karten einer Farbe ohne ausdrückliches Ziel kommen */
 export const STANDARDNAME = 'Eigene Linien'
+/** Das Beispiel für neue Nutzer. Eigene Züge landen nie darin, sonst verschwänden sie beim Löschen des Beispiels mit. */
+export const BEISPIELNAME = 'Beispiel: Italienisch'
 
 /**
  * Reihenfolge der Ordner: zuerst die festen Ordner "Weiß" und "Schwarz",
@@ -215,8 +217,9 @@ class Bibliothek {
    * entsteht eins mit dem Namen der Farbe.
    */
   async standard(farbe: Farbe): Promise<Repertoire> {
-    if (this.aktiv?.farbe === farbe) return this.aktiv
-    return this.repertoires.find((r) => r.farbe === farbe) ?? this.anlegen(STANDARDNAME, farbe, this.farbOrdner(farbe)?.id ?? null)
+    const passt = (r: Repertoire | null | undefined) => r?.farbe === farbe && r.name !== BEISPIELNAME
+    if (this.aktiv && passt(this.aktiv)) return this.aktiv
+    return this.repertoires.find(passt) ?? this.anlegen(STANDARDNAME, farbe, this.farbOrdner(farbe)?.id ?? null)
   }
 
   /**

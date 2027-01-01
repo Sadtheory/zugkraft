@@ -15,9 +15,11 @@
   import { istNeu, istSchwer, SCHWER_AB_VERGESSEN } from '../srs/scheduler'
   import { heuteDran, NEU_PRO_TAG_WAHL, tagesplan } from '../srs/tagesplan'
   import type { Lernkarte } from '../repertoire/typen'
-  import { beispielAnlegen, beispielDa } from '../lernen/beispiel'
+  import Willkommen from './Willkommen.svelte'
+  import { nurBeispiel } from '../lernen/beispiel'
   import { erinnerungNoetig, sicherung } from '../lernen/sicherung.svelte'
   import { exportieren } from '../lernen/austausch'
+  import { SvelteSet } from 'svelte/reactivity'
 
   /** Was die App während einer Runde direkt am Brett zeigt, damit man am Handy nicht scrollen muss */
   export interface BrettAnzeige {
@@ -37,15 +39,19 @@
     aktiv: boolean
     /** true, solange eine Sitzung läuft, damit die App die freien Brettknöpfe sperrt */
     laeuft?: boolean
-    /** wechselt zum Reiter mit der Theorie-Auswertung */
-    zurAnalyse: () => void
+    /** legt das Beispiel an und startet es */
+    beispielLaden: () => void
+    /** führt unter dem Brett durch das Eingeben eigener Züge */
+    eigeneZuege: () => void
+    /** true, wenn die Begrüßung am Handy schon über dem Brett steht */
+    begruessungOben: boolean
     /** öffnet im Repertoire-Reiter den Import einer Lichess-Studie */
     zumStudienImport: () => void
     /** Status, Fehlerhinweis und Weiter-Karte für die Anzeige am Brett */
     anzeige?: BrettAnzeige | null
   }
 
-  let { brett, aktiv, laeuft = $bindable(false), zurAnalyse, zumStudienImport, anzeige = $bindable(null) }: Props = $props()
+  let { brett, aktiv, laeuft = $bindable(false), beispielLaden, eigeneZuege, zumStudienImport, begruessungOben, anzeige = $bindable(null) }: Props = $props()
 
   // zeigen: eine neue Karte zeigt ihren Zug als Pfeil, man spielt ihn nach
   // gemerkt: der gezeigte Zug wurde nachgespielt, abgefragt wird er am Ende der Runde
@@ -148,9 +154,13 @@
     }
   }
 
-  async function starten() {
+  /** true, wenn vor dieser Runde noch keine Karte geübt war. Dann erklärt der Abschluss, wie es weitergeht. */
+  let ersteRunde = $state(false)
+
+  export async function starten() {
     if (!kartei.geladen) await kartei.laden()
     vorbereitung = null
+    ersteRunde = kartei.karten.every(istNeu)
     // Was heute im gewählten Bereich dran ist, ohne Wahl alle gemischt. Neue Karten nur bis zum Tageslimit.
     sitzung = new Sitzung(faelligHier, kartei.jetzt, true)
     standAktualisieren()
@@ -166,6 +176,7 @@
   async function ordnerUeben(ordner: Ordner) {
     if (!brett) return
     vorbereitung = ordner.name
+    ersteRunde = false
     sitzung = new Sitzung(ordner.karten, kartei.jetzt, true)
     standAktualisieren()
     await naechste()
@@ -175,6 +186,7 @@
   async function schwereUeben() {
     if (!brett) return
     vorbereitung = t('Schwierige Karten', 'Difficult cards')
+    ersteRunde = false
     sitzung = new Sitzung(schwereHier, kartei.jetzt, true)
     standAktualisieren()
     await naechste()
@@ -490,6 +502,9 @@
     return erste ? t(`Die nächste Wiederholung ist ${faelligText(erste)} fällig.`, `The next review is due ${faelligText(erste)}.`) : null
   })
 
+  /** Einmal aufgeklappte Ordner. Erst dann entsteht ihr Inhalt, sonst baut der Browser Tausende unsichtbare Zeilen. */
+  const aufgeklappt = new SvelteSet<string>()
+
   const repName = (id: string | undefined) => bibliothek.repertoires.find((r) => r.id === id)?.name ?? ''
 
   /** Entfernt eine Karte. Im Repertoire nur dort, die Karte bleibt in anderen Repertoires erhalten. */
@@ -590,6 +605,19 @@
             <p>{t('Ein Klick legt die Stellung aufs Brett. Diese Karten kommen bald wieder dran.', 'Click to put the position on the board. These cards come back soon.')}</p>
           </div>
         {/if}
+        {#if ersteRunde}
+          <div class="weitergehts">
+            <h3>{t('So geht es weiter', 'What happens next')}</h3>
+            <p>{t('Zugkraft fragt diese Züge wieder ab, erst bald, dann in immer größeren Abständen. Sind welche dran, steht ihre Zahl oben am Reiter „Training“.', 'Zugkraft will ask for these moves again, first soon, then at growing intervals. When some are due, their number appears on the “Training” tab.')}</p>
+            {#if nurBeispiel()}
+              <p>{t('Bereit für deine eigene Eröffnung? Das Beispiel löschst du mit × unter „Deine Karten“.', 'Ready for your own opening? Remove the example with × under “Your cards”.')}</p>
+              <div class="knoepfe">
+                <button type="button" class="primaer" onclick={() => ((phase = 'uebersicht'), eigeneZuege())}>{t('Eigene Züge eingeben', 'Enter your own moves')}</button>
+                <button type="button" onclick={() => ((phase = 'uebersicht'), zumStudienImport())}>{t('Lichess-Studie importieren', 'Import a Lichess study')}</button>
+              </div>
+            {/if}
+          </div>
+        {/if}
         <button type="button" onclick={() => (phase = 'uebersicht')}>{t('Zur Übersicht', 'Back to overview')}</button>
       </div>
     {/if}
@@ -610,6 +638,7 @@
       </div>
     {/if}
 
+    {#if kartei.karten.length}
     {#if bereiche.length > 1}
       <label class="bereich">
         <span>{t('Trainieren', 'Train')}</span>
@@ -643,7 +672,7 @@
       <!-- Kein Knopf, wenn es nichts zu tun gibt: Ein grauer Kasten sagt, wann es weitergeht -->
       <div class="nichtsfaellig" role="status">
         <strong>{gewaehlt ? t(`In „${gewaehlt.name}“ ist gerade nichts fällig`, `Nothing due in “${nameAnzeige(gewaehlt.name)}” right now`) : t('Gerade nichts fällig', 'Nothing due right now')}</strong>
-        {#if naechsteHier}<span>{naechsteHier}</span>{:else if !kartei.karten.length}<span>{t('Lege zuerst Lernkarten an, wie unten beschrieben.', 'First create cards as described below.')}</span>{/if}
+        {#if naechsteHier}<span>{naechsteHier}</span>{/if}
       </div>
     {/if}
     <div class="tageslimit">
@@ -682,37 +711,14 @@
       <p class="bereichhilfe">{t('Zugkraft mischt die Karten aller Repertoires und spielt zusammenhängende Linien nacheinander.', 'Zugkraft mixes the cards of all repertoires and plays connected lines one after another.')}</p>
     {/if}
 
-    {#if !kartei.karten.length}
-      <div class="leer">
-        <div class="beispiel">
-          <p>{t('Du hast dein Repertoire schon als Lichess-Studie? Lies sie einmal ein, dann werden deine Züge zu Lernkarten.', 'You already have your repertoire as a Lichess study? Load it once and your moves become cards.')}</p>
-          <button type="button" class="primaer" onclick={zumStudienImport}>{t('Lichess-Studie importieren', 'Import a Lichess study')}</button>
-        </div>
-        <p>{t('Andere Wege zu Lernkarten:', 'Other ways to get cards:')}</p>
-        <ol>
-          <li>{t('Spiele auf dem Brett eine Linie aus deinem Repertoire. Tippe dann unter dem Brett auf „als Weiß“ oder „als Schwarz“.', 'Play a line from your repertoire on the board. Then tap “as White” or “as Black” below the board.')}</li>
-          <li>{t('Oder lies unter „Repertoire“ mit „↥ Importieren“ eine PGN-Datei ein.', 'Or load a PGN file under “Repertoire” with “↥ Import”.')}</li>
-          <li>
-            {t('Oder übernimm unter', 'Or under')}
-            <button type="button" class="link" onclick={zurAnalyse}>{t('Partien → Meistertheorie', 'Games → Master theory')}</button>
-            {t('die Stellungen, in denen du die Theorie verlassen hast. Dafür brauchst du eine Lichess-Anmeldung.', 'add the positions where you left theory. This needs a Lichess sign-in.')}
-          </li>
-        </ol>
-        {#if !beispielDa()}
-          <div class="beispiel">
-            <p>{t('Erst mal ausprobieren? Das Beispiel legt sieben Karten Italienisch für Weiß an. Mit × unter „Deine Karten“ löschst du es wieder.', 'Want to try it first? The example adds seven Italian Game cards for White. Remove it with × under “Your cards”.')}</p>
-            <button type="button" onclick={() => void beispielAnlegen()}>{t('Beispiel ausprobieren', 'Try an example')}</button>
-          </div>
-        {/if}
-      </div>
-    {:else}
       <h3>{t('Deine Karten', 'Your cards')}</h3>
       <p class="ordnerhilfe">{t('Mit ▶ übst du alle Karten eines Ordners, Repertoires oder Kapitels, auch die noch nicht fälligen. So bereitest du dich gezielt auf einen Gegner vor. Mit × löschst du eine ganze Gruppe samt Karten, Zugkraft fragt vorher nach. ⚑ markiert Züge, die du oft vergisst.', 'With ▶ you practice all cards of a folder, repertoire or chapter, including those not yet due. This way you prepare for a specific opponent. With × you delete a whole group with its cards, Zugkraft asks first. ⚑ marks moves you often forget.')}</p>
       {#snippet ordnerAnzeigen(o: Ordner, oben = false, imOrdner = false)}
         {@const faellige = o.karten.filter(istWiederholung).length}
         {@const neue = o.karten.filter(istNeu).length}
         {@const schwere = o.karten.filter(istSchwer).length}
-        <details class="ordner {o.ebene}" class:oben open={o.ebene === 'mappe' || oben || imOrdner}>
+        {@const offen = o.ebene === 'mappe' || oben || imOrdner}
+        <details class="ordner {o.ebene}" class:oben open={offen} ontoggle={(e) => e.currentTarget.open && aufgeklappt.add(o.schluessel)}>
           <summary>
             {#if o.ebene === 'mappe'}<span class="mappensymbol" aria-hidden="true">▤</span>{/if}
             {#if o.ebene === 'repertoire'}<span class="farbpunkt" class:schwarz={o.farbe === 'black'}></span>{/if}
@@ -741,7 +747,9 @@
               }}>×</button
             >
           </summary>
-          {#if o.unterordner.length}
+          {#if !offen && !aufgeklappt.has(o.schluessel)}
+            <!-- noch nie geöffnet -->
+          {:else if o.unterordner.length}
             {#each o.unterordner as u (u.schluessel)}
               {@render ordnerAnzeigen(u, false, o.ebene === 'mappe')}
             {/each}
@@ -768,9 +776,15 @@
       {#each ordner as o (o.schluessel)}
         {@render ordnerAnzeigen(o, true)}
       {/each}
+    {:else if kartei.geladen}
+      <!-- Neue Nutzer sehen statt Nullen und leerer Listen nur, wie es losgeht -->
+      <div class:oben={begruessungOben}>
+        <div class="begruessung"><Willkommen beispiel={beispielLaden} studie={zumStudienImport} eigene={eigeneZuege} /></div>
+        <p class="spaeter">{t('Hier übst du, sobald du die ersten Züge hast. Wähle dafür oben einen der drei Wege.', 'You practice here once you have your first moves. Choose one of the three ways above.')}</p>
+      </div>
     {/if}
 
-    <KartenAustausch />
+    {#if kartei.geladen}<KartenAustausch knapp={!kartei.karten.length} />{/if}
   {:else if karte}
     <div class="fortschritt">
       <span>{Math.min(stand.erledigt + (phase === 'frage' || phase === 'vorspielen' || phase === 'zeigen' ? 1 : 0), stand.gesamt)} / {stand.gesamt}</span>
@@ -939,11 +953,6 @@
     padding: 0.7rem;
     font-size: 1rem;
   }
-  .leer {
-    margin-top: 1.2rem;
-    color: var(--text-leise);
-    font-size: var(--schrift-text);
-  }
   .sicherung {
     margin-bottom: 1rem;
     padding: 0.75rem 0.9rem;
@@ -980,21 +989,29 @@
     font-size: var(--schrift-text);
     font-weight: 600;
   }
-  .beispiel {
-    margin-top: 1rem;
-    padding: 0.8rem;
-    border: 1px solid var(--rand);
-    border-radius: var(--radius-klein);
-    background: var(--flaeche-hoch);
+  .spaeter {
+    display: none;
+    margin: 0;
+    color: var(--text-leise);
+    font-size: var(--schrift-text);
   }
-  .beispiel p {
-    margin: 0 0 0.6rem;
+  /* Am Handy steht die Begrüßung über dem Brett, hier wäre sie doppelt */
+  @media (max-width: 900px) {
+    .oben .begruessung {
+      display: none;
+    }
+    .oben .spaeter {
+      display: block;
+    }
   }
-  .leer ol {
-    padding-left: 1.2rem;
+  .weitergehts {
+    margin: 1rem 0;
+    padding-top: 0.2rem;
+    border-top: 1px solid var(--rand);
   }
-  .leer li {
-    margin-bottom: 0.4rem;
+  .weitergehts .knoepfe {
+    display: grid;
+    gap: 0.5rem;
   }
   .link {
     background: none;

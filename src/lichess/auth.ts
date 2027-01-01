@@ -69,6 +69,9 @@ export async function rueckleitungVerarbeiten(): Promise<string | null> {
   const state = sessionStorage.getItem(SCHLUESSEL_STATE)
   sessionStorage.removeItem(SCHLUESSEL_VERIFIER)
   sessionStorage.removeItem(SCHLUESSEL_STATE)
+  // Code und state sofort aus der Adresse nehmen, auch wenn gleich etwas schiefgeht.
+  // Sonst käme die Fehlermeldung bei jedem Neuladen wieder.
+  history.replaceState(null, '', redirectUri())
   if (!verifier || url.searchParams.get('state') !== state) {
     throw new Error(t('Lichess-Anmeldung ungültig: state passt nicht', 'Lichess sign-in invalid: state does not match'))
   }
@@ -88,9 +91,6 @@ export async function rueckleitungVerarbeiten(): Promise<string | null> {
 
   const { access_token } = (await antwort.json()) as { access_token: string }
   localStorage.setItem(SCHLUESSEL_TOKEN, access_token)
-
-  // Code und state aus der Adresszeile entfernen
-  history.replaceState(null, '', redirectUri())
   return access_token
 }
 
@@ -111,6 +111,8 @@ export async function abmelden(): Promise<void> {
     await fetch(`${LICHESS}/api/token`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => {
+      // Ohne Internet bleibt der Widerruf aus, hier ist der Token trotzdem weg
     })
   }
 }
