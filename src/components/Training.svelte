@@ -20,6 +20,8 @@
   import { erinnerungNoetig, sicherung } from '../lernen/sicherung.svelte'
   import { exportieren } from '../lernen/austausch'
   import { SvelteSet } from 'svelte/reactivity'
+  import Liniennetz from './Liniennetz.svelte'
+  import { baueBaum } from '../repertoire/baum'
 
   /** Was die App während einer Runde direkt am Brett zeigt, damit man am Handy nicht scrollen muss */
   export interface BrettAnzeige {
@@ -502,6 +504,11 @@
     return erste ? t(`Die nächste Wiederholung ist ${faelligText(erste)} fällig.`, `The next review is due ${faelligText(erste)}.`) : null
   })
 
+  /** Die Linien, die heute drankommen, je Farbe ein Netz */
+  const heuteNetze = $derived(
+    (['white', 'black'] as const).map((farbe) => ({ farbe, wurzel: baueBaum(faelligHier, farbe) })).filter((n) => n.wurzel.kinder.length),
+  )
+
   /** Einmal aufgeklappte Ordner. Erst dann entsteht ihr Inhalt, sonst baut der Browser Tausende unsichtbare Zeilen. */
   const aufgeklappt = new SvelteSet<string>()
 
@@ -691,6 +698,17 @@
       </span>
     </div>
 
+    {#if heuteNetze.length && phase === 'uebersicht'}
+      <div class="heute">
+        <h3>{t('Heute dran', 'Due today')}</h3>
+        {#each heuteNetze as n (n.farbe)}
+          {#if heuteNetze.length > 1}<p class="netzfarbe">{t(`Mit ${farbeText(n.farbe)}`, `As ${farbeText(n.farbe)}`)}</p>{/if}
+          <Liniennetz wurzel={n.wurzel} jetzt={kartei.jetzt} geheim waehlen={(pfad) => brett?.setzeLinie(pfad, n.farbe)} />
+        {/each}
+        <p class="bereichhilfe">{t('Die gefüllten Halte fragt Zugkraft heute ab. Ein Klick stellt die Frage aufs Brett.', 'Zugkraft asks for the filled stops today. Click one to put the question on the board.')}</p>
+      </div>
+    {/if}
+
     {#if schwereHier.length}
       <div class="schwierige">
         <span>
@@ -824,6 +842,14 @@
 </section>
 
 <style>
+  .heute {
+    margin: 1rem 0;
+  }
+  .netzfarbe {
+    margin: 0.4rem 0 0;
+    font-size: var(--schrift-neben);
+    color: var(--text-leise);
+  }
   .kommentar {
     margin: 0.8rem 0 0;
     padding: 0.7rem 0.9rem;

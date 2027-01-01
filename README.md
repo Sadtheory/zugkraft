@@ -258,6 +258,10 @@ src/
   speicher/db.ts          IndexedDB-Zugriff
 ```
 
+## Liniennetz
+
+Das Repertoire lässt sich als Netz oder als Liste ansehen. Im Netz ist jede Linie eine Strecke und jeder Zug ein Halt. Die Farbe steht für die Eröffnung, etwa Rot für Offene Spiele und Blau für Sizilianisch (`src/repertoire/familie.ts`). `src/repertoire/netz.ts` berechnet die Anordnung, klappt tiefe Zweige ein und faltet lange Strecken ohne Abzweig. `src/components/Liniennetz.svelte` zeichnet es. Im Training erscheinen die Linien von heute mit „?“ statt der Lösung, bei den Partien die Stelle, an der man abgebogen ist.
+
 ## Hosting
 
 Die App liegt bei GitHub Pages: [sadtheory.github.io/zugkraft](https://sadtheory.github.io/zugkraft/). Bei jedem Push auf `main` prüft `.github/workflows/pruefung.yml` den Stand und stellt ihn bereit, wenn alle Tests bestehen. Im Repo muss dafür unter Settings → Pages die Quelle „GitHub Actions“ gewählt sein. Alle Pfade sind relativ, die App läuft also unter jeder Adresse.
