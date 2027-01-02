@@ -10,6 +10,7 @@
 
 import { untrack } from 'svelte'
 import { kartei } from './kartei.svelte'
+import { pruefeLinie } from '../repertoire/baum'
 import type { Farbe, Kapitel, Lernkarte, Mappe, Repertoire } from '../repertoire/typen'
 import {
   alleMappen,
@@ -81,6 +82,17 @@ class Bibliothek {
       if (ordner && r.mappeId === null && r.name === FARBNAME[r.farbe]) await this.setzen({ ...r, name: STANDARDNAME, mappeId: ordner.id })
     }
     this.geladen = true
+  }
+
+  /** Karten, die zuletzt aus einem anderen Tab kamen */
+  private ausAnderemTab: Lernkarte[] | null = null
+
+  /** Übernimmt Bibliothek und Karten so, wie ein anderer Tab sie gespeichert hat */
+  ausTabUebernehmen(stand: { mappen: Mappe[]; repertoires: Repertoire[]; karten: Lernkarte[] }): void {
+    this.ausAnderemTab = stand.karten
+    this.mappen = stand.mappen.sort(ordnerFolge)
+    this.repertoires = stand.repertoires
+    kartei.ausTabUebernehmen(stand.karten)
   }
 
   /** Der feste Ordner einer Farbe */
@@ -228,6 +240,9 @@ class Bibliothek {
    * Beim ersten Start mit Karten entstehen so die Repertoires "Weiß" und "Schwarz".
    */
   async abgleichen(karten: Lernkarte[]): Promise<void> {
+    // Den Stand eines anderen Tabs hält dieser selbst in Ordnung. Mitten in dessen
+    // Änderung sähen neue Karten hier verwaist oder gelöscht aus.
+    if (karten === this.ausAnderemTab) return
     const reps = untrack(() => this.repertoires)
     const vorhanden = new Set(karten.map((k) => k.id))
     for (const r of reps) {
@@ -335,8 +350,15 @@ class Bibliothek {
 
   // ----- Sicherung -----
 
-  /** Übernimmt Ordner und Repertoires aus einer Sicherung, ohne Vorhandenes zu verlieren */
-  async zusammenfuehren(mappen: Mappe[], repertoires: Repertoire[]): Promise<void> {
+  /**
+   * Übernimmt Ordner und Repertoires aus einer Sicherung, ohne Vorhandenes zu verlieren.
+   * Spielt ein eigenes Repertoire in einer Stellung inzwischen einen anderen Zug, bleibt
+   * es dabei. Die Karte aus der Sicherung und ihre Folgekarten kommen dann nicht hinein.
+   * Gibt die Karten zurück, die deshalb in keinem Repertoire stehen.
+   */
+  async zusammenfuehren(mappen: Mappe[], repertoires: Repertoire[], karten: Lernkarte[]): Promise<Set<string>> {
+    const gesichert = new Map(karten.map((k) => [k.id, k]))
+    const ausgelassen = new Set<string>()
     // Feste Ordner der Sicherung gehen in die eigenen festen Ordner derselben Farbe
     const umbenannt = new Map<string, string>()
     for (const m of mappen) {
@@ -353,14 +375,29 @@ class Bibliothek {
     for (const roh of repertoires) {
       const r = roh.mappeId && umbenannt.has(roh.mappeId) ? { ...roh, mappeId: umbenannt.get(roh.mappeId)! } : roh
       const da = this.repertoires.find((x) => x.id === r.id)
-      if (!da) await this.setzen(r)
-      else
-        await this.setzen({
-          ...da,
-          kartenIds: [...new Set([...da.kartenIds, ...r.kartenIds])],
-          kapitel: [...da.kapitel, ...r.kapitel.filter((k) => !da.kapitel.some((d) => d.id === k.id))],
-        })
+      if (!da) {
+        await this.setzen(r)
+        continue
+      }
+      const eigene = this.kartenVon(da)
+      const ids = new Set(da.kartenIds)
+      for (const id of r.kartenIds) {
+        if (ids.has(id)) continue
+        const karte = gesichert.get(id)
+        if (karte && pruefeLinie([...karte.linie, karte.san], da.farbe, eigene).konflikt) {
+          ausgelassen.add(id)
+          continue
+        }
+        ids.add(id)
+      }
+      await this.setzen({
+        ...da,
+        kartenIds: [...ids],
+        kapitel: [...da.kapitel, ...r.kapitel.filter((k) => !da.kapitel.some((d) => d.id === k.id))],
+      })
     }
+    const inRepertoires = new Set(this.repertoires.flatMap((r) => r.kartenIds))
+    return new Set([...ausgelassen].filter((id) => !inRepertoires.has(id)))
   }
 }
 

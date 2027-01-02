@@ -64,6 +64,32 @@ export function fenNach(fen: string, san: string): string | null {
   return ergebnis || null
 }
 
+/** So lange darf ein Stück Rechnen dauern, damit die Seite dazwischen auf Eingaben reagiert */
+const STUECK_MS = 12
+
+/**
+ * Rechnet alle Stellungen eines Zugbaums vor, damit `baueNamensbaum` sie danach nur
+ * nachschlägt. Bei Tausenden Karten dauert das auf dem Handy über eine Sekunde, deshalb
+ * geschieht es in Stücken. Sind die Stellungen schon bekannt, geht es ohne Pause durch.
+ * Gibt false zurück, wenn `weiter` zwischendurch nein sagt.
+ */
+export async function stellungenVorrechnen(wurzel: Zugknoten, weiter: () => boolean): Promise<boolean> {
+  const offen: [Zugknoten, string][] = [[wurzel, GRUNDSTELLUNG]]
+  let ende = performance.now() + STUECK_MS
+  for (let naechster = offen.pop(); naechster; naechster = offen.pop()) {
+    const [knoten, fen] = naechster
+    for (const kind of knoten.kinder) {
+      const neueFen = fenNach(fen, kind.san)
+      if (neueFen && kind.kinder.length) offen.push([kind, neueFen])
+    }
+    if (performance.now() < ende) continue
+    await new Promise((fertig) => setTimeout(fertig))
+    if (!weiter()) return false
+    ende = performance.now() + STUECK_MS
+  }
+  return weiter()
+}
+
 /** Lädt die Lichess-Namensliste erst, wenn sie gebraucht wird */
 export function ladeNamensliste(): Promise<Namensliste> {
   geladen ??= import('../daten/eroeffnungen.json').then((m) => m.default as Namensliste)

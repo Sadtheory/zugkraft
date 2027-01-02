@@ -53,3 +53,8 @@ export function istSchwer(karte: Lernkarte): boolean {
 export function istNeu(karte: Lernkarte): boolean {
   return karte.fsrs.state === State.New
 }
+
+/** Zeitpunkt der letzten Wiederholung, 0 für nie geübte Karten */
+export function zuletztGeuebt(karte: Lernkarte): number {
+  return karte.fsrs.last_review ? new Date(karte.fsrs.last_review).getTime() : 0
+}

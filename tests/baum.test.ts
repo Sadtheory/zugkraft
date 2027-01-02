@@ -2,7 +2,7 @@
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
 import { describe, expect, it } from 'vitest'
-import { baueBaum, findeKnoten, kartenImZweig, pruefeLinie, zugMitNummer } from '../src/repertoire/baum'
+import { baueBaum, findeKnoten, kartenAbZug, kartenImZweig, pruefeLinie, zugMitNummer } from '../src/repertoire/baum'
 import { kartenAusLinie } from '../src/repertoire/karten'
 
 const karten = [
@@ -37,5 +37,17 @@ describe('Repertoirebaum', () => {
   it('schreibt Züge mit Nummer', () => {
     expect(zugMitNummer(['e4'])).toBe('1. e4')
     expect(zugMitNummer(['e4', 'c5'])).toBe('1... c5')
+  })
+})
+
+describe('kartenAbZug', () => {
+  it('findet den Zug und seine Folgen auch über eine andere Zugfolge', () => {
+    const liste = [
+      ...kartenAusLinie(['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5', 'Be7', 'e3'], 'white'),
+      ...kartenAusLinie(['d4', 'd5', 'c4', 'c6', 'Nf3'], 'white'),
+    ]
+    const { konflikt } = pruefeLinie(['d4', 'Nf6', 'c4', 'e6', 'Nc3', 'd5', 'cxd5'], 'white', liste)
+    expect(konflikt?.alt).toBe('Bg5')
+    expect(kartenAbZug(liste, 'white', konflikt!.stellung, 'Bg5').map((k) => k.san)).toEqual(['Bg5', 'e3'])
   })
 })

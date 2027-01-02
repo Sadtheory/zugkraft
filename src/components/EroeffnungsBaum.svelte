@@ -9,6 +9,7 @@
     aktuellerName,
     baueNamensbaum,
     ladeNamensliste,
+    stellungenVorrechnen,
     type Namensknoten,
     type Namensliste,
     type Zugknoten,
@@ -35,7 +36,18 @@
   let namen = $state.raw<Namensliste | null>(null)
   ladeNamensliste().then((n) => (namen = n))
 
-  const baum = $derived(namen && wurzel ? baueNamensbaum(wurzel, namen) : null)
+  /** der Zugbaum, dessen Stellungen schon vorgerechnet sind */
+  let bereit = $state.raw<Zugknoten | null>(null)
+  $effect(() => {
+    const neu = wurzel
+    if (!neu) return void (bereit = null)
+    let gilt = true
+    void stellungenVorrechnen(neu, () => gilt).then((fertig) => {
+      if (fertig) bereit = neu
+    })
+    return () => (gilt = false)
+  })
+  const baum = $derived(namen && bereit ? baueNamensbaum(bereit, namen) : null)
   const aktuell = $derived(baum ? aktuellerName(baum, linie) : null)
 
   /** Schlüssel eines Knotens ist sein Pfad, Namen können sich in Zweigen wiederholen */

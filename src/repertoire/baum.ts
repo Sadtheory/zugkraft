@@ -133,6 +133,25 @@ export function kartenImZweig(karten: Lernkarte[], farbe: Farbe, pfad: string[])
   return karten.filter((k) => k.farbe === farbe && beginntMit([...k.linie, k.san], pfad))
 }
 
+/**
+ * Die Karte für `san` in einer Stellung und alle Karten, deren Linie durch diesen Zug
+ * führt. Anders als bei `kartenImZweig` zählt die Stellung und nicht die Zugfolge,
+ * denn eine Karte kann über eine Zugumstellung gespeichert sein.
+ */
+export function kartenAbZug(karten: Lernkarte[], farbe: Farbe, stellung: string, san: string): Lernkarte[] {
+  return karten.filter((k) => {
+    if (k.farbe !== farbe) return false
+    if (k.stellung === stellung) return k.san === san
+    if (!k.linie.includes(san)) return false
+    const brett = new Chess()
+    for (const zug of k.linie) {
+      if (zug === san && kurzeFen(brett.fen()) === stellung) return true
+      brett.move(zug)
+    }
+    return false
+  })
+}
+
 /** Schreibt einen Zug mit Zugnummer, etwa "3. Nf3" oder "3... d6" */
 export function zugMitNummer(pfad: string[]): string {
   const i = pfad.length - 1

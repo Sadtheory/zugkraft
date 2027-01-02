@@ -40,8 +40,8 @@
       if (!kartei.geladen) await kartei.laden()
       const { karten, fehlerhaft, bibliothek: daten } = await einlesen(datei)
       // Erst Ordner und Repertoires, dann die Karten, damit sie gleich ihren Platz finden
-      if (daten) await bibliothek.zusammenfuehren(daten.mappen, daten.repertoires)
-      const e = await kartei.importieren(karten, new Set(daten?.repertoires.flatMap((r) => r.kartenIds)))
+      const ausgelassen = daten ? await bibliothek.zusammenfuehren(daten.mappen, daten.repertoires, karten) : undefined
+      const e = await kartei.importieren(karten, new Set(daten?.repertoires.flatMap((r) => r.kartenIds)), ausgelassen)
       const teile = [
         mehrzahl(e.neu, 'neue Karte', 'neue Karten', 'new card', 'new cards'),
         e.aktualisiert ? t(`${e.aktualisiert} mit neuerem Lernstand`, `${e.aktualisiert} with newer progress`) : '',
@@ -51,8 +51,8 @@
       if (e.abweichend) {
         details.push(
           t(
-            `${anzahl(e.abweichend, 'Karte wurde', 'Karten wurden')} übersprungen, weil du in derselben Stellung schon einen anderen Zug lernst.`,
-            `${mehrzahl(e.abweichend, '', '', 'card was', 'cards were')} skipped because you already learn a different move in the same position.`,
+            `${anzahl(e.abweichend, 'Karte wurde', 'Karten wurden')} übersprungen, weil du in derselben Stellung oder auf dem Weg dorthin schon einen anderen Zug lernst.`,
+            `${mehrzahl(e.abweichend, '', '', 'card was', 'cards were')} skipped because you already learn a different move in the same position or on the way there.`,
           ),
         )
       }

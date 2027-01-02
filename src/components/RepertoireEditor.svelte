@@ -17,13 +17,14 @@
   import RepertoireDieb from './RepertoireDieb.svelte'
   import { kartei } from '../lernen/kartei.svelte'
   import { bibliothek } from '../lernen/bibliothek.svelte'
-  import { baueNamensbaum, ladeNamensliste, type Namensliste } from '../lernen/namensbaum'
+  import { baueNamensbaum, ladeNamensliste, stellungenVorrechnen, type Namensliste } from '../lernen/namensbaum'
   import { kartenAusLinie, linieText } from '../repertoire/karten'
   import { beginntMit, kapitelVorschlaege } from '../repertoire/kapitel'
   import {
     anzahlLinien,
     baueBaum,
     findeKnoten,
+    kartenAbZug,
     kartenImZweig,
     pruefeLinie,
     tiefe,
@@ -84,9 +85,11 @@
   const imKapitel = (k: Kapitel) => bibliothek.aktivKarten.filter((karte) => beginntMit([...karte.linie, karte.san], k.linie))
   const karten = $derived(kapitel ? imKapitel(kapitel) : bibliothek.aktivKarten)
 
-  // Beim Wechsel des Repertoires gilt wieder "Alle Kapitel"
+  // Beim Wechsel des Repertoires gilt wieder "Alle Kapitel". Eine Änderung am selben
+  // Repertoire, auch aus einem anderen Tab, lässt die Wahl stehen.
+  const repId = $derived(rep?.id)
   $effect(() => {
-    void rep?.id
+    void repId
     untrack(() => (kapitelId = null))
   })
 
@@ -106,8 +109,21 @@
   $effect(() => {
     if (!namen && bibliothek.aktivKarten.length) void ladeNamensliste().then((n) => (namen = n))
   })
+  // Der Editor ist auch eingehängt, wenn ein anderer Reiter offen ist. Ohne das Vorrechnen
+  // in Stücken würde er bei vielen Karten den Start der Seite blockieren.
+  const zugbaum = $derived(baueBaum(bibliothek.aktivKarten, farbe))
+  let vorgerechnet = $state.raw<typeof zugbaum | null>(null)
+  $effect(() => {
+    const neu = zugbaum
+    let gilt = true
+    void stellungenVorrechnen(neu, () => gilt).then((fertig) => {
+      if (fertig) vorgerechnet = neu
+    })
+    return () => (gilt = false)
+  })
+  // Nur zum aktuellen Baum, sonst kämen nach einem Wechsel Kapitel des vorigen Repertoires
   const vorschlaege = $derived(
-    namen && rep ? kapitelVorschlaege(baueNamensbaum(baueBaum(bibliothek.aktivKarten, farbe), namen), rep.kapitel) : [],
+    namen && rep && vorgerechnet === zugbaum ? kapitelVorschlaege(baueNamensbaum(zugbaum, namen), rep.kapitel) : [],
   )
   let vorschlaegeOffen = $state(false)
   let kapitelForm = $state<'neu' | 'umbenennen' | null>(null)
@@ -169,8 +185,10 @@
       bleiben ? t(`${bleiben} ${bleiben === 1 ? 'Karte bleibt' : 'Karten bleiben'} in einem anderen Repertoire erhalten.`, `${bleiben} ${bleiben === 1 ? 'card stays' : 'cards stay'} in another repertoire.`) : '',
     ]
     if (!confirm(teile.filter(Boolean).join('\n\n'))) return
-    for (const k of unter) await bibliothek.kapitelLoeschen(rep.id, k.id)
-    await bibliothek.kapitelMitKartenLoeschen(rep.id, kapitel.id, ids)
+    const { id } = kapitel
+    const von = rep.id
+    for (const k of unter) await bibliothek.kapitelLoeschen(von, k.id)
+    await bibliothek.kapitelMitKartenLoeschen(von, id, ids)
     kapitelId = null
   }
 
@@ -253,7 +271,7 @@
 
   async function ersetzen(k: Konflikt) {
     const ziel = await zielRep()
-    const ids = kartenImZweig(bibliothek.kartenVon(ziel), farbe, [...verlauf.slice(0, k.index), k.alt]).map((karte) => karte.id)
+    const ids = kartenAbZug(bibliothek.kartenVon(ziel), farbe, k.stellung, k.alt).map((karte) => karte.id)
     const weg = bibliothek.nurHier(ziel.id, ids).length
     const frage = t(
       `Statt ${k.alt} spielst du in „${ziel.name}“ künftig ${k.neu}. ` +

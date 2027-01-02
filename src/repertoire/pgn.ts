@@ -43,7 +43,11 @@ type Token =
 
 const KOPF = /\[\s*([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\s*\]/y
 const ERGEBNIS = /^(1-0|0-1|1\/2-1\/2|\*)$/
-const ZUGNUMMER = /^\d+\.*$/
+const ZUGNUMMER = /^(\d+[.…]*|[.…]+)$/
+/** Zeichen ohne Zug: Bewertungen wie "+-", "±" oder "=", "N" für eine Neuerung, "e.p." für en passant */
+const ANMERKUNG = /^([-+=/~]*[+=~][-+=/~]*|[±∓⩲⩱∞⇄⇆→↑○⟳□⊕△▽⌓]+|N|TN|D|RR|e\.?p\.?)$/
+/** Dieselben Zeichen direkt am Zug, etwa "Nf3!?", "Nf3+-" oder "exd6e.p." */
+const ANHANG = /([!?±∓⩲⩱∞⇄⇆→↑○⟳□⊕△▽⌓]|\+-|-\+|\+\/[-=]|[-=]\/\+|\+=|=\+?|e\.?p\.?)+$/
 
 /** Zerlegt PGN-Text in Token */
 function zerlege(text: string): Token[] {
@@ -92,9 +96,9 @@ function zerlege(text: string): Token[] {
       }
       if (wort.startsWith('$')) continue
       // Zugnummer direkt am Zug, etwa "1.e4" oder "12...Nf6"
-      wort = wort.replace(/^\d+\.+/, '')
-      if (!wort || ZUGNUMMER.test(wort)) continue
-      wort = wort.replace(/[!?]+$/, '').replace(/^0-0-0/, 'O-O-O').replace(/^0-0/, 'O-O')
+      wort = wort.replace(/^\d+[.…]+/, '')
+      if (!wort || ZUGNUMMER.test(wort) || ANMERKUNG.test(wort)) continue
+      wort = wort.replace(ANHANG, '').replace(/^0-0-0/, 'O-O-O').replace(/^0-0/, 'O-O')
       if (wort) token.push({ art: 'zug', san: wort })
     }
   }
@@ -106,12 +110,18 @@ function teileInPartien(token: Token[]): Token[][] {
   const partien: Token[][] = []
   let aktuell: Token[] = []
   let zuegeGesehen = false
+  /** offene Klammern: Ein Ergebnis in einer Variante beendet nicht die Partie */
+  let klammern = 0
   for (const t of token) {
     if (t.art === 'kopf' && zuegeGesehen) {
       partien.push(aktuell)
       aktuell = []
       zuegeGesehen = false
+      klammern = 0
     }
+    if (t.art === 'auf') klammern++
+    else if (t.art === 'zu') klammern = Math.max(0, klammern - 1)
+    else if (t.art === 'ergebnis' && klammern) continue
     aktuell.push(t)
     if (t.art === 'ergebnis') {
       partien.push(aktuell)
@@ -138,11 +148,17 @@ function bauePartie(token: Token[]): PgnPartie {
 
   // aktuell === null heißt: Diese Variante ist kaputt, ihre Züge werden übergangen
   let aktuell: PgnKnoten | null = wurzel
-  const stapel: (PgnKnoten | null)[] = []
+  // Stellung vor dem Zug, der gerade unlesbar war. Varianten direkt dahinter ersetzen
+  // diesen Zug und sind deshalb trotzdem brauchbar.
+  let vorFehler: PgnKnoten | null = null
+  const stapel: { aktuell: PgnKnoten | null; vorFehler: PgnKnoten | null }[] = []
 
   for (const t of token) {
     if (t.art === 'zug') {
-      if (!aktuell) continue
+      if (!aktuell) {
+        vorFehler = null
+        continue
+      }
       const brett: Chess = new Chess(aktuell.fen)
       let san: string
       try {
@@ -155,6 +171,7 @@ function bauePartie(token: Token[]): PgnPartie {
             `${t.san} ${wo} is not legal. This variation was skipped from here.`,
           ),
         )
+        vorFehler = aktuell
         aktuell = null
         continue
       }
@@ -165,11 +182,13 @@ function bauePartie(token: Token[]): PgnPartie {
       }
       aktuell = kind
     } else if (t.art === 'auf') {
-      stapel.push(aktuell)
+      stapel.push({ aktuell, vorFehler })
       // Eine Variante ersetzt den letzten Zug, beginnt also bei dessen Vorgänger
-      aktuell = aktuell?.eltern ?? null
+      aktuell = aktuell ? (aktuell.eltern ?? null) : vorFehler
+      vorFehler = null
     } else if (t.art === 'zu') {
-      aktuell = stapel.length ? (stapel.pop() ?? null) : aktuell
+      const davor = stapel.pop()
+      if (davor) ({ aktuell, vorFehler } = davor)
     } else if (t.art === 'kommentar' && aktuell && aktuell !== wurzel) {
       aktuell.kommentar = aktuell.kommentar ? `${aktuell.kommentar} ${t.text}` : t.text
     }
