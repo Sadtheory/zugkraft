@@ -17,7 +17,7 @@
   import RepertoireDieb from './RepertoireDieb.svelte'
   import { kartei } from '../lernen/kartei.svelte'
   import { bibliothek } from '../lernen/bibliothek.svelte'
-  import { baueNamensbaum, ladeNamensliste, type Namensliste } from '../lernen/namensbaum'
+  import { baueNamensbaum, ladeNamensliste, stellungenVorrechnen, type Namensliste } from '../lernen/namensbaum'
   import { kartenAusLinie, linieText } from '../repertoire/karten'
   import { beginntMit, kapitelVorschlaege } from '../repertoire/kapitel'
   import {
@@ -109,8 +109,21 @@
   $effect(() => {
     if (!namen && bibliothek.aktivKarten.length) void ladeNamensliste().then((n) => (namen = n))
   })
+  // Der Editor ist auch eingehängt, wenn ein anderer Reiter offen ist. Ohne das Vorrechnen
+  // in Stücken würde er bei vielen Karten den Start der Seite blockieren.
+  const zugbaum = $derived(baueBaum(bibliothek.aktivKarten, farbe))
+  let vorgerechnet = $state.raw<typeof zugbaum | null>(null)
+  $effect(() => {
+    const neu = zugbaum
+    let gilt = true
+    void stellungenVorrechnen(neu, () => gilt).then((fertig) => {
+      if (fertig) vorgerechnet = neu
+    })
+    return () => (gilt = false)
+  })
+  // Nur zum aktuellen Baum, sonst kämen nach einem Wechsel Kapitel des vorigen Repertoires
   const vorschlaege = $derived(
-    namen && rep ? kapitelVorschlaege(baueNamensbaum(baueBaum(bibliothek.aktivKarten, farbe), namen), rep.kapitel) : [],
+    namen && rep && vorgerechnet === zugbaum ? kapitelVorschlaege(baueNamensbaum(zugbaum, namen), rep.kapitel) : [],
   )
   let vorschlaegeOffen = $state(false)
   let kapitelForm = $state<'neu' | 'umbenennen' | null>(null)

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import namen from '../src/daten/eroeffnungen.json'
-import { aktuellerName, baueNamensbaum, kurzName, type Namensknoten, type Zugknoten } from '../src/lernen/namensbaum'
+import { aktuellerName, baueNamensbaum, kurzName, stellungenVorrechnen, type Namensknoten, type Zugknoten } from '../src/lernen/namensbaum'
 
 /** Baut einen Zugbaum aus Linien wie "e4 c5 Nf3" */
 function zugbaum(...linien: string[]): Zugknoten {
@@ -66,5 +66,28 @@ describe('Eröffnungsbaum nach Lichess-Namen', () => {
     expect(kurzName('Sicilian Defense: Najdorf Variation', 'Sicilian Defense: Modern Variations, Main Line')).toBe('Najdorf Variation')
     expect(kurzName('Sicilian Defense: Najdorf Variation, English Attack', 'Sicilian Defense: Najdorf Variation')).toBe('English Attack')
     expect(kurzName('Ruy Lopez', "King's Knight Opening: Normal Variation")).toBe('Ruy Lopez')
+  })
+})
+
+describe('stellungenVorrechnen', () => {
+  // Alle Folgen aus drei Halbzügen: genug Stellungen für mehrere Stücke
+  const breit = () => {
+    const zug = (san: string, kinder: Zugknoten[] = []): Zugknoten => ({ san, kinder })
+    const weiss = ['a3', 'b3', 'c3', 'd3', 'e3', 'f3', 'g3', 'h3', 'a4', 'b4', 'c4', 'd4']
+    const schwarz = ['a6', 'b6', 'c6', 'd6', 'e6', 'f6', 'g6', 'h6', 'a5', 'b5', 'c5', 'd5']
+    return zug('', weiss.map((w) => zug(w, schwarz.map((s) => zug(s, ['Nf3', 'Nc3', 'Nh3', 'Na3'].map((n) => zug(n)))))))
+  }
+  it('lässt zwischendurch anderes zu und rechnet beim zweiten Mal nichts mehr', async () => {
+    let pausen = 0
+    const uhr = setInterval(() => pausen++)
+    expect(await stellungenVorrechnen(breit(), () => true)).toBe(true)
+    clearInterval(uhr)
+    expect(pausen).toBeGreaterThan(0)
+    const start = performance.now()
+    baueNamensbaum(breit(), namen)
+    expect(performance.now() - start).toBeLessThan(50)
+  })
+  it('hört auf, sobald der Baum nicht mehr gebraucht wird', async () => {
+    expect(await stellungenVorrechnen(zugbaum('e4 e5 Nf3'), () => false)).toBe(false)
   })
 })
