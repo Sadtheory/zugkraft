@@ -24,6 +24,7 @@
     anzahlLinien,
     baueBaum,
     findeKnoten,
+    kartenAbZug,
     kartenImZweig,
     pruefeLinie,
     tiefe,
@@ -84,9 +85,11 @@
   const imKapitel = (k: Kapitel) => bibliothek.aktivKarten.filter((karte) => beginntMit([...karte.linie, karte.san], k.linie))
   const karten = $derived(kapitel ? imKapitel(kapitel) : bibliothek.aktivKarten)
 
-  // Beim Wechsel des Repertoires gilt wieder "Alle Kapitel"
+  // Beim Wechsel des Repertoires gilt wieder "Alle Kapitel". Eine Änderung am selben
+  // Repertoire, auch aus einem anderen Tab, lässt die Wahl stehen.
+  const repId = $derived(rep?.id)
   $effect(() => {
-    void rep?.id
+    void repId
     untrack(() => (kapitelId = null))
   })
 
@@ -169,8 +172,10 @@
       bleiben ? t(`${bleiben} ${bleiben === 1 ? 'Karte bleibt' : 'Karten bleiben'} in einem anderen Repertoire erhalten.`, `${bleiben} ${bleiben === 1 ? 'card stays' : 'cards stay'} in another repertoire.`) : '',
     ]
     if (!confirm(teile.filter(Boolean).join('\n\n'))) return
-    for (const k of unter) await bibliothek.kapitelLoeschen(rep.id, k.id)
-    await bibliothek.kapitelMitKartenLoeschen(rep.id, kapitel.id, ids)
+    const { id } = kapitel
+    const von = rep.id
+    for (const k of unter) await bibliothek.kapitelLoeschen(von, k.id)
+    await bibliothek.kapitelMitKartenLoeschen(von, id, ids)
     kapitelId = null
   }
 
@@ -253,7 +258,7 @@
 
   async function ersetzen(k: Konflikt) {
     const ziel = await zielRep()
-    const ids = kartenImZweig(bibliothek.kartenVon(ziel), farbe, [...verlauf.slice(0, k.index), k.alt]).map((karte) => karte.id)
+    const ids = kartenAbZug(bibliothek.kartenVon(ziel), farbe, k.stellung, k.alt).map((karte) => karte.id)
     const weg = bibliothek.nurHier(ziel.id, ids).length
     const frage = t(
       `Statt ${k.alt} spielst du in „${ziel.name}“ künftig ${k.neu}. ` +

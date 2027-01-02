@@ -51,6 +51,15 @@ describe('Sitzung', () => {
     expect(sitzung.falsch).toBe(1)
   })
 
+  it('rechnet mit dem neueren Lernstand aus einem anderen Tab weiter', () => {
+    const karten = kartenAusLinie(['e4'], 'white')
+    const dort = new Sitzung(karten, spaeter).antworte('e4')!
+    const hier = new Sitzung(karten, spaeter)
+    expect(hier.antworte('e4', false, dort)?.fsrs.reps).toBe(2)
+    // Ein älterer Stand in der Kartei zählt nicht
+    expect(new Sitzung([dort], new Date(Date.now() + 1e10)).antworte('e4', false, karten[0])?.fsrs.reps).toBe(2)
+  })
+
   it('stellt eine falsch beantwortete Karte am Ende der Runde noch einmal', () => {
     const sitzung = new Sitzung(kartenAusLinie(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'], 'white'), spaeter)
     sitzung.antworte('d4')

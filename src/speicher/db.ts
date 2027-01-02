@@ -38,6 +38,14 @@ function oeffnen(): Promise<IDBDatabase> {
   return verbindung
 }
 
+/** Sagt anderen offenen Tabs, dass sich Karten oder Bibliothek geändert haben */
+const kanal = typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel('zugkraft-speicher') : null
+
+/** Ruft `melden` auf, wenn ein anderer Tab Karten, Repertoires oder Ordner gespeichert hat */
+export function beiAenderungInAnderemTab(melden: () => void): void {
+  kanal?.addEventListener('message', melden)
+}
+
 async function transaktion<T>(
   ablage: Ablage,
   modus: IDBTransactionMode,
@@ -47,7 +55,10 @@ async function transaktion<T>(
   return new Promise((aufloesen, ablehnen) => {
     const tx = db.transaction(ablage, modus)
     const anfrage = aktion(tx.objectStore(ablage))
-    tx.oncomplete = () => aufloesen(anfrage ? anfrage.result : undefined)
+    tx.oncomplete = () => {
+      if (modus === 'readwrite' && ablage !== 'theorie') kanal?.postMessage(null)
+      aufloesen(anfrage ? anfrage.result : undefined)
+    }
     tx.onerror = () => ablehnen(tx.error)
   })
 }
@@ -82,13 +93,29 @@ export async function kartenSpeichern(karten: Lernkarte[]): Promise<void> {
   })
 }
 
-export async function alleKarten(): Promise<Lernkarte[]> {
-  const karten = (await transaktion<Lernkarte[]>('karten', 'readonly', (s) => s.getAll())) ?? []
-  // IndexedDB speichert Datumswerte als Date, nach JSON-Import können es Strings sein
-  return karten.map((k) => ({
+/** IndexedDB speichert Datumswerte als Date, nach JSON-Import können es Strings sein */
+function mitDatum(k: Lernkarte): Lernkarte {
+  return {
     ...k,
     fsrs: { ...k.fsrs, due: new Date(k.fsrs.due), last_review: k.fsrs.last_review && new Date(k.fsrs.last_review) },
-  }))
+  }
+}
+
+export async function alleKarten(): Promise<Lernkarte[]> {
+  return ((await transaktion<Lernkarte[]>('karten', 'readonly', (s) => s.getAll())) ?? []).map(mitDatum)
+}
+
+/** Ordner, Repertoires und Karten in einem Zug, damit sie zueinander passen */
+export async function gesamterStand(): Promise<{ mappen: Mappe[]; repertoires: Repertoire[]; karten: Lernkarte[] }> {
+  const db = await oeffnen()
+  return new Promise((aufloesen, ablehnen) => {
+    const tx = db.transaction(['mappen', 'repertoires', 'karten'], 'readonly')
+    const mappen = tx.objectStore('mappen').getAll() as IDBRequest<Mappe[]>
+    const repertoires = tx.objectStore('repertoires').getAll() as IDBRequest<Repertoire[]>
+    const karten = tx.objectStore('karten').getAll() as IDBRequest<Lernkarte[]>
+    tx.oncomplete = () => aufloesen({ mappen: mappen.result, repertoires: repertoires.result, karten: karten.result.map(mitDatum) })
+    tx.onerror = () => ablehnen(tx.error)
+  })
 }
 
 export async function karteLoeschen(id: string): Promise<void> {

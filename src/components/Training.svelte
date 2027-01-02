@@ -304,6 +304,8 @@
     if (phase !== 'frage' || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return false
     const ziel = key === 'ArrowLeft' ? Math.max(0, ansicht - 1) : Math.min(karte.linie.length, ansicht + 1)
     if (ziel === ansicht) return true
+    // Einen falschen Zug nimmt schon das Aufstellen der Linie zurück, nicht noch einmal der Timer
+    clearTimeout(warteTimer)
     ansicht = ziel
     brett.setzeLinie(karte.linie.slice(0, ziel))
     const anDerFrage = ziel === karte.linie.length
@@ -322,10 +324,17 @@
     brett?.zeigePfeile([...falsch, { san: karte.san, farbe: 'green' }])
   }
 
+  let warteTimer: ReturnType<typeof setTimeout> | undefined
+  /** Nächster Schritt der Runde nach einer kurzen Pause. „Beenden“ bricht ihn ab. */
+  function verzoegert(schritt: () => void, ms: number) {
+    clearTimeout(warteTimer)
+    warteTimer = setTimeout(schritt, ms)
+  }
+
   /** Karten mit Kommentar warten auf "Weiter", damit man die Erklärung lesen kann */
   function weiterNachRichtig(ms: number) {
     if (karte?.kommentar) wartetAufWeiter = true
-    else setTimeout(naechste, ms)
+    else verzoegert(naechste, ms)
   }
 
   /** Weiter nach einer Karte mit Erklärung, auch per Klick auf die Karte am Brett */
@@ -352,7 +361,7 @@
         `You play ${san} in ${repertoiresVon(fremd) || 'another repertoire'}. The question asks for the move from ${repertoiresVon(karte) || 'this repertoire'}.`,
       )
       brett.sperren(true)
-      setTimeout(() => {
+      verzoegert(() => {
         brett?.zurueck()
         brett?.sperren(false)
       }, 600)
@@ -367,7 +376,7 @@
         phase = 'richtig'
         weiterNachRichtig(700)
       } else {
-        setTimeout(() => {
+        verzoegert(() => {
           brett?.zurueck()
           richtigenZugZeigen()
           brett?.sperren(false)
@@ -377,7 +386,7 @@
     }
 
     const gezoegert = hinweisGenutzt || Date.now() - startzeit > ZOEGERN_SEKUNDEN * 1000
-    const bewertet = sitzung.antworte(san, gezoegert)
+    const bewertet = sitzung.antworte(san, gezoegert, kartei.karten.find((k) => k.id === karte!.id))
     // Beim gezielten Üben zählen nur Fehler für den Lernplan
     if (bewertet && (!vorbereitung || !richtig)) void kartei.aktualisieren(bewertet)
     standAktualisieren()
@@ -389,7 +398,7 @@
     } else {
       phase = 'falsch'
       korrektur = true
-      setTimeout(() => {
+      verzoegert(() => {
         brett?.zurueck()
         richtigenZugZeigen()
         brett?.sperren(false)
@@ -419,7 +428,7 @@
           `You play ${san} in ${repertoiresVon(fremd) || 'another repertoire'}. Here you learn the move from ${repertoiresVon(karte) || 'this repertoire'}.`,
         )
       : null
-    setTimeout(() => {
+    verzoegert(() => {
       brett?.zurueck()
       zugZeigen()
       brett?.sperren(false)
@@ -438,6 +447,7 @@
   }
 
   function abbrechen() {
+    clearTimeout(warteTimer)
     brett?.abbrechen()
     phase = 'uebersicht'
     karte = null

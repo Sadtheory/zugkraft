@@ -1,7 +1,7 @@
 // Ablauf einer Trainingsrunde: fällige Karten nacheinander abfragen
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
-import { bewerte, faelligeKarten, istNeu } from '../srs/scheduler'
+import { bewerte, faelligeKarten, istNeu, zuletztGeuebt } from '../srs/scheduler'
 import type { Lernkarte } from '../repertoire/typen'
 
 /** Ergebnis einer einzelnen Abfrage */
@@ -91,10 +91,15 @@ export class Sitzung {
     return this.verlauf.filter((a) => !a.richtig).length
   }
 
-  /** Prüft den gespielten Zug, bewertet die Karte und geht zur nächsten */
-  antworte(gespieltSan: string, gezoegert = false): Lernkarte | undefined {
-    const karte = this.warteschlange.shift()
+  /**
+   * Prüft den gespielten Zug, bewertet die Karte und geht zur nächsten. `gespeichert` ist
+   * die Karte aus der Kartei. Wurde sie seit Beginn der Runde geübt, etwa in einem
+   * anderen Tab, zählt ihr Lernstand.
+   */
+  antworte(gespieltSan: string, gezoegert = false, gespeichert?: Lernkarte): Lernkarte | undefined {
+    let karte = this.warteschlange.shift()
     if (!karte) return undefined
+    if (gespeichert?.id === karte.id && zuletztGeuebt(gespeichert) > zuletztGeuebt(karte)) karte = gespeichert
 
     const richtig = gespieltSan === karte.san
     this.verlauf.push({ karte, gespielt: gespieltSan, richtig })

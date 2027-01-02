@@ -2,7 +2,7 @@
 // KI-Hinweis: erstellt mit Unterstützung von Claude Opus 5.5 (Anthropic)
 
 import type { Lernkarte } from '../repertoire/typen'
-import { istNeu } from '../srs/scheduler'
+import { istNeu, zuletztGeuebt } from '../srs/scheduler'
 import { heuteDran, NEU_PRO_TAG_STANDARD, tagesplan, tagVon } from '../srs/tagesplan'
 import { alleKarten, karteLoeschen, kartenLoeschen, kartenSpeichern } from '../speicher/db'
 
@@ -39,11 +39,6 @@ export interface Importergebnis {
   unveraendert: number
   /** gleiche Stellung, aber ein anderer Zug als in der Kartei */
   abweichend: number
-}
-
-/** Zeitpunkt der letzten Wiederholung, 0 für nie geübte Karten */
-function zuletztGeuebt(karte: Lernkarte): number {
-  return karte.fsrs.last_review ? new Date(karte.fsrs.last_review).getTime() : 0
 }
 
 class Kartei {
@@ -99,6 +94,14 @@ class Kartei {
     this.geladen = true
   }
 
+  /** Übernimmt Karten, Tageslimit und Zähler, wie ein anderer Tab sie gespeichert hat */
+  ausTabUebernehmen(karten: Lernkarte[]): void {
+    this.karten = karten
+    this.neuProTag = gespeichertesLimit()
+    this.neuGelernt = gespeicherterZaehler()
+    this.jetzt = new Date()
+  }
+
   /**
    * Fügt Karten hinzu. Gibt es dieselbe Karte (Farbe, Stellung und Zug) schon, bleibt
    * die alte samt Lernstand erhalten. Verschiedene Züge in derselben Stellung dürfen
@@ -118,7 +121,9 @@ class Kartei {
     }
     if (aufnehmen.length) {
       await kartenSpeichern(aufnehmen)
-      this.karten = [...this.karten, ...aufnehmen]
+      // Inzwischen kann ein anderer Tab dieselben Karten gemeldet haben
+      const da = new Set(this.karten.map((k) => k.id))
+      this.karten = [...this.karten, ...aufnehmen.filter((k) => !da.has(k.id))]
       // Neue Karten sind ab jetzt fällig, also die Uhr sofort nachstellen
       this.jetzt = new Date()
     }
@@ -128,7 +133,9 @@ class Kartei {
   /** Speichert eine bewertete Karte */
   async aktualisieren(karte: Lernkarte): Promise<void> {
     const vorher = this.karten.find((k) => k.id === karte.id)
-    if (vorher && istNeu(vorher) && !istNeu(karte)) this.neueGelernt()
+    // Während der Runde gelöscht, etwa in einem anderen Tab: nicht wieder anlegen
+    if (!vorher) return
+    if (istNeu(vorher) && !istNeu(karte)) this.neueGelernt()
     await kartenSpeichern([karte])
     this.karten = this.karten.map((k) => (k.id === karte.id ? karte : k))
     this.jetzt = new Date()
@@ -153,9 +160,10 @@ class Kartei {
    * - gleiche Karte: der Lernstand mit der jüngeren letzten Wiederholung gewinnt
    * Eine Karte mit anderem Zug in derselben Stellung ist eine eigene Karte. Ohne
    * Repertoire aus der Sicherung landet sie im Standard-Repertoire ihrer Farbe,
-   * dort zählt sie als abweichend und bleibt außen vor.
+   * dort zählt sie als abweichend und bleibt außen vor. Dasselbe gilt für `ausgelassen`,
+   * also Karten, die ihr Repertoire wegen eines anderen Zugs nicht aufgenommen hat.
    */
-  async importieren(importiert: Lernkarte[], erlaubt?: Set<string>): Promise<Importergebnis> {
+  async importieren(importiert: Lernkarte[], erlaubt?: Set<string>, ausgelassen?: Set<string>): Promise<Importergebnis> {
     const nachStellung = new Map(this.karten.map((k) => [k.id, k]))
     const belegteStellungen = new Set(this.karten.map((k) => `${k.farbe}|${k.stellung}`))
     const ergebnis: Importergebnis = { neu: 0, aktualisiert: 0, unveraendert: 0, abweichend: 0 }
@@ -166,7 +174,7 @@ class Kartei {
       const vorhanden = nachStellung.get(schluessel)
       if (!vorhanden) {
         // Eine neue Karte in einer belegten Stellung braucht ein Repertoire aus der Sicherung
-        if (belegteStellungen.has(`${karte.farbe}|${karte.stellung}`) && !erlaubt?.has(karte.id)) {
+        if (ausgelassen?.has(karte.id) || (belegteStellungen.has(`${karte.farbe}|${karte.stellung}`) && !erlaubt?.has(karte.id))) {
           ergebnis.abweichend++
           continue
         }
@@ -183,7 +191,9 @@ class Kartei {
 
     if (speichern.length) {
       await kartenSpeichern(speichern)
-      this.karten = [...nachStellung.values()]
+      const neuer = new Map(speichern.map((k) => [k.id, k]))
+      const bisher = new Set(this.karten.map((k) => k.id))
+      this.karten = [...this.karten.map((k) => neuer.get(k.id) ?? k), ...speichern.filter((k) => !bisher.has(k.id))]
       this.jetzt = new Date()
     }
     return ergebnis

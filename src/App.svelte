@@ -32,6 +32,7 @@
   import { ALTE_SEITE } from './umzug'
   import { beispielAnlegen } from './lernen/beispiel'
   import { sicherung } from './lernen/sicherung.svelte'
+  import { tabsVerbinden } from './lernen/tabs'
   import { installation } from './pwa/installation.svelte'
   import type { Farbe } from './repertoire/typen'
 
@@ -355,6 +356,7 @@
     speicherMeldung = null
   })
 
+  tabsVerbinden()
   void anmeldung.starten()
   void kartei.laden()
   void bibliothek.laden()
